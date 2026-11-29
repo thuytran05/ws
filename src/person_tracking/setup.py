@@ -12,6 +12,8 @@ data_files = [
     ('share/' + package_name, ['package.xml', 'README.md']),
     ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
     ('share/' + package_name + '/config', glob('config/*.yaml')),
+    ('share/' + package_name + '/worlds', glob('worlds/*.sdf')),
+    ('share/' + package_name + '/maps', glob('maps/*')),
     ('share/' + package_name + '/fixtures', fixture_files),
     ('share/' + package_name + '/urdf/robots', glob('urdf/robots/*.xacro')),
     ('share/' + package_name + '/urdf/controllers', glob('urdf/controllers/*.xacro')),

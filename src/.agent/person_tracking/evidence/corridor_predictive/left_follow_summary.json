@@ -1,0 +1,53 @@
+{
+  "turn_dir": "left",
+  "behavior": "follow",
+  "status": "SAFETY_ABORT_CANCELED",
+  "elapsed_s": 17.92,
+  "corner_passed": false,
+  "time_to_corner_s": null,
+  "min_fov_margin_norm": 0.273,
+  "max_abs_bearing_deg": 22.77,
+  "max_continuous_loss_s": 1.35,
+  "last_loss_cause": "WALL_OCCLUDED",
+  "wait_time_s": 1.05,
+  "max_nav2_vx": 0.5,
+  "max_nav2_wz": 0.684,
+  "max_guard_vx": 0.3,
+  "max_guard_wz": 0.2,
+  "max_odom_vx": 0.324,
+  "max_odom_wz": 0.2,
+  "guard_reasons": {
+    "GATE_CLOSED_IDLE": 132,
+    "GATE_CLOSED_LOCKED_WAIT_DESTINATION": 4,
+    "ESCORT_PREDICTIVE_PASS": 315,
+    "ESCORT_VELOCITY_PASS": 20,
+    "ESCORT_PREDICTIVE_FOV_WAIT": 1,
+    "GATE_CLOSED_WAITING_FOR_PASSENGER": 17,
+    "GATE_CLOSED_ABORTING": 3
+  },
+  "mean_compute_ms": 0.0341,
+  "max_compute_ms": 0.0802,
+  "safety_requests": [
+    {
+      "schema_version": "1.0",
+      "stamp": {
+        "sec": 24,
+        "nanosec": 550000000
+      },
+      "request_id": "9fe6e08f-da9f-41ea-b1f3-5ee4e1eab651",
+      "session_id": "a4d211c1-5292-4a07-ab12-5df963135088",
+      "command": "ABORT",
+      "reason_code": "VISIBILITY_TIMEOUT_EXCEEDED",
+      "message": "Escort abort triggered: VISIBILITY_TIMEOUT_ABORT"
+    }
+  ],
+  "final_robot_pose": [
+    4.718,
+    1.502,
+    0.791
+  ],
+  "final_person_xy": [
+    3.405,
+    0.0
+  ]
+}

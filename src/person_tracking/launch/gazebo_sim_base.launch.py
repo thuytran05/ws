@@ -5,7 +5,7 @@
 
 import os
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
@@ -32,7 +32,6 @@ def generate_launch_description():
     gui = LaunchConfiguration('gui')
     world_name = LaunchConfiguration('world_name')
 
-    world_path = PathJoinSubstitution([pkg_linorobot2_gazebo, 'worlds', [world_name, '.sdf']])
 
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -44,6 +43,11 @@ def generate_launch_description():
             name='gui',
             default_value='false',
             description='Enable Gazebo GUI (false for headless)'
+        ),
+        DeclareLaunchArgument(
+            name='world_path',
+            default_value='',
+            description='Optional explicit full path to .sdf world file'
         ),
         DeclareLaunchArgument(
             name='world_name',
@@ -68,10 +72,16 @@ def generate_launch_description():
         ),
 
         # 1. Gazebo Sim Server (Headless)
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(gz_launch_path),
-            launch_arguments={'gz_args': [' -r -s ', world_path]}.items()
-        ),
+        OpaqueFunction(function=lambda context: [
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(gz_launch_path),
+                launch_arguments={'gz_args': [
+                    ' -r -s ',
+                    LaunchConfiguration('world_path').perform(context).strip()
+                    or PathJoinSubstitution([pkg_linorobot2_gazebo, 'worlds', [world_name, '.sdf']]).perform(context)
+                ]}.items()
+            )
+        ]),
 
         # Gazebo Sim Client (optional GUI)
         IncludeLaunchDescription(
@@ -79,7 +89,6 @@ def generate_launch_description():
             condition=IfCondition(gui),
             launch_arguments={'gz_args': [' -g']}.items()
         ),
-
         # 2. Spawn Robot Entity
         Node(
             package='ros_gz_sim',

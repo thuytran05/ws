@@ -1,0 +1,43 @@
+{
+  "turn_dir": "left",
+  "behavior": "follow",
+  "status": "SAFETY_ABORT_CANCELED",
+  "elapsed_s": 20.42,
+  "corner_passed": false,
+  "time_to_corner_s": null,
+  "min_fov_margin_norm": 0.003,
+  "max_abs_bearing_deg": 29.94,
+  "max_continuous_loss_s": 1.3,
+  "last_loss_cause": "OUT_OF_FOV",
+  "wait_time_s": 4.7,
+  "max_nav2_vx": 0.5,
+  "max_nav2_wz": 1.0,
+  "max_guard_vx": 0.3,
+  "max_guard_wz": 0.2,
+  "max_odom_vx": 0.324,
+  "max_odom_wz": 0.2,
+  "guard_reasons": {},
+  "safety_requests": [
+    {
+      "schema_version": "1.0",
+      "stamp": {
+        "sec": 26,
+        "nanosec": 50000000
+      },
+      "request_id": "44ec8f7f-2928-4e16-a369-233494c3279d",
+      "session_id": "06098afa-6ce4-432c-b63d-88cd6a71c415",
+      "command": "ABORT",
+      "reason_code": "VISIBILITY_TIMEOUT_EXCEEDED",
+      "message": "Escort abort triggered: VISIBILITY_TIMEOUT_ABORT"
+    }
+  ],
+  "final_robot_pose": [
+    4.389,
+    1.314,
+    0.701
+  ],
+  "final_person_xy": [
+    4.415,
+    0.0
+  ]
+}

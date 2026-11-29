@@ -31,6 +31,7 @@ def setup_escort_navigation(context, *args, **kwargs):
     enable_watchdog = LaunchConfiguration('enable_watchdog')
     max_linear_x = LaunchConfiguration('max_linear_x')
     max_angular_z = LaunchConfiguration('max_angular_z')
+    predictive_fov_enabled = LaunchConfiguration('predictive_fov_enabled')
 
     # Map Validation: Strict fail-closed policy
     if is_sim:
@@ -96,6 +97,7 @@ def setup_escort_navigation(context, *args, **kwargs):
                 'observation_topic': '/tracking/observation',
                 'max_linear_x': max_linear_x,
                 'max_angular_z': max_angular_z,
+                'predictive_fov_enabled': predictive_fov_enabled,
             }]
         ),
 
@@ -151,6 +153,11 @@ def generate_launch_description():
             name='max_angular_z',
             default_value='0.20',
             description='Safe angular speed limit for physical hardware testing (rad/s)'
+        ),
+        DeclareLaunchArgument(
+            name='predictive_fov_enabled',
+            default_value='true',
+            description='Enable predictive rear-camera FOV velocity regulation'
         ),
         DeclareLaunchArgument(
             name='enable_watchdog',

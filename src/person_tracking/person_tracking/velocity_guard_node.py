@@ -28,6 +28,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from rclpy.clock import Clock, ClockType
 from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
 from std_msgs.msg import String
 
 from person_tracking.velocity_guard import VelocityGuard, GuardLimits
@@ -59,6 +60,8 @@ class VelocityGuardNode(Node):
         self.declare_parameter('passenger_timeout_sec', 0.40)
         self.declare_parameter('heartbeat_timeout_sec', 1.0)
         self.declare_parameter('control_rate_hz', 20.0)
+        self.declare_parameter('odom_topic', '/odom')
+        self.declare_parameter('predictive_fov_enabled', False)
 
         # Read parameters
         cmd_in_topic = str(self.get_parameter('cmd_vel_in_topic').value)
@@ -82,6 +85,7 @@ class VelocityGuardNode(Node):
             cmd_stale_timeout_sec=float(self.get_parameter('cmd_stale_timeout_sec').value),
             passenger_timeout_sec=float(self.get_parameter('passenger_timeout_sec').value),
             heartbeat_timeout_sec=float(self.get_parameter('heartbeat_timeout_sec').value),
+            predictive_fov_enabled=bool(self.get_parameter('predictive_fov_enabled').value),
         )
 
         self.guard = VelocityGuard(limits=limits)
@@ -99,9 +103,12 @@ class VelocityGuardNode(Node):
         self.sub_cmd_in = self.create_subscription(Twist, cmd_in_topic, self._on_cmd_vel_in, 1)
         self.sub_session = self.create_subscription(String, session_topic, self._on_session_state, transient_qos)
         self.sub_obs = self.create_subscription(String, obs_topic, self._on_observation, reliable_qos)
+        odom_topic = str(self.get_parameter('odom_topic').value)
+        self.sub_odom = self.create_subscription(Odometry, odom_topic, self._on_odom, 10)
 
-        # Publisher to guarded velocity
+        # Publisher to guarded velocity & diagnostics
         self.pub_cmd_guarded = self.create_publisher(Twist, cmd_out_topic, default_qos)
+        self.pub_guard_status = self.create_publisher(String, '/tracking/guard_status', 10)
 
         # 20 Hz Monotonic Timer for active zeroing / watchdog
         timer_period = 1.0 / rate_hz if rate_hz > 0 else 0.05
@@ -139,10 +146,16 @@ class VelocityGuardNode(Node):
         now_mono = time.monotonic()
         self.guard.update_observation(payload, now_mono=now_mono)
 
+    def _on_odom(self, msg: Odometry):
+        tw = msg.twist.twist
+        self.guard.update_odom(tw.linear.x, tw.linear.y, tw.angular.z, now_mono=time.monotonic())
+
     def _on_control_tick(self):
         """20 Hz control loop executing safety evaluation and publishing cmd_vel_guarded."""
+        t0 = time.perf_counter()
         now_mono = time.monotonic()
         vx, vy, wz, reason = self.guard.process_velocity(now_mono=now_mono)
+        compute_ms = (time.perf_counter() - t0) * 1000.0
 
         out_msg = Twist()
         out_msg.linear.x = float(vx)
@@ -153,6 +166,13 @@ class VelocityGuardNode(Node):
         out_msg.angular.z = float(wz)
 
         self.pub_cmd_guarded.publish(out_msg)
+        self.pub_guard_status.publish(String(data=json.dumps({
+            'reason_code': reason,
+            'compute_ms': round(compute_ms, 4),
+            'predicted_max_offset': round(self.guard.last_predicted_max_offset, 3),
+            'vx_out': round(float(vx), 3),
+            'wz_out': round(float(wz), 3),
+        })))
 
 
 def main(args=None):

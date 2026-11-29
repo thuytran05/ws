@@ -67,6 +67,12 @@ class GuardLimits:
     cmd_stale_timeout_sec: float = 0.20
     passenger_timeout_sec: float = 0.40
     heartbeat_timeout_sec: float = 1.0
+    predictive_fov_enabled: bool = False
+    camera_hfov_deg: float = 60.0
+    camera_x_offset: float = -0.20
+    predictive_horizon_sec: float = 0.80
+    predictive_fov_limit: float = 0.88
+    predictive_fov_soft_zone: float = 0.55
 
 
 class VelocityGuard:
@@ -104,6 +110,13 @@ class VelocityGuard:
 
         # Distance stop hysteresis latch
         self.distance_stop_latched: bool = False
+
+        # Robot odom & passenger relative kinematics (for predictive FOV regulation)
+        self.latest_odom: Optional[dict] = None
+        self.last_odom_mono_time: float = 0.0
+        self._prev_p_base: Optional[Tuple[float, float, float]] = None
+        self._person_vel_base: Tuple[float, float] = (0.0, 0.0)
+        self.last_predicted_max_offset: float = 0.0
 
         # Diagnostics
         self.last_reason_code: str = "INITIAL_ZERO"
@@ -287,6 +300,7 @@ class VelocityGuard:
         self.last_valid_observation = matched
         self.latest_observation = obs_payload
         self.valid_obs_count += 1
+        self._update_passenger_kinematics(float(depth), float(offset), float(sec) + float(nanosec) * 1e-9, now_mono)
 
         # If session is NAVIGATING and locked, but gate was closed (waiting for obs or recovering):
         # Open gate now!
@@ -452,27 +466,150 @@ class VelocityGuard:
             delta_omega = - self.limits.trim_kp * offset
             delta_omega = max(-self.limits.trim_angular_max, min(self.limits.trim_angular_max, delta_omega))
 
-        # Near edge handling & conflict resolution
-        if near_edge:
-            # 50% speed reduction when near edge
-            v_x_allowed *= self.limits.near_edge_linear_scale
+        if self.limits.predictive_fov_enabled and (abs(angular_z_in) > 0.05 or abs(offset) > 0.35 or near_edge):
+            # Corner pacing: when turning a corner, slow linear progress if passenger lags > 1.65m
+            # so the passenger reaches the intersection before inner-corner wall occlusion.
+            v_turn_cap = max(0.0, min(self.limits.max_linear_x, v_x_allowed))
+            if abs(angular_z_in) > 0.10 and float(dist) > 1.65:
+                turn_pace = max(0.25, 1.0 - (float(dist) - 1.65) / 0.60)
+                v_turn_cap = min(v_turn_cap, self.limits.max_linear_x * turn_pace)
+            vx_sel, wz_sel, pred_off, pred_reason = self._select_predictive_twist(
+                v_x_allowed=v_turn_cap,
+                angular_z_in=angular_z_in,
+                depth=float(dist),
+                offset=offset,
+            )
+            self.last_predicted_max_offset = pred_off
+            self.last_reason_code = pred_reason
+            return vx_sel, 0.0, wz_sel, pred_reason
 
-            # Conflict resolution:
-            # If target is on right (trim CW, delta_omega < -0.05), but Nav2 turns CCW (angular_z_in > 0.05) -> oppose
-            # If target is on left (trim CCW, delta_omega > 0.05), but Nav2 turns CW (angular_z_in < -0.05) -> oppose
+        # Near edge handling & conflict resolution (legacy non-predictive mode)
+        if near_edge:
+            v_x_allowed *= self.limits.near_edge_linear_scale
             if (delta_omega < -0.05 and angular_z_in > 0.05) or (delta_omega > 0.05 and angular_z_in < -0.05):
                 self.last_reason_code = "NAV2_EDGE_TURNING_CONFLICT_STOP"
                 return 0.0, 0.0, 0.0, "NAV2_EDGE_TURNING_CONFLICT_STOP"
 
-        # Combine angular velocity
         angular_z_out = angular_z_in + delta_omega
         angular_z_out = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, angular_z_out))
-
-        # Clamp linear velocity
         linear_x_out = max(0.0, min(self.limits.max_linear_x, v_x_allowed))
-
-        # Invariant: linear.y = 0.0 strictly
         linear_y_out = 0.0
-
         self.last_reason_code = "ESCORT_VELOCITY_PASS"
         return linear_x_out, linear_y_out, angular_z_out, "ESCORT_VELOCITY_PASS"
+
+    def update_odom(self, linear_x: float, linear_y: float, angular_z: float, now_mono: Optional[float] = None):
+        if now_mono is None:
+            now_mono = time.monotonic()
+        if all(isinstance(v, (int, float)) and math.isfinite(v) for v in (linear_x, linear_y, angular_z)):
+            self.latest_odom = {"linear_x": float(linear_x), "linear_y": float(linear_y), "angular_z": float(angular_z)}
+            self.last_odom_mono_time = now_mono
+
+    def _update_passenger_kinematics(self, depth: float, offset: float, obs_t: float, now_mono: float):
+        tan_half = math.tan(math.radians(self.limits.camera_hfov_deg / 2.0))
+        x_opt = depth * offset * tan_half
+        x_base = -depth + self.limits.camera_x_offset
+        y_base = x_opt
+
+        if self._prev_p_base is not None:
+            px, py, pt = self._prev_p_base
+            dt = obs_t - pt
+            if 0.02 <= dt <= 0.25:
+                dp_x = (x_base - px) / dt
+                dp_y = (y_base - py) / dt
+                if self.latest_odom and (now_mono - self.last_odom_mono_time) <= 0.25:
+                    vx_r = self.latest_odom["linear_x"]
+                    vy_r = self.latest_odom["linear_y"]
+                    wz_r = self.latest_odom["angular_z"]
+                else:
+                    vx_r, vy_r, wz_r = 0.0, 0.0, 0.0
+                vx_true = dp_x + (vx_r - wz_r * y_base)
+                vy_true = dp_y + (vy_r + wz_r * x_base)
+                spd = math.hypot(vx_true, vy_true)
+                if spd > 0.70:
+                    scale = 0.70 / spd
+                    vx_true *= scale
+                    vy_true *= scale
+                alpha = 0.25
+                ovx, ovy = self._person_vel_base
+                self._person_vel_base = ((1.0 - alpha) * ovx + alpha * vx_true, (1.0 - alpha) * ovy + alpha * vy_true)
+            elif dt > 0.25 or dt < 0.0:
+                self._person_vel_base = (0.0, 0.0)
+        self._prev_p_base = (x_base, y_base, obs_t)
+
+    def _select_predictive_twist(
+        self, v_x_allowed: float, angular_z_in: float, depth: float, offset: float
+    ) -> Tuple[float, float, float, str]:
+        tan_half = math.tan(math.radians(self.limits.camera_hfov_deg / 2.0))
+        x0 = -depth + self.limits.camera_x_offset
+        y0 = depth * offset * tan_half
+        pvx, pvy = self._person_vel_base
+
+        w_nav = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, angular_z_in))
+        w_trim = 0.0
+        if abs(offset) > self.limits.deadband_offset:
+            w_trim = max(-self.limits.trim_angular_max, min(self.limits.trim_angular_max, -self.limits.trim_kp * offset))
+        w_assist = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, w_nav + w_trim))
+
+        w_options = [w_nav]
+        if abs(w_nav) <= 0.05 or (w_assist * w_nav >= 0.0):
+            if abs(w_assist - w_nav) > 0.01:
+                w_options.append(w_assist)
+
+        candidates = []
+        for sv in (1.0, 0.65, 0.35, 0.15):
+            vc = v_x_allowed * sv
+            if vc > 1e-4:
+                for wc in w_options:
+                    candidates.append((vc, wc))
+        if abs(w_nav) > 0.02:
+            candidates.append((0.0, w_nav))
+        candidates.append((0.0, 0.0))
+
+        steps = (0.2, 0.4, 0.6, 0.8)
+        best_moving = None
+        best_moving_cost = float("inf")
+        best_any_offset = abs(offset)
+
+        for vc, wc in candidates:
+            if vc == 0.0 and wc == 0.0:
+                continue
+            rx, ry, rth = 0.0, 0.0, 0.0
+            max_off = abs(offset)
+            valid = True
+            for t in steps:
+                dt = 0.2
+                rx += vc * math.cos(rth) * dt
+                ry += vc * math.sin(rth) * dt
+                rth += wc * dt
+                px = x0 + pvx * t
+                py = y0 + pvy * t
+                dx, dy = px - rx, py - ry
+                xb = dx * math.cos(rth) + dy * math.sin(rth)
+                yb = -dx * math.sin(rth) + dy * math.cos(rth)
+                z_pred = -(xb - self.limits.camera_x_offset)
+                if z_pred <= 0.40:
+                    valid = False
+                    break
+                off_pred = abs((yb / z_pred) / tan_half)
+                if off_pred > max_off:
+                    max_off = off_pred
+                if max_off > self.limits.predictive_fov_limit:
+                    valid = False
+                    break
+
+            if valid:
+                prog_reward = -2.0 * (vc / max(v_x_allowed, 1e-4))
+                yaw_pen = 0.4 * abs(wc - w_nav)
+                fov_pen = 1.5 * max(0.0, max_off - self.limits.predictive_fov_soft_zone)
+                cost = prog_reward + yaw_pen + fov_pen
+                if cost < best_moving_cost:
+                    best_moving_cost = cost
+                    best_moving = (vc, wc, max_off)
+            best_any_offset = min(best_any_offset, max_off)
+
+        if best_moving is not None:
+            vc, wc, max_off = best_moving
+            reason = "ESCORT_PREDICTIVE_PASS" if abs(vc - v_x_allowed) < 1e-3 else "ESCORT_PREDICTIVE_SLOW"
+            return vc, wc, max_off, reason
+
+        return 0.0, 0.0, best_any_offset, "ESCORT_PREDICTIVE_FOV_WAIT"

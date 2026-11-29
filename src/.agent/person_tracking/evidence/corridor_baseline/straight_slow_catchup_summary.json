@@ -1,0 +1,30 @@
+{
+  "turn_dir": "straight",
+  "behavior": "slow_catchup",
+  "status": "SUCCEEDED",
+  "elapsed_s": 14.51,
+  "corner_passed": true,
+  "time_to_corner_s": 13.52,
+  "min_fov_margin_norm": 0.74,
+  "max_abs_bearing_deg": 8.53,
+  "max_continuous_loss_s": 0.0,
+  "last_loss_cause": null,
+  "wait_time_s": 0.85,
+  "max_nav2_vx": 0.5,
+  "max_nav2_wz": 0.32,
+  "max_guard_vx": 0.3,
+  "max_guard_wz": 0.2,
+  "max_odom_vx": 0.302,
+  "max_odom_wz": 0.155,
+  "guard_reasons": {},
+  "safety_requests": [],
+  "final_robot_pose": [
+    3.469,
+    -0.015,
+    0.129
+  ],
+  "final_person_xy": [
+    1.755,
+    0.0
+  ]
+}
