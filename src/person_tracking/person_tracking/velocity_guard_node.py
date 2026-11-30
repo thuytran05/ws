@@ -62,6 +62,8 @@ class VelocityGuardNode(Node):
         self.declare_parameter('control_rate_hz', 20.0)
         self.declare_parameter('odom_topic', '/odom')
         self.declare_parameter('predictive_fov_enabled', False)
+        self.declare_parameter('manual_teleop_topic', '/tracking/manual_teleop_cmd')
+        self.declare_parameter('manual_hold_timeout_sec', 0.35)
 
         # Read parameters
         cmd_in_topic = str(self.get_parameter('cmd_vel_in_topic').value)
@@ -86,6 +88,7 @@ class VelocityGuardNode(Node):
             passenger_timeout_sec=float(self.get_parameter('passenger_timeout_sec').value),
             heartbeat_timeout_sec=float(self.get_parameter('heartbeat_timeout_sec').value),
             predictive_fov_enabled=bool(self.get_parameter('predictive_fov_enabled').value),
+            manual_hold_timeout_sec=float(self.get_parameter('manual_hold_timeout_sec').value),
         )
 
         self.guard = VelocityGuard(limits=limits)
@@ -105,6 +108,8 @@ class VelocityGuardNode(Node):
         self.sub_obs = self.create_subscription(String, obs_topic, self._on_observation, reliable_qos)
         odom_topic = str(self.get_parameter('odom_topic').value)
         self.sub_odom = self.create_subscription(Odometry, odom_topic, self._on_odom, 10)
+        manual_topic = str(self.get_parameter('manual_teleop_topic').value)
+        self.sub_manual = self.create_subscription(String, manual_topic, self._on_manual_teleop, reliable_qos)
 
         # Publisher to guarded velocity & diagnostics
         self.pub_cmd_guarded = self.create_publisher(Twist, cmd_out_topic, default_qos)
@@ -149,6 +154,22 @@ class VelocityGuardNode(Node):
     def _on_odom(self, msg: Odometry):
         tw = msg.twist.twist
         self.guard.update_odom(tw.linear.x, tw.linear.y, tw.angular.z, now_mono=time.monotonic())
+
+    def _on_manual_teleop(self, msg: String):
+        try:
+            payload = json.loads(msg.data)
+        except Exception:
+            return
+        if not isinstance(payload, dict):
+            return
+        self.guard.update_manual_cmd(
+            active=bool(payload.get('active', False)),
+            linear_x=float(payload.get('linear_x', 0.0)),
+            linear_y=0.0,
+            angular_z=float(payload.get('angular_z', 0.0)),
+            press_id=str(payload.get('press_id', '')),
+            now_mono=time.monotonic(),
+        )
 
     def _on_control_tick(self):
         """20 Hz control loop executing safety evaluation and publishing cmd_vel_guarded."""

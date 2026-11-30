@@ -286,3 +286,76 @@ Response trên `/voice/places_admin_result`:
 - `TARGET_IN_ACTIVE_MISSION`: đang điều hướng tới chính `destination_id` này.
 - `OUT_OF_MAP_BOUNDS` / `UNKNOWN_MAP_CELL` / `OCCUPIED_MAP_CELL` / `TOO_CLOSE_TO_OBSTACLE` / `UNREACHABLE_DESTINATION`: vị trí không hợp lệ hoặc Nav2 không lập được đường.
 - `PERSISTENCE_FAILED`: lỗi ghi đĩa; catalog cũ vẫn được giữ nguyên.
+
+
+---
+
+## 8. Điều khiển tay kiểu Nhấn–Giữ (Hold-to-Drive, không có nút chuyển chế độ)
+
+### 8.1 Nguyên tắc vận hành & An toàn
+- **Không có nút chuyển chế độ / xin quyền / trả quyền:** Khi robot rảnh và đủ điều kiện (`manual_drive.available == true`), Admin nhấn giữ một nút hướng trên UI thì xe chạy ngay; nhả nút thì xe dừng ngay.
+- **Định nghĩa D-pad (chỉ tiến & quay):** Trong chuỗi an toàn escort (`linear.y = 0.0`, `linear.x >= 0.0`), `rotate_left` là **quay trái tại chỗ (`angular.z > 0`)**, `rotate_right` là **quay phải tại chỗ (`angular.z < 0`)** — **không** đi ngang (`linear.y`) và **không** lùi mù. UI phải hiển thị đúng nghĩa này theo `manual_drive.directions` từ `/voice/ui_status`.
+- **Duy nhất Collision Monitor phát `/cmd_vel`:** Mọi lệnh lái tay đều đi qua chuỗi `/voice/manual_drive` → `nav_command_node` (phân xử) → `/tracking/manual_teleop_cmd` → `escort_velocity_guard` (`0.35 s` deadman + kẹp `max_linear_x=0.30, max_angular_z=0.20`) → `escort_velocity_watchdog` (`0.15 s`) → `collision_monitor` (chặn vật cản) → `/cmd_vel`.
+- **Phân quyền:** Gateway xác thực role Admin phía server và gắn `"gateway_asserted_admin": true`. Cơ chế khóa phiên giữ quyền nội bộ theo `(admin_id, press_id)` hoàn toàn trong suốt với người dùng.
+
+### 8.2 Công bố trạng thái sẵn sàng (`/voice/ui_status` & `/voice/nav_state`)
+Cả hai topic `TRANSIENT_LOCAL` đều công bố khối `manual_drive`:
+```json
+"manual_drive": {
+  "supported": true,
+  "available": false,
+  "lock_reason": "ESCORT_SESSION_ACTIVE",
+  "active": false,
+  "active_admin_id": null,
+  "active_press_id": null,
+  "hold_timeout_sec": 0.35,
+  "directions": {
+    "forward": {"linear_x": 0.25, "angular_z": 0.0, "label": "Tiến"},
+    "rotate_left": {"linear_x": 0.0, "angular_z": 0.20, "label": "Quay trái (CCW)"},
+    "rotate_right": {"linear_x": 0.0, "angular_z": -0.20, "label": "Quay phải (CW)"},
+    "forward_left": {"linear_x": 0.20, "angular_z": 0.18, "label": "Tiến + Quay trái"},
+    "forward_right": {"linear_x": 0.20, "angular_z": -0.18, "label": "Tiến + Quay phải"},
+    "stop": {"linear_x": 0.0, "angular_z": 0.0, "label": "Dừng"}
+  },
+  "note": "rotate_left/rotate_right quay tại chỗ (angular.z), không đi ngang (linear.y=0)."
+}
+```
+- **Các giá trị `lock_reason` khi `available == false`:**
+  - `MISSION_RESOLVING`, `MISSION_ANNOUNCING`, `MISSION_STARTING`, `MISSION_NAVIGATING`, `MISSION_PAUSING`, `MISSION_PAUSED`, `MISSION_CANCELING`: đang trong chuyến (kể cả khi đang dừng chờ khách, `odom == 0`).
+  - `UNRESOLVED_GOALS_PENDING`: goal cũ chưa xác nhận terminal.
+  - `ESCORT_SESSION_ACTIVE`: hành khách đã giơ tay khóa phiên hoặc đang chọn đích (`LOCKED_WAIT_DESTINATION`).
+  - `ROBOT_STILL_MOVING`: chuyến vừa kết thúc nhưng `/odom` chưa dừng hẳn (`> 0.03 m/s`).
+
+### 8.3 Hợp đồng Nhấn / Giữ / Nhả (`/voice/manual_drive` → `/voice/manual_drive_result`)
+- **Topic gửi:** `/voice/manual_drive` (`std_msgs/msg/String` JSON, `VOLATILE` / `RELIABLE` / `depth=10`)
+- **Topic phản hồi:** `/voice/manual_drive_result` (`std_msgs/msg/String` JSON, `VOLATILE` / `RELIABLE` / `depth=10`)
+- **Nhịp giữ khuyến nghị:** gửi `action: "press"` (`seq: 1`) ngay khi nhấn giữ, lặp `action: "hold"` mỗi **`100 ms` (10 Hz)** với `seq` tăng dần (`2, 3, ...`), và gửi `action: "release"` khi nhả.
+- **Deadman timeout:** `0.35 s` ở cả `nav_command_node` lẫn `escort_velocity_guard` (nếu mất browser/gateway, xe tự về `0` sau `<= 0.35 s`). Nếu nút bị giữ từ lúc đang khóa, mọi bản tin `hold` sau khi mở khóa đều bị từ chối (`REQUIRE_NEW_PRESS_AFTER_UNLOCK`) cho tới khi Admin nhả và nhấn mới (`press_id` mới).
+
+Ví dụ `press` / `hold` / `release`:
+```json
+{
+  "client_request_id": "drv-101",
+  "gateway_asserted_admin": true,
+  "admin_id": "admin_alice",
+  "press_id": "p-1732971000-1",
+  "seq": 1,
+  "action": "press",
+  "direction": "forward"
+}
+```
+Response trên `/voice/manual_drive_result`:
+```json
+{
+  "schema_version": "1.0",
+  "client_request_id": "drv-101",
+  "ok": true,
+  "status": "DRIVING",
+  "message": "Đang lái: forward",
+  "admin_id": "admin_alice",
+  "press_id": "p-1732971000-1",
+  "action": "press"
+}
+```
+Mã từ chối: `FORBIDDEN_ADMIN_REQUIRED`, `MANUAL_DRIVE_BUSY_OTHER_ADMIN`, `ESCORT_SESSION_ACTIVE`, `MISSION_<STATE>`, `UNRESOLVED_GOALS_PENDING`, `REQUIRE_NEW_PRESS_AFTER_UNLOCK`, `NEW_PRESS_REQUIRED`, `STALE_PRESS_ID`, `STALE_SEQUENCE`, `UNSUPPORTED_DIRECTION`.
+Nếu gửi lệnh điều hướng (`/voice/ui_request`) trong lúc đang giữ lái tay, điều hướng bị từ chối với `event="REJECTED"`, `status="MANUAL_DRIVE_ACTIVE"`.

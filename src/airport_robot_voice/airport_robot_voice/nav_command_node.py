@@ -31,7 +31,7 @@ from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 
 from std_msgs.msg import String, Bool
 from geometry_msgs.msg import PoseStamped, Point
-from nav_msgs.msg import OccupancyGrid, Path
+from nav_msgs.msg import OccupancyGrid, Odometry, Path
 from visualization_msgs.msg import Marker, MarkerArray
 from nav2_msgs.action import NavigateToPose, ComputePathToPose
 from action_msgs.msg import GoalStatus
@@ -115,6 +115,10 @@ class NavCommandNode(Node):
         self.declare_parameter('publish_rviz_markers', True)
         self.declare_parameter('map_id', 'turtlebot3_world')
         self.declare_parameter('admin_write_enabled', True)
+        self.declare_parameter('manual_drive_hold_timeout_sec', 0.35)
+        self.declare_parameter('manual_max_linear_x', 0.30)
+        self.declare_parameter('manual_max_angular_z', 0.20)
+        self.declare_parameter('manual_teleop_cmd_topic', '/tracking/manual_teleop_cmd')
         if not self.has_parameter('use_sim_time'):
             self.declare_parameter('use_sim_time', False)
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
@@ -125,6 +129,10 @@ class NavCommandNode(Node):
         self.map_id = str(self.get_parameter('map_id').value)
         is_sim_catalog = (self._places_file_name == 'places_sim.json')
         self.admin_write_enabled = bool(self.get_parameter('admin_write_enabled').value) and is_sim_catalog
+        self.manual_drive_hold_timeout_sec = float(self.get_parameter('manual_drive_hold_timeout_sec').value)
+        self.manual_max_linear_x = float(self.get_parameter('manual_max_linear_x').value)
+        self.manual_max_angular_z = float(self.get_parameter('manual_max_angular_z').value)
+        self.manual_teleop_cmd_topic = str(self.get_parameter('manual_teleop_cmd_topic').value)
         self.frame_id = self.get_parameter('frame_id').value
         self.nav_action_name = self.get_parameter('nav_action_name').value
         self.planner_action_name = self.get_parameter('planner_action_name').value
@@ -169,6 +177,12 @@ class NavCommandNode(Node):
         self._ui_request_cache = collections.OrderedDict()
         self._admin_request_cache = collections.OrderedDict()
         self._latest_map_grid = None
+        self._manual_session = None
+        self._rejected_press_ids = collections.OrderedDict()
+        self._completed_press_ids = collections.OrderedDict()
+        self._latest_odom_vx = 0.0
+        self._latest_odom_wz = 0.0
+        self._latest_odom_mono = 0.0
 
         # Quản lý Escort Tracking Session (Phase 9)
         self._current_session_id = None
@@ -236,6 +250,9 @@ class NavCommandNode(Node):
         self.pub_nav_state = self.create_publisher(String, '/voice/nav_state', qos_transient)
         self.pub_places_catalog = self.create_publisher(String, '/voice/places_catalog', qos_transient)
         self.pub_places_admin_result = self.create_publisher(String, '/voice/places_admin_result', QoSProfile(depth=10, durability=DurabilityPolicy.VOLATILE, reliability=ReliabilityPolicy.RELIABLE))
+        qos_manual = QoSProfile(depth=10, durability=DurabilityPolicy.VOLATILE, reliability=ReliabilityPolicy.RELIABLE)
+        self.pub_manual_drive_result = self.create_publisher(String, '/voice/manual_drive_result', qos_manual)
+        self.pub_manual_teleop_cmd = self.create_publisher(String, self.manual_teleop_cmd_topic, qos_manual)
         self.pub_ui_status = self.create_publisher(String, '/voice/ui_status', qos_transient)
         self.pub_feedback = self.create_publisher(String, '/voice/feedback', 10)
         self.pub_say = self.create_publisher(String, '/voice/say', 10)
@@ -262,11 +279,14 @@ class NavCommandNode(Node):
         self.create_subscription(String, '/voice/ui_request', self.on_ui_request, qos_safety)
         self.create_subscription(String, '/voice/places_admin_request', self.on_places_admin_request, qos_safety)
         self.create_subscription(OccupancyGrid, '/map', self._on_map_grid, qos_transient)
+        self.create_subscription(String, '/voice/manual_drive', self.on_manual_drive, qos_safety)
+        self.create_subscription(Odometry, '/odom', self._on_odom_manual, 10)
         self.create_subscription(Bool, '/voice/speaking', self.on_speaking, 10)
         self.create_subscription(String, '/voice/tts_ack', self.on_tts_ack, 10)
 
         # Heartbeat timer (1.0s) để duy trì /voice/nav_state latched và fresh heartbeat cho intent_node
         self._heartbeat_timer = self.create_timer(1.0, self.publish_state, clock=self._steady_clock)
+        self._manual_drive_timer = self.create_timer(0.05, self._on_manual_drive_tick, clock=self._steady_clock)
 
         # Công bố danh mục điểm đến và trạng thái ban đầu sạch sẽ cho các subscriber kết nối muộn
         self._clear_destination_visuals(clear_debug=True)
@@ -842,6 +862,7 @@ class NavCommandNode(Node):
             'has_unresolved_goals': self.has_unresolved_goals(),
             'pending_replace_target': self._pending_replace_target or self._pending_replace_category,
             'last_terminal_mission': self._last_terminal_mission,
+            'manual_drive': self._manual_drive_snapshot(),
             'timestamp': time.time()
         }
         self.pub_nav_state.publish(String(data=json.dumps(payload, ensure_ascii=False)))
@@ -889,6 +910,236 @@ class NavCommandNode(Node):
         }
         self.pub_places_catalog.publish(String(data=json.dumps(payload, ensure_ascii=False)))
 
+
+
+    def _on_odom_manual(self, msg: Odometry):
+        tw = msg.twist.twist
+        self._latest_odom_vx = float(tw.linear.x)
+        self._latest_odom_wz = float(tw.angular.z)
+        self._latest_odom_mono = time.monotonic()
+
+    def _manual_directions_map(self) -> dict:
+        vx_f = min(0.25, self.manual_max_linear_x)
+        vx_t = min(0.20, self.manual_max_linear_x)
+        wz_t = min(0.20, self.manual_max_angular_z)
+        wz_ft = min(0.18, self.manual_max_angular_z)
+        return {
+            'forward': {'linear_x': vx_f, 'angular_z': 0.0, 'label': 'Tiến'},
+            'rotate_left': {'linear_x': 0.0, 'angular_z': wz_t, 'label': 'Quay trái (CCW)'},
+            'rotate_right': {'linear_x': 0.0, 'angular_z': -wz_t, 'label': 'Quay phải (CW)'},
+            'forward_left': {'linear_x': vx_t, 'angular_z': wz_ft, 'label': 'Tiến + Quay trái'},
+            'forward_right': {'linear_x': vx_t, 'angular_z': -wz_ft, 'label': 'Tiến + Quay phải'},
+            'stop': {'linear_x': 0.0, 'angular_z': 0.0, 'label': 'Dừng'},
+        }
+
+    def _get_manual_drive_status(self):
+        if self.state != MissionState.IDLE:
+            return False, f'MISSION_{self.state}'
+        if self.has_unresolved_goals() or self._unconfirmed_terminal:
+            return False, 'UNRESOLVED_GOALS_PENDING'
+        if self.enable_escort and self._latest_session_state:
+            locked = bool(self._latest_session_state.get('locked', False))
+            st = str(self._latest_session_state.get('state', 'IDLE')).upper()
+            if locked or st in ('NAVIGATING', 'WAITING_FOR_PASSENGER', 'ABORTING', 'LOCKED_WAIT_DESTINATION'):
+                return False, 'ESCORT_SESSION_ACTIVE'
+        if self._manual_session is None and self._latest_odom_mono > 0.0 and (time.monotonic() - self._latest_odom_mono) < 1.0:
+            if abs(self._latest_odom_vx) > 0.03 or abs(self._latest_odom_wz) > 0.03:
+                return False, 'ROBOT_STILL_MOVING'
+        return True, 'OK'
+
+    def _manual_drive_snapshot(self) -> dict:
+        avail, reason = self._get_manual_drive_status()
+        return {
+            'supported': True,
+            'available': avail,
+            'lock_reason': reason,
+            'active': self._manual_session is not None,
+            'active_admin_id': self._manual_session['admin_id'] if self._manual_session else None,
+            'active_press_id': self._manual_session['press_id'] if self._manual_session else None,
+            'hold_timeout_sec': self.manual_drive_hold_timeout_sec,
+            'directions': self._manual_directions_map(),
+            'note': 'rotate_left/rotate_right quay tại chỗ (angular.z), không đi ngang (linear.y=0).',
+        }
+
+    def _publish_manual_teleop(self, active: bool, linear_x: float = 0.0, angular_z: float = 0.0, press_id: str = ''):
+        self.pub_manual_teleop_cmd.publish(String(data=json.dumps({
+            'active': bool(active),
+            'linear_x': float(linear_x),
+            'linear_y': 0.0,
+            'angular_z': float(angular_z),
+            'press_id': str(press_id or ''),
+            'timestamp': time.time(),
+        })))
+
+    def _emit_manual_result(self, client_req_id: str, ok: bool, status: str, message: str = '',
+                            admin_id: str = None, press_id: str = None, action: str = None):
+        self.pub_manual_drive_result.publish(String(data=json.dumps({
+            'schema_version': '1.0',
+            'client_request_id': client_req_id,
+            'ok': bool(ok),
+            'status': status,
+            'message': message,
+            'admin_id': admin_id,
+            'press_id': press_id,
+            'action': action,
+            'timestamp': time.time(),
+        }, ensure_ascii=False)))
+
+    def _remember_lru(self, cache: collections.OrderedDict, key: str, limit: int = 200):
+        if not key:
+            return
+        cache[key] = time.time()
+        cache.move_to_end(key)
+        while len(cache) > limit:
+            cache.popitem(last=False)
+
+    def _stop_manual_session(self, reason_status: str = 'RELEASED'):
+        if self._manual_session is None:
+            return
+        sess = self._manual_session
+        self._manual_session = None
+        self._remember_lru(self._completed_press_ids, sess['press_id'])
+        self._publish_manual_teleop(False, 0.0, 0.0, sess['press_id'])
+        self._emit_manual_result(
+            '', True, reason_status, f'Đã dừng lái tay ({reason_status}).',
+            admin_id=sess['admin_id'], press_id=sess['press_id'], action='release',
+        )
+        self.publish_state()
+
+    def _on_manual_drive_tick(self):
+        if self._manual_session is None:
+            return
+        now = time.monotonic()
+        avail, reason = self._get_manual_drive_status()
+        if not avail:
+            self._stop_manual_session(f'LOCKED_{reason}')
+            return
+        if (now - self._manual_session['last_mono']) > self.manual_drive_hold_timeout_sec:
+            self._stop_manual_session('RELEASED_TIMEOUT')
+            return
+        self._publish_manual_teleop(
+            True,
+            self._manual_session['linear_x'],
+            self._manual_session['angular_z'],
+            self._manual_session['press_id'],
+        )
+
+    def on_manual_drive(self, msg: String):
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            return
+        if not isinstance(data, dict):
+            return
+
+        client_req_id = str(data.get('client_request_id') or '')
+        admin_id = str(data.get('admin_id') or '').strip()
+        press_id = str(data.get('press_id') or '').strip()
+        action = str(data.get('action') or '').strip().lower()
+
+        if not bool(data.get('gateway_asserted_admin', False)):
+            self._emit_manual_result(client_req_id, False, 'FORBIDDEN_ADMIN_REQUIRED',
+                                     'Cần xác thực quyền Admin phía gateway.', admin_id, press_id, action)
+            return
+
+        if not admin_id or not press_id or action not in ('press', 'hold', 'release'):
+            self._emit_manual_result(client_req_id, False, 'INVALID_MANUAL_PAYLOAD',
+                                     'Thiếu admin_id, press_id hoặc action không hợp lệ.', admin_id, press_id, action)
+            return
+
+        if action == 'release':
+            if self._manual_session and self._manual_session['press_id'] == press_id and self._manual_session['admin_id'] == admin_id:
+                self._stop_manual_session('RELEASED')
+            else:
+                self._remember_lru(self._completed_press_ids, press_id)
+                self._emit_manual_result(client_req_id, True, 'RELEASED_NOOP', 'Không có phiên giữ đang chạy cho press_id này.',
+                                         admin_id, press_id, action)
+            return
+
+        if press_id in self._rejected_press_ids:
+            self._emit_manual_result(client_req_id, False, 'REQUIRE_NEW_PRESS_AFTER_UNLOCK',
+                                     'Nút được giữ từ lúc bị khóa; cần nhả và nhấn mới.', admin_id, press_id, action)
+            return
+
+        avail, lock_reason = self._get_manual_drive_status()
+        if not avail:
+            self._remember_lru(self._rejected_press_ids, press_id)
+            if self._manual_session is not None:
+                self._stop_manual_session(f'LOCKED_{lock_reason}')
+            self._emit_manual_result(client_req_id, False, lock_reason,
+                                     f'Lái tay đang bị khóa ({lock_reason}).', admin_id, press_id, action)
+            return
+
+        try:
+            seq = int(data.get('seq', 0))
+        except (TypeError, ValueError):
+            seq = -1
+
+        direction = str(data.get('direction') or '').strip().lower()
+        dmap = self._manual_directions_map()
+        if direction in dmap:
+            vx = float(dmap[direction]['linear_x'])
+            wz = float(dmap[direction]['angular_z'])
+        elif direction == 'custom':
+            try:
+                vx = max(0.0, min(self.manual_max_linear_x, float(data.get('linear_x', 0.0))))
+                wz = max(-self.manual_max_angular_z, min(self.manual_max_angular_z, float(data.get('angular_z', 0.0))))
+            except (TypeError, ValueError):
+                self._emit_manual_result(client_req_id, False, 'INVALID_MANUAL_VELOCITY', 'Vận tốc không hợp lệ.',
+                                         admin_id, press_id, action)
+                return
+        else:
+            self._emit_manual_result(client_req_id, False, 'UNSUPPORTED_DIRECTION',
+                                     f'Hướng không hỗ trợ: {direction}.', admin_id, press_id, action)
+            return
+
+        now = time.monotonic()
+        if action == 'press':
+            if press_id in self._completed_press_ids:
+                self._emit_manual_result(client_req_id, False, 'STALE_PRESS_ID',
+                                         'press_id đã kết thúc trước đó; cần thao tác nhấn mới.', admin_id, press_id, action)
+                return
+            if self._manual_session is not None and (
+                self._manual_session['admin_id'] != admin_id or self._manual_session['press_id'] != press_id
+            ):
+                self._emit_manual_result(client_req_id, False, 'MANUAL_DRIVE_BUSY_OTHER_ADMIN',
+                                         'Admin khác đang giữ quyền lái tay.', admin_id, press_id, action)
+                return
+            self._manual_session = {
+                'admin_id': admin_id,
+                'press_id': press_id,
+                'last_seq': seq,
+                'linear_x': vx,
+                'angular_z': wz,
+                'direction': direction,
+                'last_mono': now,
+            }
+            self._publish_manual_teleop(True, vx, wz, press_id)
+            self._emit_manual_result(client_req_id, True, 'DRIVING', f'Đang lái: {direction}', admin_id, press_id, action)
+            self.publish_state()
+            return
+
+        # action == 'hold'
+        if (
+            self._manual_session is None
+            or self._manual_session['admin_id'] != admin_id
+            or self._manual_session['press_id'] != press_id
+        ):
+            self._emit_manual_result(client_req_id, False, 'NEW_PRESS_REQUIRED',
+                                     'Không có phiên nhấn hợp lệ đang hoạt động; cần nhấn mới.', admin_id, press_id, action)
+            return
+        if seq <= self._manual_session['last_seq']:
+            self._emit_manual_result(client_req_id, False, 'STALE_SEQUENCE',
+                                     'Số thứ tự bản tin giữ bị cũ/trùng.', admin_id, press_id, action)
+            return
+
+        self._manual_session['last_seq'] = seq
+        self._manual_session['linear_x'] = vx
+        self._manual_session['angular_z'] = wz
+        self._manual_session['direction'] = direction
+        self._manual_session['last_mono'] = now
+        self._publish_manual_teleop(True, vx, wz, press_id)
+        self._emit_manual_result(client_req_id, True, 'DRIVING', f'Đang giữ: {direction}', admin_id, press_id, action)
 
     def _on_map_grid(self, msg: OccupancyGrid):
         self._latest_map_grid = msg
@@ -1201,6 +1452,7 @@ class NavCommandNode(Node):
             'mission_state': self.state,
             'enable_escort': self.enable_escort,
             'supported_actions': supported_actions,
+            'manual_drive': self._manual_drive_snapshot(),
             'active_mission': active_mission,
             'last_terminal_mission': self._last_terminal_mission,
             'recent_requests': list(self._ui_request_cache.values())[-20:],
@@ -1802,6 +2054,11 @@ class NavCommandNode(Node):
         req_id = data.get('request_id')
         client_req_id = data.get('client_request_id')
         is_ui = (data.get('source') == 'ui') or ('allow_replace' in data and not bool(data.get('allow_replace', False)))
+
+        if self._manual_session is not None:
+            speech = 'Xe đang được điều khiển tay, vui lòng nhả nút lái trước khi chọn điểm đến.'
+            self._publish_feedback_with_req('REJECTED', 'MANUAL_DRIVE_ACTIVE', speech, request_id=req_id, client_request_id=client_req_id)
+            return
 
         # 1. Nếu không ở IDLE:
         if self.state != MissionState.IDLE:

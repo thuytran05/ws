@@ -73,6 +73,7 @@ class GuardLimits:
     predictive_horizon_sec: float = 0.80
     predictive_fov_limit: float = 0.88
     predictive_fov_soft_zone: float = 0.55
+    manual_hold_timeout_sec: float = 0.35
 
 
 class VelocityGuard:
@@ -117,6 +118,10 @@ class VelocityGuard:
         self._prev_p_base: Optional[Tuple[float, float, float]] = None
         self._person_vel_base: Tuple[float, float] = (0.0, 0.0)
         self.last_predicted_max_offset: float = 0.0
+
+        # Manual hold-to-drive teleop state (only active when idle & unlocked)
+        self.latest_manual_cmd: Optional[dict] = None
+        self.last_manual_cmd_mono_time: float = 0.0
 
         # Diagnostics
         self.last_reason_code: str = "INITIAL_ZERO"
@@ -314,6 +319,59 @@ class VelocityGuard:
                 self.motion_gate_opened_mono_time = now_mono
                 self.latest_cmd_vel = None  # Clear commands buffered while gate was closed
 
+
+    def update_manual_cmd(
+        self,
+        active: bool,
+        linear_x: float = 0.0,
+        linear_y: float = 0.0,
+        angular_z: float = 0.0,
+        press_id: str = "",
+        now_mono: Optional[float] = None,
+    ):
+        if now_mono is None:
+            now_mono = time.monotonic()
+        if not active:
+            self.latest_manual_cmd = None
+            self.last_manual_cmd_mono_time = 0.0
+            return
+        try:
+            lx = float(linear_x)
+            ly = float(linear_y)
+            az = float(angular_z)
+        except (TypeError, ValueError):
+            self.latest_manual_cmd = None
+            self.last_manual_cmd_mono_time = 0.0
+            return
+        if not (math.isfinite(lx) and math.isfinite(ly) and math.isfinite(az)):
+            self.latest_manual_cmd = None
+            self.last_manual_cmd_mono_time = 0.0
+            return
+        self.latest_manual_cmd = {
+            "active": True,
+            "linear_x": lx,
+            "linear_y": 0.0,
+            "angular_z": az,
+            "press_id": str(press_id or ""),
+        }
+        self.last_manual_cmd_mono_time = now_mono
+
+    def evaluate_manual_teleop(self, now_mono: float) -> Tuple[float, float, float, str]:
+        if not self.latest_manual_cmd or not self.latest_manual_cmd.get("active", False):
+            return 0.0, 0.0, 0.0, "MANUAL_INACTIVE"
+        if (now_mono - self.last_manual_cmd_mono_time) > self.limits.manual_hold_timeout_sec:
+            self.latest_manual_cmd = None
+            return 0.0, 0.0, 0.0, "MANUAL_TIMEOUT_ZERO"
+        if self.latest_session_state:
+            locked = bool(self.latest_session_state.get("locked", False))
+            st = str(self.latest_session_state.get("state", "IDLE")).upper()
+            if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "ABORTING", "LOCKED_WAIT_DESTINATION"):
+                self.latest_manual_cmd = None
+                return 0.0, 0.0, 0.0, "MANUAL_BLOCKED_BY_ESCORT_SESSION"
+        vx = max(0.0, min(self.limits.max_linear_x, float(self.latest_manual_cmd["linear_x"])))
+        wz = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, float(self.latest_manual_cmd["angular_z"])))
+        return vx, 0.0, wz, "MANUAL_TELEOP_PASS"
+
     def update_cmd_vel(self, linear_x: float, linear_y: float, angular_z: float, now_mono: Optional[float] = None):
         if now_mono is None:
             now_mono = time.monotonic()
@@ -400,6 +458,14 @@ class VelocityGuard:
 
         gate_open, reason = self.evaluate_motion_gate(now_mono)
         if not gate_open:
+            if self.latest_manual_cmd is not None:
+                mvx, mvy, mwz, mreason = self.evaluate_manual_teleop(now_mono)
+                if mreason == "MANUAL_TELEOP_PASS":
+                    self.last_reason_code = mreason
+                    return mvx, mvy, mwz, mreason
+                if mreason != "MANUAL_INACTIVE":
+                    self.last_reason_code = mreason
+                    return 0.0, 0.0, 0.0, mreason
             self.last_reason_code = reason
             return 0.0, 0.0, 0.0, reason
 
@@ -555,6 +621,8 @@ class VelocityGuard:
         w_assist = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, w_nav + w_trim))
 
         w_options = [w_nav]
+        if abs(w_nav) > 0.04:
+            w_options.extend([0.5 * w_nav, 0.25 * w_nav, 0.0])
         if abs(w_nav) <= 0.05 or (w_assist * w_nav >= 0.0):
             if abs(w_assist - w_nav) > 0.01:
                 w_options.append(w_assist)

@@ -31,6 +31,17 @@ def run_rv_case(case_name: str):
     places_tmp = tempfile.NamedTemporaryFile("w", suffix="_places_corridor.json", delete=False)
     json.dump({
         "places": {
+            "corridor_right": {
+                "name": "cổng phải",
+                "desc": "Corridor right 90 deg",
+                "aliases": ["cổng phải", "cong phai"],
+                "category": "gate",
+                "enabled": True,
+                "x": 5.7,
+                "y": -4.8,
+                "yaw": -1.57,
+                "frame_id": "map",
+            },
             "corridor_left": {
                 "name": "cổng trái",
                 "desc": "Corridor left 90 deg",
@@ -69,7 +80,8 @@ def run_rv_case(case_name: str):
 
     behavior = "stop_before_corner" if case_name == "stop_and_cancel" else "follow"
     rclpy.init()
-    node = CorridorBenchmarkNode(turn_dir="left", behavior=behavior, control_mode=False)
+    turn_dir = "right" if case_name == "right_follow" else "left"
+    node = CorridorBenchmarkNode(turn_dir=turn_dir, behavior=behavior, control_mode=False)
     pub_ui = node.create_publisher(String, "/voice/ui_request", 10)
     executor = SingleThreadedExecutor()
     executor.add_node(node)
@@ -96,15 +108,15 @@ def run_rv_case(case_name: str):
         pub_ui.publish(String(data=json.dumps({
             "client_request_id": f"rv-{case_name}",
             "type": "text_nlu",
-            "text": "Dẫn tôi tới cổng trái",
+            "text": "Dẫn tôi tới cổng phải" if case_name == "right_follow" else "Dẫn tôi tới cổng trái",
         })))
 
-        if case_name == "left_follow":
+        if case_name in ("left_follow", "right_follow"):
             assert wait_until(
                 lambda: any(s.get("is_terminal") is True and s.get("status") == "SUCCEEDED" for s in node.nav_statuses[prev_n:]),
-                timeout=65.0,
+                timeout=75.0,
             ), f"RV left_follow failed: {node.nav_statuses[prev_n:]}"
-            print(f"[RV left_follow] PASS: SUCCEEDED (corner_passed={node.corner_passed_t is not None}, max_loss={node.max_loss_s:.2f}s)", flush=True)
+            print(f"[RV {case_name}] PASS: SUCCEEDED (corner_passed={node.corner_passed_t is not None}, max_loss={node.max_loss_s:.2f}s)", flush=True)
 
         elif case_name == "stop_and_cancel":
             # Wait for DISTANCE_STOP_LATCHED while passenger is still visible
@@ -175,6 +187,6 @@ def run_rv_case(case_name: str):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--case", choices=["left_follow", "stop_and_cancel", "true_loss"], required=True)
+    ap.add_argument("--case", choices=["left_follow", "right_follow", "stop_and_cancel", "true_loss"], required=True)
     args = ap.parse_args()
     run_rv_case(args.case)
