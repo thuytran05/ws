@@ -1,0 +1,92 @@
+{
+  "turn_dir": "left",
+  "behavior": "follow",
+  "status": "SAFETY_ABORT_CANCELED",
+  "elapsed_s": 23.53,
+  "corner_passed": false,
+  "time_to_corner_s": null,
+  "min_fov_margin_norm": 0.461,
+  "max_abs_bearing_deg": 17.27,
+  "max_continuous_loss_s": 0.0,
+  "last_loss_cause": null,
+  "wait_time_s": 12.3,
+  "max_nav2_vx": 0.5,
+  "max_nav2_wz": 0.789,
+  "max_guard_vx": 0.3,
+  "max_guard_wz": 0.2,
+  "max_odom_vx": 0.315,
+  "max_odom_wz": 0.2,
+  "guard_reasons": {
+    "GATE_CLOSED_IDLE": 114,
+    "GATE_CLOSED_LOCKED_WAIT_DESTINATION": 4,
+    "NO_CMD_VEL": 1,
+    "ESCORT_PREDICTIVE_PASS": 459,
+    "ESCORT_VELOCITY_PASS": 13,
+    "CMD_VEL_STALE": 3,
+    "OBSERVATION_AGE_EXCEEDED": 1,
+    "GATE_CLOSED_WAITING_FOR_PASSENGER": 16,
+    "GATE_CLOSED_ABORTING": 20,
+    "GATE_CLOSED_FAULT": 82
+  },
+  "mean_compute_ms": 0.0311,
+  "max_compute_ms": 0.0825,
+  "safety_requests": [
+    {
+      "schema_version": "1.0",
+      "stamp": {
+        "sec": 29,
+        "nanosec": 410000000
+      },
+      "request_id": "98f48586-edae-48a3-a191-d962f7132329",
+      "session_id": "64a07cc2-4347-40fd-beba-063af0bf7a93",
+      "command": "ABORT",
+      "reason_code": "CAMERA_FREEZE",
+      "message": "Escort abort triggered: OBSERVATION_STALE_ABORT"
+    },
+    {
+      "schema_version": "1.0",
+      "stamp": {
+        "sec": 29,
+        "nanosec": 410000000
+      },
+      "request_id": "98f48586-edae-48a3-a191-d962f7132329",
+      "session_id": "64a07cc2-4347-40fd-beba-063af0bf7a93",
+      "command": "ABORT",
+      "reason_code": "CAMERA_FREEZE",
+      "message": "Escort abort triggered: OBSERVATION_STALE_ABORT"
+    },
+    {
+      "schema_version": "1.0",
+      "stamp": {
+        "sec": 29,
+        "nanosec": 410000000
+      },
+      "request_id": "98f48586-edae-48a3-a191-d962f7132329",
+      "session_id": "64a07cc2-4347-40fd-beba-063af0bf7a93",
+      "command": "ABORT",
+      "reason_code": "CAMERA_FREEZE",
+      "message": "Escort abort triggered: OBSERVATION_STALE_ABORT"
+    },
+    {
+      "schema_version": "1.0",
+      "stamp": {
+        "sec": 29,
+        "nanosec": 410000000
+      },
+      "request_id": "98f48586-edae-48a3-a191-d962f7132329",
+      "session_id": "64a07cc2-4347-40fd-beba-063af0bf7a93",
+      "command": "ABORT",
+      "reason_code": "CAMERA_FREEZE",
+      "message": "Escort abort triggered: OBSERVATION_STALE_ABORT"
+    }
+  ],
+  "final_robot_pose": [
+    2.961,
+    0.932,
+    0.361
+  ],
+  "final_person_xy": [
+    1.412,
+    0.0
+  ]
+}

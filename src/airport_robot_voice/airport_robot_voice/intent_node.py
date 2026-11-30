@@ -56,6 +56,7 @@ class IntentNode(Node):
         self._seq = 0
         self._last_nav_heartbeat = 0.0
         self._last_nav_state = {}
+        self._catalog_revision = None
 
         # QoS
         qos_transient = QoSProfile(
@@ -70,6 +71,7 @@ class IntentNode(Node):
 
         self.create_subscription(String, '/voice/text', self.on_text, 10)
         self.create_subscription(String, '/voice/nav_state', self.on_nav_state, qos_transient)
+        self.create_subscription(String, '/voice/places_catalog', self.on_places_catalog, qos_transient)
 
         self.get_logger().info(
             f'Intent node sẵn sàng: {len(self.engine.cfg["intents"])} intents, '
@@ -82,6 +84,52 @@ class IntentNode(Node):
             self._last_nav_state.get('node_online', False)
             and (time.monotonic() - self._last_nav_heartbeat) < self.nav_timeout
         )
+
+    def on_places_catalog(self, msg: String):
+        try:
+            cat = json.loads(msg.data)
+        except Exception as e:
+            self.get_logger().warn(f'Lỗi giải mã /voice/places_catalog: {e}')
+            return
+        if not isinstance(cat, dict) or 'places' not in cat:
+            return
+        rev = cat.get('revision')
+        if rev is not None and rev == self._catalog_revision:
+            return
+        places_dict = {}
+        for p in cat.get('places', []):
+            pid = p.get('id')
+            if not pid:
+                continue
+            places_dict[pid] = {
+                'name': p.get('name', pid),
+                'desc': p.get('description', ''),
+                'aliases': list(p.get('aliases', [])),
+                'category': p.get('category', ''),
+                'enabled': bool(p.get('enabled', True)),
+                'x': float(p.get('x', 0.0)),
+                'y': float(p.get('y', 0.0)),
+                'yaw': float(p.get('yaw', 0.0)),
+                'frame_id': p.get('frame_id', cat.get('default_frame_id', 'map')),
+            }
+        cats_dict = {}
+        for c in cat.get('categories', []):
+            cid = c.get('id')
+            if not cid:
+                continue
+            cats_dict[cid] = {
+                'name': c.get('name', cid),
+                'desc': c.get('description', ''),
+                'enabled': bool(c.get('enabled', True)),
+                'members': list(c.get('members', [])),
+            }
+        self.engine.reload_places({
+            'places': places_dict,
+            'categories': cats_dict or self.engine.categories,
+            'services': self.engine.services,
+        })
+        self._catalog_revision = rev
+        self.get_logger().info(f'Đã làm mới NLU catalog (revision={rev}, places={len(places_dict)})')
 
     def on_nav_state(self, msg: String):
         try:

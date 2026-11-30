@@ -470,6 +470,10 @@ class VelocityGuard:
             # Corner pacing: when turning a corner, slow linear progress if passenger lags > 1.65m
             # so the passenger reaches the intersection before inner-corner wall occlusion.
             v_turn_cap = max(0.0, min(self.limits.max_linear_x, v_x_allowed))
+            # Preserve Nav2 planned turning curvature when angular_z_in exceeds max_angular_z
+            if abs(angular_z_in) > self.limits.max_angular_z > 1e-4:
+                curv_scale = max(0.40, self.limits.max_angular_z / abs(angular_z_in))
+                v_turn_cap = min(v_turn_cap, max(0.0, linear_x_in) * curv_scale)
             if abs(angular_z_in) > 0.10 and float(dist) > 1.65:
                 turn_pace = max(0.25, 1.0 - (float(dist) - 1.65) / 0.60)
                 v_turn_cap = min(v_turn_cap, self.limits.max_linear_x * turn_pace)
@@ -599,7 +603,7 @@ class VelocityGuard:
 
             if valid:
                 prog_reward = -2.0 * (vc / max(v_x_allowed, 1e-4))
-                yaw_pen = 0.4 * abs(wc - w_nav)
+                yaw_pen = 5.0 * abs(wc - w_nav)  # Nav2 owns yaw; only deviate if w_nav violates FOV
                 fov_pen = 1.5 * max(0.0, max_off - self.limits.predictive_fov_soft_zone)
                 cost = prog_reward + yaw_pen + fov_pen
                 if cost < best_moving_cost:

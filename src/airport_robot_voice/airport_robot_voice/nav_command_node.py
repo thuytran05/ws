@@ -18,6 +18,7 @@ import collections
 import copy
 import json
 import math
+import re
 import os
 import time
 import uuid
@@ -30,7 +31,7 @@ from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 
 from std_msgs.msg import String, Bool
 from geometry_msgs.msg import PoseStamped, Point
-from nav_msgs.msg import Path
+from nav_msgs.msg import OccupancyGrid, Path
 from visualization_msgs.msg import Marker, MarkerArray
 from nav2_msgs.action import NavigateToPose, ComputePathToPose
 from action_msgs.msg import GoalStatus
@@ -112,12 +113,18 @@ class NavCommandNode(Node):
         self.declare_parameter('nav_status_topic', '/voice/nav_status')
         self.declare_parameter('escort_heartbeat_timeout_sec', 1.0)
         self.declare_parameter('publish_rviz_markers', True)
+        self.declare_parameter('map_id', 'turtlebot3_world')
+        self.declare_parameter('admin_write_enabled', True)
         if not self.has_parameter('use_sim_time'):
             self.declare_parameter('use_sim_time', False)
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
 
         places_path = self.get_parameter('places_file').value
+        self._places_path = os.path.realpath(str(places_path))
         self._places_file_name = os.path.basename(str(places_path))
+        self.map_id = str(self.get_parameter('map_id').value)
+        is_sim_catalog = (self._places_file_name == 'places_sim.json')
+        self.admin_write_enabled = bool(self.get_parameter('admin_write_enabled').value) and is_sim_catalog
         self.frame_id = self.get_parameter('frame_id').value
         self.nav_action_name = self.get_parameter('nav_action_name').value
         self.planner_action_name = self.get_parameter('planner_action_name').value
@@ -136,8 +143,10 @@ class NavCommandNode(Node):
         self.escort_heartbeat_timeout = float(self.get_parameter('escort_heartbeat_timeout_sec').value)
         self.publish_rviz_markers = bool(self.get_parameter('publish_rviz_markers').value)
 
-        with open(places_path, 'r', encoding='utf-8') as f:
+        with open(self._places_path, 'r', encoding='utf-8') as f:
             db = json.load(f)
+            self._places_db = db
+            self._catalog_revision = int(db.get('revision', 1))
             self.places = db.get('places', {})
             self.categories = db.get('categories', {})
 
@@ -158,6 +167,8 @@ class NavCommandNode(Node):
         self._current_target_pose = None
         self._last_terminal_mission = None
         self._ui_request_cache = collections.OrderedDict()
+        self._admin_request_cache = collections.OrderedDict()
+        self._latest_map_grid = None
 
         # Quản lý Escort Tracking Session (Phase 9)
         self._current_session_id = None
@@ -224,6 +235,7 @@ class NavCommandNode(Node):
         )
         self.pub_nav_state = self.create_publisher(String, '/voice/nav_state', qos_transient)
         self.pub_places_catalog = self.create_publisher(String, '/voice/places_catalog', qos_transient)
+        self.pub_places_admin_result = self.create_publisher(String, '/voice/places_admin_result', QoSProfile(depth=10, durability=DurabilityPolicy.VOLATILE, reliability=ReliabilityPolicy.RELIABLE))
         self.pub_ui_status = self.create_publisher(String, '/voice/ui_status', qos_transient)
         self.pub_feedback = self.create_publisher(String, '/voice/feedback', 10)
         self.pub_say = self.create_publisher(String, '/voice/say', 10)
@@ -248,6 +260,8 @@ class NavCommandNode(Node):
 
         self.create_subscription(String, '/voice/intent', self.on_intent, 10)
         self.create_subscription(String, '/voice/ui_request', self.on_ui_request, qos_safety)
+        self.create_subscription(String, '/voice/places_admin_request', self.on_places_admin_request, qos_safety)
+        self.create_subscription(OccupancyGrid, '/map', self._on_map_grid, qos_transient)
         self.create_subscription(Bool, '/voice/speaking', self.on_speaking, 10)
         self.create_subscription(String, '/voice/tts_ack', self.on_tts_ack, 10)
 
@@ -862,7 +876,10 @@ class NavCommandNode(Node):
             })
         payload = {
             'schema_version': '1.0',
-            'read_only': True,
+            'read_only': not self.admin_write_enabled,
+            'admin_write_enabled': self.admin_write_enabled,
+            'map_id': self.map_id,
+            'revision': self._catalog_revision,
             'source_file': self._places_file_name,
             'default_frame_id': self.frame_id,
             'stamp': {'sec': now.sec, 'nanosec': now.nanosec},
@@ -871,6 +888,293 @@ class NavCommandNode(Node):
             'categories': categories_list,
         }
         self.pub_places_catalog.publish(String(data=json.dumps(payload, ensure_ascii=False)))
+
+
+    def _on_map_grid(self, msg: OccupancyGrid):
+        self._latest_map_grid = msg
+
+    def _emit_admin_result(self, client_req_id: str, ok: bool, status: str, message: str = '',
+                           operation: str = None, destination_id: str = None,
+                           reachability_checked: bool = False, duplicate: bool = False):
+        payload = {
+            'schema_version': '1.0',
+            'client_request_id': client_req_id,
+            'ok': bool(ok),
+            'status': status,
+            'message': message,
+            'operation': operation,
+            'destination_id': destination_id,
+            'map_id': self.map_id,
+            'revision': self._catalog_revision,
+            'reachability_checked': reachability_checked,
+            'duplicate': duplicate,
+            'timestamp': time.time(),
+        }
+        if client_req_id and not duplicate:
+            self._admin_request_cache[client_req_id] = dict(payload)
+            self._admin_request_cache.move_to_end(client_req_id)
+            while len(self._admin_request_cache) > 100:
+                self._admin_request_cache.popitem(last=False)
+        self.pub_places_admin_result.publish(String(data=json.dumps(payload, ensure_ascii=False)))
+
+    def _validate_map_cell(self, x: float, y: float):
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return False, 'INVALID_COORDINATES', 'Tọa độ không hợp lệ (NaN/Inf).'
+        grid = self._latest_map_grid
+        if grid is None:
+            return True, 'MAP_UNAVAILABLE_SKIPPED', ''
+        info = grid.info
+        res = float(info.resolution)
+        if res <= 0.0:
+            return True, 'MAP_INVALID_RES', ''
+        ox = float(info.origin.position.x)
+        oy = float(info.origin.position.y)
+        gx = int(math.floor((x - ox) / res))
+        gy = int(math.floor((y - oy) / res))
+        if gx < 0 or gx >= info.width or gy < 0 or gy >= info.height:
+            return False, 'OUT_OF_MAP_BOUNDS', f'Tọa độ ({x:.2f}, {y:.2f}) nằm ngoài biên bản đồ.'
+        val = int(grid.data[gy * info.width + gx])
+        if val < 0:
+            return False, 'UNKNOWN_MAP_CELL', f'Ô bản đồ tại ({x:.2f}, {y:.2f}) là vùng chưa biết (unknown).'
+        if val >= 65:
+            return False, 'OCCUPIED_MAP_CELL', f'Ô bản đồ tại ({x:.2f}, {y:.2f}) là vật cản/tường.'
+        # Check clearance radius ~0.25m around target
+        rad_cells = int(math.ceil(0.25 / res))
+        for dy in range(-rad_cells, rad_cells + 1):
+            for dx in range(-rad_cells, rad_cells + 1):
+                if (dx * res) ** 2 + (dy * res) ** 2 > 0.25 ** 2:
+                    continue
+                nx, ny = gx + dx, gy + dy
+                if 0 <= nx < info.width and 0 <= ny < info.height:
+                    if int(grid.data[ny * info.width + nx]) >= 65:
+                        return False, 'TOO_CLOSE_TO_OBSTACLE', f'Điểm ({x:.2f}, {y:.2f}) quá sát vật cản (< 0.25m).'
+        return True, 'OK', ''
+
+    def _atomic_save_places_db(self, new_db: dict):
+        tmp_path = f'{self._places_path}.tmp.{os.getpid()}'
+        try:
+            with open(tmp_path, 'w', encoding='utf-8') as f:
+                json.dump(new_db, f, ensure_ascii=False, indent=2)
+                f.write('\n')
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, self._places_path)
+        except Exception:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except Exception:
+                    pass
+            raise
+
+    def on_places_admin_request(self, msg: String):
+        try:
+            data = json.loads(msg.data)
+        except Exception as e:
+            self.get_logger().warn(f'Lỗi giải mã /voice/places_admin_request: {e}')
+            return
+        if not isinstance(data, dict):
+            return
+
+        client_req_id = str(data.get('client_request_id') or '').strip()
+        if not client_req_id:
+            self._emit_admin_result('', False, 'MISSING_CLIENT_REQUEST_ID', 'Thiếu client_request_id.')
+            return
+
+        if client_req_id in self._admin_request_cache:
+            cached = dict(self._admin_request_cache[client_req_id])
+            cached['duplicate'] = True
+            self.pub_places_admin_result.publish(String(data=json.dumps(cached, ensure_ascii=False)))
+            return
+
+        op = str(data.get('operation', '')).strip().lower()
+        dest_id = str(data.get('destination_id') or '').strip()
+
+        if not bool(data.get('gateway_asserted_admin', False)):
+            self._emit_admin_result(client_req_id, False, 'FORBIDDEN_ADMIN_REQUIRED',
+                                    'Yêu cầu quyền Admin được xác thực phía gateway.', op, dest_id)
+            return
+
+        if not self.admin_write_enabled:
+            self._emit_admin_result(client_req_id, False, 'CATALOG_READ_ONLY',
+                                    'Catalog hiện tại đang ở chế độ chỉ đọc (không ghi đè dữ liệu robot thật).', op, dest_id)
+            return
+
+        req_map_id = str(data.get('map_id') or '').strip()
+        if req_map_id != self.map_id:
+            self._emit_admin_result(client_req_id, False, 'MAP_ID_MISMATCH',
+                                    f'Sai map_id: nhận {req_map_id!r}, đang chạy {self.map_id!r}.', op, dest_id)
+            return
+
+        exp_rev = data.get('expected_revision')
+        if not isinstance(exp_rev, int) or exp_rev != self._catalog_revision:
+            self._emit_admin_result(client_req_id, False, 'REVISION_CONFLICT',
+                                    f'Xung đột revision: expected={exp_rev}, current={self._catalog_revision}.', op, dest_id)
+            return
+
+        if op not in ('create', 'update', 'set_enabled', 'delete'):
+            self._emit_admin_result(client_req_id, False, 'UNKNOWN_OPERATION',
+                                    f'Thao tác không hợp lệ: {op}', op, dest_id)
+            return
+
+        if not dest_id or not re.match(r'^[a-z0-9_]+$', dest_id):
+            self._emit_admin_result(client_req_id, False, 'INVALID_DESTINATION_ID',
+                                    'destination_id phải khớp ^[a-z0-9_]+$.', op, dest_id)
+            return
+
+        if op in ('update', 'set_enabled', 'delete') and self.state != MissionState.IDLE:
+            if dest_id in (self._current_target_key, self._pending_replace_target):
+                self._emit_admin_result(client_req_id, False, 'TARGET_IN_ACTIVE_MISSION',
+                                        'Không thể sửa/vô hiệu hóa/xóa đích của chuyến đang chạy.', op, dest_id)
+                return
+
+        if op == 'create' and dest_id in self.places:
+            self._emit_admin_result(client_req_id, False, 'DESTINATION_ALREADY_EXISTS',
+                                    f'Điểm {dest_id} đã tồn tại.', op, dest_id)
+            return
+        if op in ('update', 'set_enabled', 'delete') and dest_id not in self.places:
+            self._emit_admin_result(client_req_id, False, 'DESTINATION_NOT_FOUND',
+                                    f'Không tìm thấy điểm {dest_id}.', op, dest_id)
+            return
+
+        new_places = copy.deepcopy(self.places)
+        new_cats = copy.deepcopy(self.categories)
+        check_reach_pose = None
+
+        if op == 'delete':
+            del new_places[dest_id]
+            for cid, cdata in new_cats.items():
+                members = cdata.get('members')
+                if isinstance(members, list) and dest_id in members:
+                    cdata['members'] = [m for m in members if m != dest_id]
+        elif op == 'set_enabled':
+            new_places[dest_id]['enabled'] = bool(data.get('enabled', True))
+        else:
+            p_in = data.get('place') if isinstance(data.get('place'), dict) else data
+            base = dict(new_places.get(dest_id, {}))
+            if op == 'create':
+                if 'name' not in p_in or 'x' not in p_in or 'y' not in p_in:
+                    self._emit_admin_result(client_req_id, False, 'MISSING_FIELDS',
+                                            'Tạo điểm cần name, x, y.', op, dest_id)
+                    return
+                base = {
+                    'name': str(p_in['name']).strip(),
+                    'desc': str(p_in.get('description', p_in.get('desc', ''))).strip(),
+                    'aliases': [str(a).strip() for a in p_in.get('aliases', [str(p_in['name']).strip()]) if str(a).strip()],
+                    'category': str(p_in.get('category', 'gate')).strip(),
+                    'enabled': bool(p_in.get('enabled', True)),
+                    'x': float(p_in['x']),
+                    'y': float(p_in['y']),
+                    'yaw': float(p_in.get('yaw', 0.0)),
+                    'frame_id': str(p_in.get('frame_id', self.frame_id)),
+                }
+            else:
+                if 'name' in p_in:
+                    base['name'] = str(p_in['name']).strip()
+                if 'description' in p_in or 'desc' in p_in:
+                    base['desc'] = str(p_in.get('description', p_in.get('desc', ''))).strip()
+                if 'aliases' in p_in and isinstance(p_in['aliases'], list):
+                    base['aliases'] = [str(a).strip() for a in p_in['aliases'] if str(a).strip()]
+                if 'category' in p_in:
+                    base['category'] = str(p_in['category']).strip()
+                if 'enabled' in p_in:
+                    base['enabled'] = bool(p_in['enabled'])
+                if 'x' in p_in:
+                    base['x'] = float(p_in['x'])
+                if 'y' in p_in:
+                    base['y'] = float(p_in['y'])
+                if 'yaw' in p_in:
+                    base['yaw'] = float(p_in['yaw'])
+                if 'frame_id' in p_in:
+                    base['frame_id'] = str(p_in['frame_id'])
+
+            try:
+                vx, vy, vyaw = float(base['x']), float(base['y']), float(base.get('yaw', 0.0))
+            except (TypeError, ValueError):
+                self._emit_admin_result(client_req_id, False, 'INVALID_COORDINATES', 'x/y/yaw phải là số.', op, dest_id)
+                return
+            if not (math.isfinite(vx) and math.isfinite(vy) and math.isfinite(vyaw)):
+                self._emit_admin_result(client_req_id, False, 'INVALID_COORDINATES', 'x/y/yaw không hợp lệ.', op, dest_id)
+                return
+            if not base.get('name'):
+                self._emit_admin_result(client_req_id, False, 'INVALID_NAME', 'Tên điểm đến không được rỗng.', op, dest_id)
+                return
+
+            cell_ok, cell_code, cell_msg = self._validate_map_cell(vx, vy)
+            if not cell_ok:
+                self._emit_admin_result(client_req_id, False, cell_code, cell_msg, op, dest_id)
+                return
+
+            new_places[dest_id] = base
+            if base.get('enabled', True):
+                check_reach_pose = self.create_pose_stamped(base)
+
+        if check_reach_pose is not None and self.planner_client.server_is_ready():
+            goal = ComputePathToPose.Goal()
+            goal.use_start = False
+            goal.goal = check_reach_pose
+            fut = self.planner_client.send_goal_async(goal)
+            fut.add_done_callback(
+                lambda f, cid=client_req_id, o=op, d=dest_id, np_=new_places, nc_=new_cats:
+                self._on_admin_plan_goal_response(f, cid, o, d, np_, nc_)
+            )
+            return
+
+        self._commit_admin_mutation(client_req_id, op, dest_id, new_places, new_cats, reachability_checked=False)
+
+    def _on_admin_plan_goal_response(self, future, client_req_id: str, op: str, dest_id: str, new_places: dict, new_cats: dict):
+        try:
+            gh = future.result()
+        except Exception as e:
+            self._emit_admin_result(client_req_id, False, 'PLANNER_ERROR', str(e), op, dest_id, reachability_checked=True)
+            return
+        if not gh.accepted:
+            self._emit_admin_result(client_req_id, False, 'UNREACHABLE_DESTINATION',
+                                    'Planner từ chối lập đường tới điểm đến.', op, dest_id, reachability_checked=True)
+            return
+        rfut = gh.get_result_async()
+        rfut.add_done_callback(
+            lambda rf, cid=client_req_id, o=op, d=dest_id, np_=new_places, nc_=new_cats:
+            self._on_admin_plan_result(rf, cid, o, d, np_, nc_)
+        )
+
+    def _on_admin_plan_result(self, future, client_req_id: str, op: str, dest_id: str, new_places: dict, new_cats: dict):
+        try:
+            res = future.result()
+            poses = res.result.path.poses
+            ok = (res.status == GoalStatus.STATUS_SUCCEEDED and len(poses) > 0)
+        except Exception as e:
+            self._emit_admin_result(client_req_id, False, 'PLANNER_ERROR', str(e), op, dest_id, reachability_checked=True)
+            return
+        if not ok:
+            self._emit_admin_result(client_req_id, False, 'UNREACHABLE_DESTINATION',
+                                    'Không thể lập đường tới tọa độ này trên bản đồ hiện tại.', op, dest_id, reachability_checked=True)
+            return
+        self._commit_admin_mutation(client_req_id, op, dest_id, new_places, new_cats, reachability_checked=True)
+
+    def _commit_admin_mutation(self, client_req_id: str, op: str, dest_id: str,
+                               new_places: dict, new_cats: dict, reachability_checked: bool):
+        new_rev = self._catalog_revision + 1
+        new_db = copy.deepcopy(self._places_db)
+        new_db['revision'] = new_rev
+        new_db['places'] = new_places
+        new_db['categories'] = new_cats
+        try:
+            self._atomic_save_places_db(new_db)
+        except Exception as e:
+            self._emit_admin_result(client_req_id, False, 'PERSISTENCE_FAILED',
+                                    f'Lưu catalog thất bại, giữ nguyên dữ liệu cũ: {e}',
+                                    op, dest_id, reachability_checked=reachability_checked)
+            return
+
+        self._places_db = new_db
+        self._catalog_revision = new_rev
+        self.places = new_places
+        self.categories = new_cats
+        self.publish_places_catalog()
+        self._emit_admin_result(client_req_id, True, 'OK',
+                                f'Đã cập nhật điểm {dest_id} (revision={new_rev}).',
+                                op, dest_id, reachability_checked=reachability_checked)
 
     def publish_ui_status(self):
         rec = self._attempts.get(self._current_goal_attempt_id)

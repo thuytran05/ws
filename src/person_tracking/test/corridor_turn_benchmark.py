@@ -152,7 +152,10 @@ class CorridorBenchmarkNode(Node):
         self.latest_session: Optional[dict] = None
         self.latest_cmd_smoothed: Optional[Twist] = None
         self.latest_cmd_guarded: Optional[Twist] = None
+        self.latest_cmd_watchdog: Optional[Twist] = None
         self.latest_cmd_vel: Optional[Twist] = None
+        self.latest_guard_reason: str = 'INIT'
+        self.latest_guard_pred_off: float = 0.0
         self.nav_statuses: List[dict] = []
         self.safety_requests: List[dict] = []
         self.guard_reasons: Dict[str, int] = {}
@@ -162,6 +165,7 @@ class CorridorBenchmarkNode(Node):
         self.create_subscription(Odometry, "/odom", self._on_odom, 30)
         self.create_subscription(Twist, "/cmd_vel_smoothed", self._on_smoothed, 30)
         self.create_subscription(Twist, "/tracking/cmd_vel_guarded", self._on_guarded, 30)
+        self.create_subscription(Twist, "/tracking/cmd_vel_watchdog", self._on_watchdog, 30)
         self.create_subscription(Twist, "/cmd_vel", self._on_cmd_vel, 30)
         self.create_subscription(String, "/tracking/session_state", self._on_session, qos_tl)
         self.create_subscription(String, "/tracking/safety_request", self._on_safety, qos_rel)
@@ -204,7 +208,7 @@ class CorridorBenchmarkNode(Node):
     def _on_odom(self, msg: Odometry):
         p = msg.pose.pose.position
         yaw = yaw_from_quat(msg.pose.pose.orientation)
-        self.robot_pose = (float(p.x), float(p.y), yaw)
+        self.robot_pose = (float(p.x), float(p.y) + getattr(self, "spawn_y", 0.0), yaw)
         tw = msg.twist.twist
         self.robot_vel = (float(tw.linear.x), float(tw.linear.y), float(tw.angular.z))
         if self.mission_active:
@@ -223,6 +227,9 @@ class CorridorBenchmarkNode(Node):
             self.max_guard_vx = max(self.max_guard_vx, abs(msg.linear.x))
             self.max_guard_wz = max(self.max_guard_wz, abs(msg.angular.z))
 
+    def _on_watchdog(self, msg: Twist):
+        self.latest_cmd_watchdog = msg
+
     def _on_cmd_vel(self, msg: Twist):
         self.latest_cmd_vel = msg
 
@@ -239,6 +246,8 @@ class CorridorBenchmarkNode(Node):
         try:
             d = json.loads(msg.data)
             r = d.get("reason_code", "UNKNOWN")
+            self.latest_guard_reason = r
+            self.latest_guard_pred_off = float(d.get("predicted_max_offset", 0.0))
             self.guard_reasons[r] = self.guard_reasons.get(r, 0) + 1
             if "compute_ms" in d and self.mission_active:
                 self.compute_ms_samples.append(float(d["compute_ms"]))
@@ -290,7 +299,15 @@ class CorridorBenchmarkNode(Node):
             else:
                 break
 
-        if self.behavior == "stop_before_corner":
+        if self.behavior == "stop_then_resume":
+            elapsed = (sim_t - self.mission_start_sim_t) if self.mission_start_sim_t else 0.0
+            stop_s = project_s_on_polyline(self.corridor_pts, 2.8, 0.0)
+            if 6.0 <= elapsed <= 16.0:
+                target_s = min(stop_s, max(self.person_s, delayed_s - 1.55))
+            else:
+                target_s = max(self.person_s, delayed_s - 1.55)
+            v_max = self.person_speed
+        elif self.behavior == "stop_before_corner":
             # Stop at x = 2.8 (s = 4.8 along polyline starting at -2.0)
             stop_s = project_s_on_polyline(self.corridor_pts, 2.8, 0.0)
             target_s = min(stop_s, max(self.person_s, delayed_s - 1.55))
@@ -387,7 +404,16 @@ class CorridorBenchmarkNode(Node):
                 "px": round(self.person_xy[0], 4), "py": round(self.person_xy[1], 4),
                 "visible": visible, "cause": cause,
                 "z_opt": round(z_opt, 3), "offset": round(offset_norm, 3), "bearing_deg": round(bearing_deg, 2),
+                "nav2_vx": round(self.latest_cmd_smoothed.linear.x, 3) if self.latest_cmd_smoothed else 0.0,
+                "nav2_wz": round(self.latest_cmd_smoothed.angular.z, 3) if self.latest_cmd_smoothed else 0.0,
+                "guard_vx": round(self.latest_cmd_guarded.linear.x, 3) if self.latest_cmd_guarded else 0.0,
+                "guard_wz": round(self.latest_cmd_guarded.angular.z, 3) if self.latest_cmd_guarded else 0.0,
+                "wd_vx": round(self.latest_cmd_watchdog.linear.x, 3) if self.latest_cmd_watchdog else 0.0,
+                "wd_wz": round(self.latest_cmd_watchdog.angular.z, 3) if self.latest_cmd_watchdog else 0.0,
+                "cmd_vx": round(self.latest_cmd_vel.linear.x, 3) if self.latest_cmd_vel else 0.0,
+                "cmd_wz": round(self.latest_cmd_vel.angular.z, 3) if self.latest_cmd_vel else 0.0,
                 "vx_odom": round(self.robot_vel[0], 3), "wz_odom": round(self.robot_vel[2], 3),
+                "guard_reason": self.latest_guard_reason,
             })
 
         # Publish /tracking/observation
@@ -452,8 +478,10 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
     map_path = os.path.join(pkg_tracking, "maps", "corridor_turns.yaml")
     params_path = extra_params or os.path.join(pkg_tracking, "config", "navigation_guard.yaml")
 
+    domain_id = os.environ.get("BENCH_ROS_DOMAIN_ID", "45")
+    os.environ["ROS_DOMAIN_ID"] = domain_id
     env = os.environ.copy()
-    env["ROS_DOMAIN_ID"] = "44"
+    env["ROS_DOMAIN_ID"] = domain_id
 
     # Launch gazebo_sim_base + escort_navigation_real (+ places_corridor for voice if not control_mode)
     launch_cmds = [
@@ -618,23 +646,37 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
         executor.shutdown()
         node.destroy_node()
         rclpy.shutdown()
-        for pgid in pgids:
+        def _collect_descendants(pid):
+            pids = [pid]
             try:
-                os.killpg(pgid, signal.SIGTERM)
+                out = subprocess.check_output(["pgrep", "-P", str(pid)], text=True)
+                for line in out.splitlines():
+                    if line.strip().isdigit():
+                        pids.extend(_collect_descendants(int(line.strip())))
             except Exception:
                 pass
-        time.sleep(1.5)
-        for pgid in pgids:
-            try:
-                os.killpg(pgid, signal.SIGKILL)
-            except Exception:
-                pass
+            return pids
+        all_pids = []
+        for pr in launch_cmds:
+            all_pids.extend(_collect_descendants(pr.pid))
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            for pid in reversed(all_pids):
+                try:
+                    os.kill(pid, sig)
+                except Exception:
+                    pass
+            for pgid in pgids:
+                try:
+                    os.killpg(pgid, sig)
+                except Exception:
+                    pass
+            time.sleep(1.0)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--turn", choices=["straight", "left", "right"], required=True)
-    ap.add_argument("--behavior", choices=["follow", "slow_catchup", "stop_before_corner"], default="follow")
+    ap.add_argument("--behavior", choices=["follow", "slow_catchup", "stop_before_corner", "stop_then_resume"], default="follow")
     ap.add_argument("--out-dir", default="/home/ws/src/.agent/person_tracking/evidence/corridor_baseline")
     ap.add_argument("--params", default=None)
     ap.add_argument("--person-speed", type=float, default=0.45)

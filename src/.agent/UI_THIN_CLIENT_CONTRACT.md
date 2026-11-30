@@ -177,3 +177,112 @@ Ví dụ `/voice/ui_status` sau khi chuyến đi bị safety abort do mất dấ
   ]
 }
 ```
+
+
+---
+
+## 7. Quản trị điểm đến (Admin CRUD trên catalog mô phỏng)
+
+### 7.1 Kiến trúc phân quyền & Giả định tin cậy ở biên ROS
+- **Web Gateway** xác thực phiên người dùng và kiểm tra vai trò **Admin ở phía server** (session/JWT của gateway). Gateway **tuyệt đối không** tin cờ `"is_admin": true` do trình duyệt gửi lên.
+- **Biên ROS 2 DDS** chạy trong mạng nội bộ tin cậy không có user auth riêng; Gateway chỉ phát lên `/voice/places_admin_request` khi đã xác thực quyền Admin ở server và gắn `"gateway_asserted_admin": true`. `nav_command_node` từ chối mọi yêu cầu thiếu `gateway_asserted_admin: true` (`FORBIDDEN_ADMIN_REQUIRED`).
+- Phạm vi ghi mặc định chỉ mở cho catalog mô phỏng (`places_sim.json`, `admin_write_enabled: true`); catalog robot thật (`places.json`) ở chế độ chỉ đọc (`CATALOG_READ_ONLY`).
+
+### 7.2 Topic, QoS & Trường `map_id` / `revision` trên `/voice/places_catalog`
+- `/voice/places_catalog` (`TRANSIENT_LOCAL` / `RELIABLE` / `depth=1`) bổ sung:
+  - `"map_id"`: `"turtlebot3_world"`
+  - `"revision"`: số nguyên tăng dần (`1, 2, 3, ...`) sau mỗi lần ghi thành công
+  - `"admin_write_enabled"`: `true` / `false`
+- **Request topic:** `/voice/places_admin_request` (`std_msgs/msg/String` JSON, `VOLATILE` / `RELIABLE` / `depth=10`)
+- **Result topic:** `/voice/places_admin_result` (`std_msgs/msg/String` JSON, `VOLATILE` / `RELIABLE` / `depth=10`)
+
+### 7.3 Ví dụ Request / Response dùng trực tiếp
+
+#### Tạo điểm mới (`create`)
+```json
+{
+  "client_request_id": "adm-create-001",
+  "gateway_asserted_admin": true,
+  "map_id": "turtlebot3_world",
+  "expected_revision": 1,
+  "operation": "create",
+  "destination_id": "demo_lounge",
+  "place": {
+    "name": "Phòng chờ tạm",
+    "description": "Điểm demo quy ước",
+    "category": "gate",
+    "aliases": ["phòng chờ tạm", "demo lounge"],
+    "enabled": true,
+    "x": 1.2,
+    "y": 0.4,
+    "yaw": 0.0
+  }
+}
+```
+Response trên `/voice/places_admin_result`:
+```json
+{
+  "schema_version": "1.0",
+  "client_request_id": "adm-create-001",
+  "ok": true,
+  "status": "OK",
+  "message": "Đã cập nhật điểm demo_lounge (revision=2).",
+  "operation": "create",
+  "destination_id": "demo_lounge",
+  "map_id": "turtlebot3_world",
+  "revision": 2,
+  "reachability_checked": true,
+  "duplicate": false
+}
+```
+
+#### Sửa tên / vị trí / hướng (`update`, giữ nguyên `destination_id`)
+```json
+{
+  "client_request_id": "adm-upd-001",
+  "gateway_asserted_admin": true,
+  "map_id": "turtlebot3_world",
+  "expected_revision": 2,
+  "operation": "update",
+  "destination_id": "demo_lounge",
+  "place": {
+    "name": "Phòng chờ A",
+    "aliases": ["phòng chờ a"],
+    "x": 1.4,
+    "y": -0.2,
+    "yaw": 1.57
+  }
+}
+```
+
+#### Vô hiệu hóa / Bật lại (`set_enabled`) & Xóa (`delete`)
+```json
+{
+  "client_request_id": "adm-dis-001",
+  "gateway_asserted_admin": true,
+  "map_id": "turtlebot3_world",
+  "expected_revision": 3,
+  "operation": "set_enabled",
+  "destination_id": "demo_lounge",
+  "enabled": false
+}
+```
+```json
+{
+  "client_request_id": "adm-del-001",
+  "gateway_asserted_admin": true,
+  "map_id": "turtlebot3_world",
+  "expected_revision": 4,
+  "operation": "delete",
+  "destination_id": "demo_lounge"
+}
+```
+
+#### Mã lỗi thường gặp trên `/voice/places_admin_result` (`ok: false`)
+- `FORBIDDEN_ADMIN_REQUIRED`: thiếu xác nhận Admin từ gateway.
+- `CATALOG_READ_ONLY`: đang chạy catalog robot thật (`places.json`).
+- `MAP_ID_MISMATCH`: `map_id` không khớp bản đồ đang chạy.
+- `REVISION_CONFLICT`: hai Admin sửa cùng `expected_revision`; cần đọc lại `revision` mới từ `/voice/places_catalog`.
+- `TARGET_IN_ACTIVE_MISSION`: đang điều hướng tới chính `destination_id` này.
+- `OUT_OF_MAP_BOUNDS` / `UNKNOWN_MAP_CELL` / `OCCUPIED_MAP_CELL` / `TOO_CLOSE_TO_OBSTACLE` / `UNREACHABLE_DESTINATION`: vị trí không hợp lệ hoặc Nav2 không lập được đường.
+- `PERSISTENCE_FAILED`: lỗi ghi đĩa; catalog cũ vẫn được giữ nguyên.

@@ -296,5 +296,6 @@
     "hours": {
       "desc": "Các dịch vụ hành khách tại nhà ga mở cửa liên tục 24/7."
     }
-  }
+  },
+  "revision": 10
 }

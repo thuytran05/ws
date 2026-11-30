@@ -28,6 +28,9 @@ def generate_launch_description():
             launch_arguments={
                 'sim': 'true',
                 'gui': gui,
+                'spawn_x': '-1.0',
+                'spawn_y': '-0.5',
+                'spawn_yaw': '0.0',
             }.items(),
         ),
 

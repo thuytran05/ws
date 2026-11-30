@@ -134,6 +134,16 @@ class NluEngine:
         self._build_vocab()
         self._build_alias_map()
 
+    def reload_places(self, places_data: dict):
+        """Nạp lại danh mục điểm đến và làm mới cache alias khi admin cập nhật catalog."""
+        if not isinstance(places_data, dict):
+            return
+        self.places_data = places_data
+        self.places = places_data.get('places', {})
+        self.categories = places_data.get('categories', {})
+        self.services = places_data.get('services', {})
+        self._build_alias_map()
+
     def _build_vocab(self):
         intents = self.cfg['intents']
         n = len(intents)

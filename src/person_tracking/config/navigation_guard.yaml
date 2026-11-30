@@ -92,9 +92,9 @@ controller_server:
       
       # Giới hạn vận tốc
       min_vel_x: -0.5
-      min_vel_y: -0.5
+      min_vel_y: 0.0
       max_vel_x: 0.5
-      max_vel_y: 0.5
+      max_vel_y: 0.0
       max_vel_theta: 1.0
       min_speed_xy: 0.0
       max_speed_xy: 0.5
@@ -110,7 +110,7 @@ controller_server:
       
       # Lấy mẫu vận tốc (vy_samples > 0 là bắt buộc để xe đi ngang)
       vx_samples: 20
-      vy_samples: 20
+      vy_samples: 1
       vtheta_samples: 20
       
       # Cấu hình mô phỏng quỹ đạo
@@ -128,7 +128,7 @@ controller_server:
       
       # Critics tối giản nhất
       critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
-      BaseObstacle.scale: 0.02
+      BaseObstacle.scale: 0.5
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -285,8 +285,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.5, 0.5, 2.5]   # Đã mở vận tốc Y cực đại 0.5 m/s cho Mecanum
-    min_velocity: [-0.5, -0.5, -2.5] # Đã mở vận tốc Y cực tiểu -0.5 m/s cho Mecanum
+    max_velocity: [0.5, 0.0, 2.5]   # Đã mở vận tốc Y cực đại 0.5 m/s cho Mecanum
+    min_velocity: [-0.5, 0.0, -2.5] # Đã mở vận tốc Y cực tiểu -0.5 m/s cho Mecanum
     max_accel: [2.5, 2.5, 3.2]      # Đã gia tốc Y 2.5 m/s²
     max_decel: [-2.5, -2.5, -3.2]   # Đã giảm tốc Y -2.5 m/s²
     odom_topic: "odom"
