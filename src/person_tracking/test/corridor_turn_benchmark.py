@@ -646,19 +646,27 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
         executor.shutdown()
         node.destroy_node()
         rclpy.shutdown()
-        def _collect_descendants(pid):
-            pids = [pid]
-            try:
-                out = subprocess.check_output(["pgrep", "-P", str(pid)], text=True)
-                for line in out.splitlines():
-                    if line.strip().isdigit():
-                        pids.extend(_collect_descendants(int(line.strip())))
-            except Exception:
-                pass
-            return pids
-        all_pids = []
-        for pr in launch_cmds:
-            all_pids.extend(_collect_descendants(pr.pid))
+        def _collect_descendants(roots):
+            children = {}
+            for entry in os.listdir("/proc"):
+                if not entry.isdigit():
+                    continue
+                try:
+                    with open(f"/proc/{entry}/status") as f:
+                        for ln in f:
+                            if ln.startswith("PPid:"):
+                                pp = int(ln.split()[1])
+                                children.setdefault(pp, []).append(int(entry))
+                                break
+                except Exception:
+                    pass
+            res, stack = [], list(roots)
+            while stack:
+                p = stack.pop()
+                res.append(p)
+                stack.extend(children.get(p, []))
+            return res
+        all_pids = _collect_descendants([pr.pid for pr in launch_cmds])
         for sig in (signal.SIGTERM, signal.SIGKILL):
             for pid in reversed(all_pids):
                 try:

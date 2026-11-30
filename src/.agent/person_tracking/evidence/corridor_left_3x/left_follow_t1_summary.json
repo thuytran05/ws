@@ -1,0 +1,39 @@
+{
+  "turn_dir": "left",
+  "behavior": "follow",
+  "status": "SUCCEEDED",
+  "elapsed_s": 32.73,
+  "corner_passed": true,
+  "time_to_corner_s": 21.75,
+  "min_fov_margin_norm": 0.075,
+  "max_abs_bearing_deg": 28.1,
+  "max_continuous_loss_s": 0.0,
+  "last_loss_cause": null,
+  "wait_time_s": 0.2,
+  "max_nav2_vx": 0.5,
+  "max_nav2_wz": 0.895,
+  "max_guard_vx": 0.3,
+  "max_guard_wz": 0.2,
+  "max_odom_vx": 0.383,
+  "max_odom_wz": 0.2,
+  "guard_reasons": {
+    "GATE_CLOSED_IDLE": 128,
+    "GATE_CLOSED_LOCKED_WAIT_DESTINATION": 3,
+    "NO_CMD_VEL": 1,
+    "ESCORT_PREDICTIVE_PASS": 632,
+    "ESCORT_VELOCITY_PASS": 18,
+    "ESCORT_PREDICTIVE_FOV_WAIT": 2
+  },
+  "mean_compute_ms": 0.0861,
+  "max_compute_ms": 0.1417,
+  "safety_requests": [],
+  "final_robot_pose": [
+    4.773,
+    5.037,
+    1.738
+  ],
+  "final_person_xy": [
+    5.7,
+    3.241
+  ]
+}

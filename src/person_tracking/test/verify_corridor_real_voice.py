@@ -157,20 +157,27 @@ def run_rv_case(case_name: str):
         rclpy.shutdown()
         os.unlink(places_tmp.name)
 
-        def _collect(pid):
-            pids = [pid]
-            try:
-                out = subprocess.check_output(["pgrep", "-P", str(pid)], text=True)
-                for ln in out.splitlines():
-                    if ln.strip().isdigit():
-                        pids.extend(_collect(int(ln.strip())))
-            except Exception:
-                pass
-            return pids
-
-        all_pids = []
-        for pr in launch_cmds:
-            all_pids.extend(_collect(pr.pid))
+        def _collect_descendants(roots):
+            children = {}
+            for entry in os.listdir("/proc"):
+                if not entry.isdigit():
+                    continue
+                try:
+                    with open(f"/proc/{entry}/status") as f:
+                        for ln in f:
+                            if ln.startswith("PPid:"):
+                                pp = int(ln.split()[1])
+                                children.setdefault(pp, []).append(int(entry))
+                                break
+                except Exception:
+                    pass
+            res, stack = [], list(roots)
+            while stack:
+                p = stack.pop()
+                res.append(p)
+                stack.extend(children.get(p, []))
+            return res
+        all_pids = _collect_descendants([pr.pid for pr in launch_cmds])
         for sig in (signal.SIGTERM, signal.SIGKILL):
             for pid in reversed(all_pids):
                 try:

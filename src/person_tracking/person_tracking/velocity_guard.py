@@ -623,7 +623,7 @@ class VelocityGuard:
         w_options = [w_nav]
         if abs(w_nav) > 0.04:
             w_options.extend([0.5 * w_nav, 0.25 * w_nav, 0.0])
-        if abs(w_nav) <= 0.05 or (w_assist * w_nav >= 0.0):
+        if abs(w_nav) <= 0.12 or (w_assist * w_nav >= 0.0):
             if abs(w_assist - w_nav) > 0.01:
                 w_options.append(w_assist)
 
@@ -642,11 +642,14 @@ class VelocityGuard:
         best_moving_cost = float("inf")
         best_any_offset = abs(offset)
 
+        curr_abs_off = abs(offset)
+        in_outer_band = curr_abs_off > self.limits.predictive_fov_limit
         for vc, wc in candidates:
             if vc == 0.0 and wc == 0.0:
                 continue
             rx, ry, rth = 0.0, 0.0, 0.0
-            max_off = abs(offset)
+            max_off = 0.0
+            last_off = curr_abs_off
             valid = True
             for t in steps:
                 dt = 0.2
@@ -665,9 +668,16 @@ class VelocityGuard:
                 off_pred = abs((yb / z_pred) / tan_half)
                 if off_pred > max_off:
                     max_off = off_pred
-                if max_off > self.limits.predictive_fov_limit:
+                last_off = off_pred
+                if in_outer_band:
+                    if off_pred >= 0.95:
+                        valid = False
+                        break
+                elif off_pred > self.limits.predictive_fov_limit:
                     valid = False
                     break
+            if valid and in_outer_band and last_off >= curr_abs_off - 0.015:
+                valid = False
 
             if valid:
                 prog_reward = -2.0 * (vc / max(v_x_allowed, 1e-4))
