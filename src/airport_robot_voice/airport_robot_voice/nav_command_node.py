@@ -181,8 +181,10 @@ class NavCommandNode(Node):
         self._rejected_press_ids = collections.OrderedDict()
         self._completed_press_ids = collections.OrderedDict()
         self._latest_odom_vx = 0.0
+        self._latest_odom_vy = 0.0
         self._latest_odom_wz = 0.0
         self._latest_odom_mono = 0.0
+        self._last_manual_sig = None
 
         # Quản lý Escort Tracking Session (Phase 9)
         self._current_session_id = None
@@ -915,8 +917,23 @@ class NavCommandNode(Node):
     def _on_odom_manual(self, msg: Odometry):
         tw = msg.twist.twist
         self._latest_odom_vx = float(tw.linear.x)
+        self._latest_odom_vy = float(tw.linear.y)
         self._latest_odom_wz = float(tw.angular.z)
         self._latest_odom_mono = time.monotonic()
+        self._sync_manual_state_if_changed()
+
+    def _sync_manual_state_if_changed(self):
+        avail, reason = self._get_manual_drive_status()
+        sig = (
+            avail,
+            reason,
+            self._manual_session is not None,
+            self._manual_session['admin_id'] if self._manual_session else None,
+            self._manual_session['press_id'] if self._manual_session else None,
+        )
+        if sig != self._last_manual_sig:
+            self._last_manual_sig = sig
+            self.publish_state()
 
     def _manual_directions_map(self) -> dict:
         vx_f = min(0.25, self.manual_max_linear_x)
@@ -942,13 +959,28 @@ class NavCommandNode(Node):
             st = str(self._latest_session_state.get('state', 'IDLE')).upper()
             if locked or st in ('NAVIGATING', 'WAITING_FOR_PASSENGER', 'ABORTING', 'LOCKED_WAIT_DESTINATION'):
                 return False, 'ESCORT_SESSION_ACTIVE'
-        if self._manual_session is None and self._latest_odom_mono > 0.0 and (time.monotonic() - self._latest_odom_mono) < 1.0:
-            if abs(self._latest_odom_vx) > 0.03 or abs(self._latest_odom_wz) > 0.03:
+        if self._manual_session is None:
+            if self._latest_odom_mono <= 0.0:
+                return False, 'ODOM_UNAVAILABLE'
+            if (time.monotonic() - self._latest_odom_mono) >= 1.0:
+                return False, 'ODOM_STALE'
+            if (
+                abs(self._latest_odom_vx) > 0.03
+                or abs(self._latest_odom_vy) > 0.03
+                or abs(self._latest_odom_wz) > 0.03
+            ):
                 return False, 'ROBOT_STILL_MOVING'
         return True, 'OK'
 
     def _manual_drive_snapshot(self) -> dict:
         avail, reason = self._get_manual_drive_status()
+        self._last_manual_sig = (
+            avail,
+            reason,
+            self._manual_session is not None,
+            self._manual_session['admin_id'] if self._manual_session else None,
+            self._manual_session['press_id'] if self._manual_session else None,
+        )
         return {
             'supported': True,
             'available': avail,
@@ -1677,6 +1709,7 @@ class NavCommandNode(Node):
 
         self._latest_session_state = data
         self._last_session_state_mono = time.monotonic()
+        self._sync_manual_state_if_changed()
 
     def check_escort_gating(self):
         """

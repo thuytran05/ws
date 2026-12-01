@@ -74,6 +74,9 @@ class GuardLimits:
     predictive_fov_limit: float = 0.88
     predictive_fov_soft_zone: float = 0.55
     manual_hold_timeout_sec: float = 0.35
+    inner_corner_dist_thresh: float = 0.85
+    inner_corner_person_dist_safe: float = 1.50
+    inner_corner_person_dist_crawl: float = 1.75
 
 
 class VelocityGuard:
@@ -118,6 +121,11 @@ class VelocityGuard:
         self._prev_p_base: Optional[Tuple[float, float, float]] = None
         self._person_vel_base: Tuple[float, float] = (0.0, 0.0)
         self.last_predicted_max_offset: float = 0.0
+
+        # Real-robot LiDAR inner-corner clearance (left / right side sectors)
+        self.inner_left_dist: float = float('inf')
+        self.inner_right_dist: float = float('inf')
+        self.last_scan_mono_time: float = 0.0
 
         # Manual hold-to-drive teleop state (only active when idle & unlocked)
         self.latest_manual_cmd: Optional[dict] = None
@@ -543,6 +551,15 @@ class VelocityGuard:
             if abs(angular_z_in) > 0.10 and float(dist) > 1.65:
                 turn_pace = max(0.25, 1.0 - (float(dist) - 1.65) / 0.60)
                 v_turn_cap = min(v_turn_cap, self.limits.max_linear_x * turn_pace)
+            # Pre-corner wall-occlusion prevention using ONLY real /scan + observed depth:
+            # When turning sharply near an inner corner wall while passenger is > 1.50m behind,
+            # slow forward advance so the passenger catches up before the wall cuts line-of-sight.
+            if abs(angular_z_in) > 0.25 and (now_mono - self.last_scan_mono_time) <= 1.0:
+                inner_d = self.inner_left_dist if angular_z_in > 0.0 else self.inner_right_dist
+                if inner_d < self.limits.inner_corner_dist_thresh and float(dist) > self.limits.inner_corner_person_dist_safe:
+                    ratio = min(1.0, max(0.0, (float(dist) - self.limits.inner_corner_person_dist_safe) / max(0.05, self.limits.inner_corner_person_dist_crawl - self.limits.inner_corner_person_dist_safe)))
+                    crawl_cap = 0.18 - ratio * 0.12  # 0.18 -> 0.06 m/s
+                    v_turn_cap = min(v_turn_cap, crawl_cap)
             vx_sel, wz_sel, pred_off, pred_reason = self._select_predictive_twist(
                 v_x_allowed=v_turn_cap,
                 angular_z_in=angular_z_in,
@@ -566,6 +583,13 @@ class VelocityGuard:
         linear_y_out = 0.0
         self.last_reason_code = "ESCORT_VELOCITY_PASS"
         return linear_x_out, linear_y_out, angular_z_out, "ESCORT_VELOCITY_PASS"
+
+    def update_scan_sectors(self, left_min_m: float, right_min_m: float, now_mono: Optional[float] = None):
+        if now_mono is None:
+            now_mono = time.monotonic()
+        self.inner_left_dist = float(left_min_m) if math.isfinite(left_min_m) else float('inf')
+        self.inner_right_dist = float(right_min_m) if math.isfinite(right_min_m) else float('inf')
+        self.last_scan_mono_time = now_mono
 
     def update_odom(self, linear_x: float, linear_y: float, angular_z: float, now_mono: Optional[float] = None):
         if now_mono is None:

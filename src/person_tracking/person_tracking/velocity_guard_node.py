@@ -28,7 +28,10 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from rclpy.clock import Clock, ClockType
 from geometry_msgs.msg import Twist
+import math
 from nav_msgs.msg import Odometry
+from sensor_msgs.msg import LaserScan
+from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import String
 
 from person_tracking.velocity_guard import VelocityGuard, GuardLimits
@@ -61,6 +64,7 @@ class VelocityGuardNode(Node):
         self.declare_parameter('heartbeat_timeout_sec', 1.0)
         self.declare_parameter('control_rate_hz', 20.0)
         self.declare_parameter('odom_topic', '/odom')
+        self.declare_parameter('scan_topic', '/scan')
         self.declare_parameter('predictive_fov_enabled', False)
         self.declare_parameter('manual_teleop_topic', '/tracking/manual_teleop_cmd')
         self.declare_parameter('manual_hold_timeout_sec', 0.35)
@@ -108,6 +112,8 @@ class VelocityGuardNode(Node):
         self.sub_obs = self.create_subscription(String, obs_topic, self._on_observation, reliable_qos)
         odom_topic = str(self.get_parameter('odom_topic').value)
         self.sub_odom = self.create_subscription(Odometry, odom_topic, self._on_odom, 10)
+        scan_topic = str(self.get_parameter('scan_topic').value)
+        self.sub_scan = self.create_subscription(LaserScan, scan_topic, self._on_scan, qos_profile_sensor_data)
         manual_topic = str(self.get_parameter('manual_teleop_topic').value)
         self.sub_manual = self.create_subscription(String, manual_topic, self._on_manual_teleop, reliable_qos)
 
@@ -150,6 +156,22 @@ class VelocityGuardNode(Node):
             return
         now_mono = time.monotonic()
         self.guard.update_observation(payload, now_mono=now_mono)
+
+    def _on_scan(self, msg: LaserScan):
+        left_min = float('inf')
+        right_min = float('inf')
+        ang = float(msg.angle_min)
+        inc = float(msg.angle_increment)
+        rmin = max(0.15, float(msg.range_min))
+        rmax = float(msg.range_max)
+        for r in msg.ranges:
+            if math.isfinite(r) and rmin <= r <= rmax:
+                if 0.60 <= ang <= 2.35 and r < left_min:
+                    left_min = r
+                elif -2.35 <= ang <= -0.60 and r < right_min:
+                    right_min = r
+            ang += inc
+        self.guard.update_scan_sectors(left_min, right_min, now_mono=time.monotonic())
 
     def _on_odom(self, msg: Odometry):
         tw = msg.twist.twist
