@@ -32,6 +32,7 @@ import math
 from nav_msgs.msg import Odometry
 from sensor_msgs.msg import LaserScan
 from rclpy.qos import qos_profile_sensor_data
+import tf2_ros
 from std_msgs.msg import String
 
 from person_tracking.velocity_guard import VelocityGuard, GuardLimits
@@ -68,6 +69,12 @@ class VelocityGuardNode(Node):
         self.declare_parameter('predictive_fov_enabled', False)
         self.declare_parameter('manual_teleop_topic', '/tracking/manual_teleop_cmd')
         self.declare_parameter('manual_hold_timeout_sec', 0.35)
+        self.declare_parameter('manual_reverse_enabled', True)
+        self.declare_parameter('manual_max_reverse_linear_x', 0.15)
+        self.declare_parameter('manual_reverse_require_scan', True)
+        self.declare_parameter('scan_timeout_sec', 1.0)
+        self.declare_parameter('base_frame_id', 'base_link')
+        self.declare_parameter('scan_yaw_offset_fallback_rad', 0.0)
 
         # Read parameters
         cmd_in_topic = str(self.get_parameter('cmd_vel_in_topic').value)
@@ -93,7 +100,16 @@ class VelocityGuardNode(Node):
             heartbeat_timeout_sec=float(self.get_parameter('heartbeat_timeout_sec').value),
             predictive_fov_enabled=bool(self.get_parameter('predictive_fov_enabled').value),
             manual_hold_timeout_sec=float(self.get_parameter('manual_hold_timeout_sec').value),
+            manual_reverse_enabled=bool(self.get_parameter('manual_reverse_enabled').value),
+            manual_max_reverse_linear_x=float(self.get_parameter('manual_max_reverse_linear_x').value),
+            manual_reverse_require_scan=bool(self.get_parameter('manual_reverse_require_scan').value),
+            scan_timeout_sec=float(self.get_parameter('scan_timeout_sec').value),
         )
+        self.base_frame_id = str(self.get_parameter('base_frame_id').value)
+        self.scan_yaw_offset_fallback_rad = float(self.get_parameter('scan_yaw_offset_fallback_rad').value)
+        self.tf_buffer = tf2_ros.Buffer()
+        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+        self._cached_scan_yaw = {}
 
         self.guard = VelocityGuard(limits=limits)
 
@@ -157,7 +173,21 @@ class VelocityGuardNode(Node):
         now_mono = time.monotonic()
         self.guard.update_observation(payload, now_mono=now_mono)
 
+    def _resolve_scan_yaw_offset(self, frame_id: str) -> float:
+        src = (frame_id or '').strip()
+        if not src or src == self.base_frame_id:
+            return 0.0
+        try:
+            tf = self.tf_buffer.lookup_transform(self.base_frame_id, src, rclpy.time.Time())
+            q = tf.transform.rotation
+            yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+            self._cached_scan_yaw[src] = yaw
+            return yaw
+        except Exception:
+            return self._cached_scan_yaw.get(src, self.scan_yaw_offset_fallback_rad)
+
     def _on_scan(self, msg: LaserScan):
+        yaw_offset = self._resolve_scan_yaw_offset(msg.header.frame_id)
         left_min = float('inf')
         right_min = float('inf')
         ang = float(msg.angle_min)
@@ -166,9 +196,10 @@ class VelocityGuardNode(Node):
         rmax = float(msg.range_max)
         for r in msg.ranges:
             if math.isfinite(r) and rmin <= r <= rmax:
-                if 0.60 <= ang <= 2.35 and r < left_min:
+                ang_base = math.atan2(math.sin(ang + yaw_offset), math.cos(ang + yaw_offset))
+                if 0.60 <= ang_base <= 2.35 and r < left_min:
                     left_min = r
-                elif -2.35 <= ang <= -0.60 and r < right_min:
+                elif -2.35 <= ang_base <= -0.60 and r < right_min:
                     right_min = r
             ang += inc
         self.guard.update_scan_sectors(left_min, right_min, now_mono=time.monotonic())

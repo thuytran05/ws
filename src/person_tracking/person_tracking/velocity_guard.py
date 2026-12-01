@@ -74,6 +74,10 @@ class GuardLimits:
     predictive_fov_limit: float = 0.88
     predictive_fov_soft_zone: float = 0.55
     manual_hold_timeout_sec: float = 0.35
+    manual_reverse_enabled: bool = True
+    manual_max_reverse_linear_x: float = 0.15
+    manual_reverse_require_scan: bool = True
+    scan_timeout_sec: float = 1.0
     inner_corner_dist_thresh: float = 0.85
     inner_corner_person_dist_safe: float = 1.50
     inner_corner_person_dist_crawl: float = 1.75
@@ -376,7 +380,18 @@ class VelocityGuard:
             if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "ABORTING", "LOCKED_WAIT_DESTINATION"):
                 self.latest_manual_cmd = None
                 return 0.0, 0.0, 0.0, "MANUAL_BLOCKED_BY_ESCORT_SESSION"
-        vx = max(0.0, min(self.limits.max_linear_x, float(self.latest_manual_cmd["linear_x"])))
+        lx = float(self.latest_manual_cmd["linear_x"])
+        if lx < 0.0:
+            if not self.limits.manual_reverse_enabled or self.limits.manual_max_reverse_linear_x <= 0.0:
+                return 0.0, 0.0, 0.0, "MANUAL_REVERSE_DISABLED"
+            if self.limits.manual_reverse_require_scan and (
+                self.last_scan_mono_time <= 0.0
+                or (now_mono - self.last_scan_mono_time) > self.limits.scan_timeout_sec
+            ):
+                return 0.0, 0.0, 0.0, "MANUAL_REVERSE_SCAN_UNAVAILABLE"
+            vx = max(-self.limits.manual_max_reverse_linear_x, lx)
+        else:
+            vx = min(self.limits.max_linear_x, lx)
         wz = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, float(self.latest_manual_cmd["angular_z"])))
         return vx, 0.0, wz, "MANUAL_TELEOP_PASS"
 

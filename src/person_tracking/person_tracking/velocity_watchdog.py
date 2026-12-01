@@ -12,6 +12,7 @@ class WatchdogLimits:
     """Parameters and safety limits for the Velocity Watchdog."""
     timeout_sec: float = 0.15          # 150 ms timeout: 3 x 50 ms (20 Hz Guard nominal period) + jitter allowance
     max_linear_x: float = 0.50         # Max forward linear velocity (m/s)
+    max_reverse_linear_x: float = 0.20 # Max reverse linear velocity for manual teleop (m/s)
     max_angular_z: float = 0.40        # Max angular velocity (rad/s)
 
 
@@ -58,7 +59,7 @@ class VelocityWatchdog:
             return False, "INVALID_NUMERIC_NAN_OR_INF"
 
         # Clamp to physical limits if exceeded
-        clamped_x = max(0.0, min(float(linear_x), self.limits.max_linear_x))
+        clamped_x = max(-max(0.0, self.limits.max_reverse_linear_x), min(float(linear_x), self.limits.max_linear_x))
         clamped_y = 0.0  # Strict invariant: tracking chain forces linear.y = 0.0
         clamped_wz = max(-self.limits.max_angular_z, min(float(angular_z), self.limits.max_angular_z))
 

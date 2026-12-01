@@ -32,6 +32,7 @@ class VelocityWatchdogNode(Node):
         self.declare_parameter('cmd_vel_out_topic', cmd_vel_out_topic or '/tracking/cmd_vel_watchdog')
         self.declare_parameter('timeout_sec', timeout_sec if timeout_sec is not None else 0.15)
         self.declare_parameter('max_linear_x', 0.50)
+        self.declare_parameter('max_reverse_linear_x', 0.20)
         self.declare_parameter('max_angular_z', 0.40)
         self.declare_parameter('control_rate_hz', control_rate_hz if control_rate_hz is not None else 20.0)
 
@@ -43,6 +44,7 @@ class VelocityWatchdogNode(Node):
         limits = WatchdogLimits(
             timeout_sec=timeout_sec,
             max_linear_x=float(self.get_parameter('max_linear_x').value),
+            max_reverse_linear_x=float(self.get_parameter('max_reverse_linear_x').value),
             max_angular_z=float(self.get_parameter('max_angular_z').value),
         )
         self.watchdog = VelocityWatchdog(limits=limits)

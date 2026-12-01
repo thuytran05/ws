@@ -117,6 +117,8 @@ class NavCommandNode(Node):
         self.declare_parameter('admin_write_enabled', True)
         self.declare_parameter('manual_drive_hold_timeout_sec', 0.35)
         self.declare_parameter('manual_max_linear_x', 0.30)
+        self.declare_parameter('manual_max_reverse_linear_x', 0.15)
+        self.declare_parameter('manual_reverse_enabled', True)
         self.declare_parameter('manual_max_angular_z', 0.20)
         self.declare_parameter('manual_teleop_cmd_topic', '/tracking/manual_teleop_cmd')
         if not self.has_parameter('use_sim_time'):
@@ -131,6 +133,8 @@ class NavCommandNode(Node):
         self.admin_write_enabled = bool(self.get_parameter('admin_write_enabled').value) and is_sim_catalog
         self.manual_drive_hold_timeout_sec = float(self.get_parameter('manual_drive_hold_timeout_sec').value)
         self.manual_max_linear_x = float(self.get_parameter('manual_max_linear_x').value)
+        self.manual_max_reverse_linear_x = float(self.get_parameter('manual_max_reverse_linear_x').value)
+        self.manual_reverse_enabled = bool(self.get_parameter('manual_reverse_enabled').value)
         self.manual_max_angular_z = float(self.get_parameter('manual_max_angular_z').value)
         self.manual_teleop_cmd_topic = str(self.get_parameter('manual_teleop_cmd_topic').value)
         self.frame_id = self.get_parameter('frame_id').value
@@ -940,7 +944,7 @@ class NavCommandNode(Node):
         vx_t = min(0.20, self.manual_max_linear_x)
         wz_t = min(0.20, self.manual_max_angular_z)
         wz_ft = min(0.18, self.manual_max_angular_z)
-        return {
+        dirs = {
             'forward': {'linear_x': vx_f, 'angular_z': 0.0, 'label': 'Tiến'},
             'rotate_left': {'linear_x': 0.0, 'angular_z': wz_t, 'label': 'Quay trái (CCW)'},
             'rotate_right': {'linear_x': 0.0, 'angular_z': -wz_t, 'label': 'Quay phải (CW)'},
@@ -948,6 +952,10 @@ class NavCommandNode(Node):
             'forward_right': {'linear_x': vx_t, 'angular_z': -wz_ft, 'label': 'Tiến + Quay phải'},
             'stop': {'linear_x': 0.0, 'angular_z': 0.0, 'label': 'Dừng'},
         }
+        if self.manual_reverse_enabled and self.manual_max_reverse_linear_x > 0.0:
+            vx_r = min(0.15, self.manual_max_reverse_linear_x)
+            dirs['backward'] = {'linear_x': -vx_r, 'angular_z': 0.0, 'label': 'Lùi'}
+        return dirs
 
     def _get_manual_drive_status(self):
         if self.state != MissionState.IDLE:
@@ -1114,7 +1122,8 @@ class NavCommandNode(Node):
             wz = float(dmap[direction]['angular_z'])
         elif direction == 'custom':
             try:
-                vx = max(0.0, min(self.manual_max_linear_x, float(data.get('linear_x', 0.0))))
+                min_vx = -self.manual_max_reverse_linear_x if self.manual_reverse_enabled else 0.0
+                vx = max(min_vx, min(self.manual_max_linear_x, float(data.get('linear_x', 0.0))))
                 wz = max(-self.manual_max_angular_z, min(self.manual_max_angular_z, float(data.get('angular_z', 0.0))))
             except (TypeError, ValueError):
                 self._emit_manual_result(client_req_id, False, 'INVALID_MANUAL_VELOCITY', 'Vận tốc không hợp lệ.',
