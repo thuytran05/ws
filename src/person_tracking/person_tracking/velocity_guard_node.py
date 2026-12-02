@@ -54,6 +54,8 @@ class VelocityGuardNode(Node):
         self.declare_parameter('stop_dist', 2.5)
         self.declare_parameter('resume_dist', 2.2)
         self.declare_parameter('max_linear_x', 0.50)
+        self.declare_parameter('max_linear_y', 0.20)
+        self.declare_parameter('allow_lateral_y', False)
         self.declare_parameter('max_angular_z', 0.40)
         self.declare_parameter('trim_angular_max', 0.20)
         self.declare_parameter('deadband_offset', 0.08)
@@ -89,6 +91,8 @@ class VelocityGuardNode(Node):
             stop_dist=float(self.get_parameter('stop_dist').value),
             resume_dist=float(self.get_parameter('resume_dist').value),
             max_linear_x=float(self.get_parameter('max_linear_x').value),
+            max_linear_y=float(self.get_parameter('max_linear_y').value),
+            allow_lateral_y=bool(self.get_parameter('allow_lateral_y').value),
             max_angular_z=float(self.get_parameter('max_angular_z').value),
             trim_angular_max=float(self.get_parameter('trim_angular_max').value),
             deadband_offset=float(self.get_parameter('deadband_offset').value),

@@ -23,6 +23,8 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rosgraph_msgs.msg import Clock
 from std_msgs.msg import String
+from visualization_msgs.msg import MarkerArray
+from person_tracking.sim_passenger_viz import GazeboPassengerVisual, build_debug_markers
 
 # Corridor walls: (name, cx, cy, sx, sy)
 WALLS = [
@@ -142,6 +144,8 @@ class CorridorBenchmarkNode(Node):
         self.pub_pose = self.create_publisher(PoseWithCovarianceStamped, "/initialpose", 10)
         self.pub_intent = self.create_publisher(String, "/voice/intent", 10)
         self.pub_tts_ack = self.create_publisher(String, "/voice/tts_ack", 10)
+        self.pub_markers = self.create_publisher(MarkerArray, "/tracking/debug_markers", 10)
+        self.gz_viz = GazeboPassengerVisual(world_name="corridor_turns", entity_name="fake_passenger")
         self.pub_ctrl_cmd = self.create_publisher(Twist, "/cmd_vel", 10) if control_mode else None
 
         self.nav_client = ActionClient(self, NavigateToPose, "navigate_to_pose")
@@ -187,10 +191,13 @@ class CorridorBenchmarkNode(Node):
         # Metrics & trace
         self.trace: List[dict] = []
         self.max_nav2_vx = 0.0
+        self.max_nav2_vy = 0.0
         self.max_nav2_wz = 0.0
         self.max_guard_vx = 0.0
+        self.max_guard_vy = 0.0
         self.max_guard_wz = 0.0
         self.max_odom_vx = 0.0
+        self.max_odom_vy = 0.0
         self.max_odom_wz = 0.0
         self.min_fov_margin = 1.0
         self.max_abs_bearing_deg = 0.0
@@ -213,18 +220,21 @@ class CorridorBenchmarkNode(Node):
         self.robot_vel = (float(tw.linear.x), float(tw.linear.y), float(tw.angular.z))
         if self.mission_active:
             self.max_odom_vx = max(self.max_odom_vx, abs(tw.linear.x))
+            self.max_odom_vy = max(self.max_odom_vy, abs(tw.linear.y))
             self.max_odom_wz = max(self.max_odom_wz, abs(tw.angular.z))
 
     def _on_smoothed(self, msg: Twist):
         self.latest_cmd_smoothed = msg
         if self.mission_active:
             self.max_nav2_vx = max(self.max_nav2_vx, abs(msg.linear.x))
+            self.max_nav2_vy = max(self.max_nav2_vy, abs(msg.linear.y))
             self.max_nav2_wz = max(self.max_nav2_wz, abs(msg.angular.z))
 
     def _on_guarded(self, msg: Twist):
         self.latest_cmd_guarded = msg
         if self.mission_active:
             self.max_guard_vx = max(self.max_guard_vx, abs(msg.linear.x))
+            self.max_guard_vy = max(self.max_guard_vy, abs(msg.linear.y))
             self.max_guard_wz = max(self.max_guard_wz, abs(msg.angular.z))
 
     def _on_watchdog(self, msg: Twist):
@@ -416,6 +426,11 @@ class CorridorBenchmarkNode(Node):
                 "guard_reason": self.latest_guard_reason,
             })
 
+        # Publish RViz debug markers & update Gazebo visual passenger (World GT)
+        rx_m, ry_m, ryaw_m = self.robot_pose
+        px_m, py_m = self.person_xy
+        self.gz_viz.set_pose(px_m, py_m, ryaw_m)
+        self.pub_markers.publish(build_debug_markers(self.get_clock().now().to_msg(), "map", rx_m, ry_m, ryaw_m, px_m, py_m, visible, f"Passenger (World GT) [{cause}]", self.hand_raised))
         # Publish /tracking/observation
         now = self.get_clock().now().to_msg()
         sec, nanosec = now.sec, now.nanosec
@@ -492,7 +507,9 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
         ),
         subprocess.Popen(
             ["ros2", "launch", "person_tracking", "escort_navigation_real.launch.py",
-             "use_sim_time:=true", f"map:={map_path}", f"params_file:={params_path}"],
+             "use_sim_time:=true", f"map:={map_path}", f"params_file:={params_path}",
+             f"allow_lateral_y:={'true' if 'omni' in os.path.basename(params_path).lower() else 'false'}",
+             f"max_linear_y:={'0.20' if 'omni' in os.path.basename(params_path).lower() else '0.0'}"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, preexec_fn=os.setsid,
         ),
     ]
@@ -622,10 +639,13 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
             "last_loss_cause": node.last_loss_cause,
             "wait_time_s": round(node.wait_time_s, 2),
             "max_nav2_vx": round(node.max_nav2_vx, 3),
+            "max_nav2_vy": round(node.max_nav2_vy, 3),
             "max_nav2_wz": round(node.max_nav2_wz, 3),
             "max_guard_vx": round(node.max_guard_vx, 3),
+            "max_guard_vy": round(node.max_guard_vy, 3),
             "max_guard_wz": round(node.max_guard_wz, 3),
             "max_odom_vx": round(node.max_odom_vx, 3),
+            "max_odom_vy": round(node.max_odom_vy, 3),
             "max_odom_wz": round(node.max_odom_wz, 3),
             "guard_reasons": node.guard_reasons,
             "mean_compute_ms": round(sum(node.compute_ms_samples)/len(node.compute_ms_samples), 4) if node.compute_ms_samples else None,
@@ -643,6 +663,7 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
         print(json.dumps(result, indent=2), flush=True)
         return result
     finally:
+        node.gz_viz.close()
         executor.shutdown()
         node.destroy_node()
         rclpy.shutdown()

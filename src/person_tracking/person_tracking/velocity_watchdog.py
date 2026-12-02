@@ -13,6 +13,7 @@ class WatchdogLimits:
     timeout_sec: float = 0.15          # 150 ms timeout: 3 x 50 ms (20 Hz Guard nominal period) + jitter allowance
     max_linear_x: float = 0.50         # Max forward linear velocity (m/s)
     max_reverse_linear_x: float = 0.20 # Max reverse linear velocity for manual teleop (m/s)
+    max_linear_y: float = 0.0          # Max lateral linear.y velocity (0.0 for DiffDrive, >0 for Omni)
     max_angular_z: float = 0.40        # Max angular velocity (rad/s)
 
 
@@ -60,7 +61,8 @@ class VelocityWatchdog:
 
         # Clamp to physical limits if exceeded
         clamped_x = max(-max(0.0, self.limits.max_reverse_linear_x), min(float(linear_x), self.limits.max_linear_x))
-        clamped_y = 0.0  # Strict invariant: tracking chain forces linear.y = 0.0
+        max_y = max(0.0, float(self.limits.max_linear_y))
+        clamped_y = max(-max_y, min(float(linear_y), max_y)) if max_y > 0.0 else 0.0
         clamped_wz = max(-self.limits.max_angular_z, min(float(angular_z), self.limits.max_angular_z))
 
         self.last_linear_x = clamped_x

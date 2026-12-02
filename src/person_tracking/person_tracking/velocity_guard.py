@@ -58,6 +58,9 @@ class GuardLimits:
     stop_dist: float = 2.5
     resume_dist: float = 2.2
     max_linear_x: float = 0.50
+    max_linear_y: float = 0.20
+    allow_lateral_y: bool = False
+    lateral_side_clearance_m: float = 0.45
     max_angular_z: float = 0.40
     trim_angular_max: float = 0.20
     deadband_offset: float = 0.08
@@ -575,15 +578,17 @@ class VelocityGuard:
                     ratio = min(1.0, max(0.0, (float(dist) - self.limits.inner_corner_person_dist_safe) / max(0.05, self.limits.inner_corner_person_dist_crawl - self.limits.inner_corner_person_dist_safe)))
                     crawl_cap = 0.18 - ratio * 0.12  # 0.18 -> 0.06 m/s
                     v_turn_cap = min(v_turn_cap, crawl_cap)
-            vx_sel, wz_sel, pred_off, pred_reason = self._select_predictive_twist(
+            v_y_allowed = self._compute_allowed_vy(linear_y_in, now_mono)
+            vx_sel, vy_sel, wz_sel, pred_off, pred_reason = self._select_predictive_twist(
                 v_x_allowed=v_turn_cap,
+                v_y_allowed=v_y_allowed,
                 angular_z_in=angular_z_in,
                 depth=float(dist),
                 offset=offset,
             )
             self.last_predicted_max_offset = pred_off
             self.last_reason_code = pred_reason
-            return vx_sel, 0.0, wz_sel, pred_reason
+            return vx_sel, vy_sel, wz_sel, pred_reason
 
         # Near edge handling & conflict resolution (legacy non-predictive mode)
         if near_edge:
@@ -595,9 +600,23 @@ class VelocityGuard:
         angular_z_out = angular_z_in + delta_omega
         angular_z_out = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, angular_z_out))
         linear_x_out = max(0.0, min(self.limits.max_linear_x, v_x_allowed))
-        linear_y_out = 0.0
+        linear_y_out = self._compute_allowed_vy(linear_y_in, now_mono)
         self.last_reason_code = "ESCORT_VELOCITY_PASS"
         return linear_x_out, linear_y_out, angular_z_out, "ESCORT_VELOCITY_PASS"
+
+    def _compute_allowed_vy(self, linear_y_in: float, now_mono: float) -> float:
+        if not self.limits.allow_lateral_y or self.limits.max_linear_y <= 0.0:
+            return 0.0
+        vy = max(-self.limits.max_linear_y, min(self.limits.max_linear_y, float(linear_y_in)))
+        if abs(vy) < 1e-4:
+            return 0.0
+        if (now_mono - self.last_scan_mono_time) > self.limits.scan_timeout_sec:
+            return 0.0
+        if vy > 0.0 and self.inner_left_dist < self.limits.lateral_side_clearance_m:
+            return 0.0
+        if vy < 0.0 and self.inner_right_dist < self.limits.lateral_side_clearance_m:
+            return 0.0
+        return vy
 
     def update_scan_sectors(self, left_min_m: float, right_min_m: float, now_mono: Optional[float] = None):
         if now_mono is None:
@@ -646,8 +665,8 @@ class VelocityGuard:
         self._prev_p_base = (x_base, y_base, obs_t)
 
     def _select_predictive_twist(
-        self, v_x_allowed: float, angular_z_in: float, depth: float, offset: float
-    ) -> Tuple[float, float, float, str]:
+        self, v_x_allowed: float, angular_z_in: float, depth: float, offset: float, v_y_allowed: float = 0.0
+    ) -> Tuple[float, float, float, float, str]:
         tan_half = math.tan(math.radians(self.limits.camera_hfov_deg / 2.0))
         x0 = -depth + self.limits.camera_x_offset
         y0 = depth * offset * tan_half
@@ -666,15 +685,17 @@ class VelocityGuard:
             if abs(w_assist - w_nav) > 0.01:
                 w_options.append(w_assist)
 
+        vy_options = [v_y_allowed, 0.0] if abs(v_y_allowed) > 1e-4 else [0.0]
         candidates = []
         for sv in (1.0, 0.65, 0.35, 0.15):
             vc = v_x_allowed * sv
             if vc > 1e-4:
-                for wc in w_options:
-                    candidates.append((vc, wc))
+                for vyc in vy_options:
+                    for wc in w_options:
+                        candidates.append((vc, vyc, wc))
         if abs(w_nav) > 0.02:
-            candidates.append((0.0, w_nav))
-        candidates.append((0.0, 0.0))
+            candidates.append((0.0, 0.0, w_nav))
+        candidates.append((0.0, 0.0, 0.0))
 
         steps = (0.2, 0.4, 0.6, 0.8)
         best_moving = None
@@ -683,8 +704,8 @@ class VelocityGuard:
 
         curr_abs_off = abs(offset)
         in_outer_band = curr_abs_off > self.limits.predictive_fov_limit
-        for vc, wc in candidates:
-            if vc == 0.0 and wc == 0.0:
+        for vc, vyc, wc in candidates:
+            if vc == 0.0 and vyc == 0.0 and wc == 0.0:
                 continue
             rx, ry, rth = 0.0, 0.0, 0.0
             max_off = 0.0
@@ -692,8 +713,8 @@ class VelocityGuard:
             valid = True
             for t in steps:
                 dt = 0.2
-                rx += vc * math.cos(rth) * dt
-                ry += vc * math.sin(rth) * dt
+                rx += (vc * math.cos(rth) - vyc * math.sin(rth)) * dt
+                ry += (vc * math.sin(rth) + vyc * math.cos(rth)) * dt
                 rth += wc * dt
                 px = x0 + pvx * t
                 py = y0 + pvy * t
@@ -725,12 +746,12 @@ class VelocityGuard:
                 cost = prog_reward + yaw_pen + fov_pen
                 if cost < best_moving_cost:
                     best_moving_cost = cost
-                    best_moving = (vc, wc, max_off)
+                    best_moving = (vc, vyc, wc, max_off)
             best_any_offset = min(best_any_offset, max_off)
 
         if best_moving is not None:
-            vc, wc, max_off = best_moving
+            vc, vyc, wc, max_off = best_moving
             reason = "ESCORT_PREDICTIVE_PASS" if abs(vc - v_x_allowed) < 1e-3 else "ESCORT_PREDICTIVE_SLOW"
-            return vc, wc, max_off, reason
+            return vc, vyc, wc, max_off, reason
 
-        return 0.0, 0.0, best_any_offset, "ESCORT_PREDICTIVE_FOV_WAIT"
+        return 0.0, 0.0, 0.0, best_any_offset, "ESCORT_PREDICTIVE_FOV_WAIT"

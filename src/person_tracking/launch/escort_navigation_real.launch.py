@@ -30,6 +30,8 @@ def setup_escort_navigation(context, *args, **kwargs):
     params_file = LaunchConfiguration('params_file')
     enable_watchdog = LaunchConfiguration('enable_watchdog')
     max_linear_x = LaunchConfiguration('max_linear_x')
+    max_linear_y = LaunchConfiguration('max_linear_y')
+    allow_lateral_y = LaunchConfiguration('allow_lateral_y')
     max_angular_z = LaunchConfiguration('max_angular_z')
     predictive_fov_enabled = LaunchConfiguration('predictive_fov_enabled')
 
@@ -96,6 +98,8 @@ def setup_escort_navigation(context, *args, **kwargs):
                 'session_state_topic': '/tracking/session_state',
                 'observation_topic': '/tracking/observation',
                 'max_linear_x': max_linear_x,
+                'max_linear_y': max_linear_y,
+                'allow_lateral_y': allow_lateral_y,
                 'max_angular_z': max_angular_z,
                 'predictive_fov_enabled': predictive_fov_enabled,
             }]
@@ -114,6 +118,7 @@ def setup_escort_navigation(context, *args, **kwargs):
                 'timeout_sec': 0.15,
                 'control_rate_hz': 20.0,
                 'max_linear_x': max_linear_x,
+                'max_linear_y': max_linear_y,
                 'max_angular_z': max_angular_z,
             }],
             condition=IfCondition(enable_watchdog)
@@ -143,6 +148,16 @@ def generate_launch_description():
             name='params_file',
             default_value=guard_nav_params_path,
             description='Full path to ROS 2 parameters file with Collision Monitor overlay'
+        ),
+        DeclareLaunchArgument(
+            name='allow_lateral_y',
+            default_value='true',
+            description='Allow bounded lateral linear.y in Escort Omni mode (Config B)'
+        ),
+        DeclareLaunchArgument(
+            name='max_linear_y',
+            default_value='0.20',
+            description='Maximum lateral linear.y velocity (m/s) when allow_lateral_y=true'
         ),
         DeclareLaunchArgument(
             name='max_linear_x',

@@ -9,7 +9,10 @@ import time
 
 import rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped
+from nav_msgs.msg import Odometry
 from rclpy.executors import SingleThreadedExecutor
+from visualization_msgs.msg import MarkerArray
+from person_tracking.sim_passenger_viz import GazeboPassengerVisual, TAN_HALF_HFOV, build_debug_markers
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
@@ -32,9 +35,14 @@ class FakePassengerController(Node):
 
         self.pub_obs = self.create_publisher(String, '/tracking/observation', reliable_qos)
         self.pub_initial_pose = self.create_publisher(PoseWithCovarianceStamped, '/initialpose', 10)
+        self.pub_markers = self.create_publisher(MarkerArray, '/tracking/debug_markers', 10)
+        self.gz_viz = GazeboPassengerVisual(world_name='turtlebot3_world', entity_name='fake_passenger')
+        self.robot_pose = (-1.0, -0.5, 0.0)
+        self.init_offset = (-1.0, -0.5, 0.0)
 
         self.latest_session = None
         self.latest_ui_status = None
+        self.create_subscription(Odometry, '/odom', self._on_odom, 10)
         self.create_subscription(String, '/tracking/session_state', self._on_session, transient_qos)
         self.create_subscription(String, '/voice/ui_status', self._on_ui_status, transient_qos)
 
@@ -46,6 +54,13 @@ class FakePassengerController(Node):
         self._last_stamp = (0, 0)
         self._hand_timer = None
         self.create_timer(0.05, self._tick)
+
+    def _on_odom(self, msg: Odometry):
+        p = msg.pose.pose.position
+        q = msg.pose.pose.orientation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        ox, oy, oyaw = self.init_offset
+        self.robot_pose = (ox + p.x * math.cos(oyaw) - p.y * math.sin(oyaw), oy + p.x * math.sin(oyaw) + p.y * math.cos(oyaw), oyaw + yaw)
 
     def _on_session(self, msg: String):
         try:
@@ -72,7 +87,7 @@ class FakePassengerController(Node):
         msg.pose.covariance[35] = 0.068
         self.pub_initial_pose.publish(msg)
 
-    def raise_hand(self, duration_sec: float = 1.6):
+    def raise_hand(self, duration_sec: float = 2.5):
         self.active = True
         self.hand_raised = True
         if self._hand_timer is not None:
@@ -127,6 +142,14 @@ class FakePassengerController(Node):
             'persons': [cand],
         }
         self.pub_obs.publish(String(data=json.dumps(payload)))
+        rx, ry, ryaw = self.robot_pose
+        x_base = -self.dist_m - 0.20
+        y_base = self.dist_m * self.offset_x_norm * TAN_HALF_HFOV
+        px = rx + x_base * math.cos(ryaw) - y_base * math.sin(ryaw)
+        py = ry + x_base * math.sin(ryaw) + y_base * math.cos(ryaw)
+        self.gz_viz.set_pose(px, py, ryaw)
+        lbl = f'Passenger (CLI relative {self.dist_m:.1f}m)' + (' [HAND]' if self.hand_raised else '')
+        self.pub_markers.publish(build_debug_markers(now, 'map', rx, ry, ryaw, px, py, True, lbl, self.hand_raised))
 
 
 HELP = """Commands:
@@ -163,7 +186,7 @@ def main(args=None):
                 node.near_edge = False
                 print('-> Passenger spawned at center (1.6m)', flush=True)
             elif cmd in ('2', 'hand'):
-                node.raise_hand(1.6)
+                node.raise_hand(2.5)
                 print('-> Raising hand for 1.6s...', flush=True)
             elif cmd in ('3', 'left'):
                 node.active = True
@@ -182,6 +205,7 @@ def main(args=None):
             elif cmd in ('6', 'lose'):
                 node.active = False
                 node.hand_raised = False
+                node.gz_viz.hide()
                 print('-> Passenger disappeared (observation stopped)', flush=True)
             elif cmd in ('7', 'reset'):
                 node.active = True
@@ -203,6 +227,7 @@ def main(args=None):
     except (EOFError, KeyboardInterrupt):
         pass
     finally:
+        node.gz_viz.close()
         executor.shutdown()
         node.destroy_node()
         rclpy.shutdown()

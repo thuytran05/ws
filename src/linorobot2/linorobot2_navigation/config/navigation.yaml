@@ -82,7 +82,7 @@ controller_server:
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
 
-      motion_model: "DiffDrive"
+      motion_model: "Omni"
 
       time_steps: 56
       model_dt: 0.05
@@ -90,16 +90,17 @@ controller_server:
       iteration_count: 1
 
       vx_std: 0.2
-      vy_std: 0.0
+      vy_std: 0.2
       wz_std: 0.4
 
       vx_max: 0.4
       vx_min: -0.15
-      vy_max: 0.0
+      vy_max: 0.35
       wz_max: 1.2
 
       ax_max: 2.5
       ax_min: -2.5
+      ay_max: 2.5
       az_max: 3.2
 
       temperature: 0.3
@@ -325,10 +326,10 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.4, 0.0, 1.2]   # Đã mở vận tốc Y cực đại 0.5 m/s cho Mecanum
-    min_velocity: [-0.15, 0.0, -1.2] # Đã mở vận tốc Y cực tiểu -0.5 m/s cho Mecanum
-    max_accel: [2.5, 0.0, 3.2]      # Đã gia tốc Y 2.5 m/s²
-    max_decel: [-2.5, 0.0, -3.2]   # Đã giảm tốc Y -2.5 m/s²
+    max_velocity: [0.4, 0.35, 1.2]
+    min_velocity: [-0.15, -0.35, -1.2]
+    max_accel: [2.5, 2.5, 3.2]
+    max_decel: [-2.5, -2.5, -3.2]
     odom_topic: "odom"
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]
