@@ -6,6 +6,7 @@ import threading
 import time
 from typing import Optional
 
+from builtin_interfaces.msg import Time as RosTime
 from geometry_msgs.msg import Point
 from std_msgs.msg import ColorRGBA
 from visualization_msgs.msg import Marker, MarkerArray
@@ -139,8 +140,10 @@ def build_debug_markers(
 
     # 1. Rear camera arrow rigidly attached to base_link (verified mount: x=-0.20m, y=0, z=0.35m, yaw=pi)
     m_cam = Marker()
+    zero_stamp = RosTime(sec=0, nanosec=0)
     m_cam.header.frame_id = "base_link"
-    m_cam.header.stamp = stamp_msg
+    m_cam.header.stamp = zero_stamp
+    m_cam.frame_locked = True
     m_cam.ns = "rear_camera"
     m_cam.id = 0
     m_cam.type = Marker.ARROW
@@ -158,7 +161,8 @@ def build_debug_markers(
     # 2. Rear camera FOV cone rigidly attached to base_link (apex at x=-0.20, y=0, yaw=pi, +-30 deg)
     m_fov = Marker()
     m_fov.header.frame_id = "base_link"
-    m_fov.header.stamp = stamp_msg
+    m_fov.header.stamp = zero_stamp
+    m_fov.frame_locked = True
     m_fov.ns = "camera_fov"
     m_fov.id = 1
     m_fov.type = Marker.LINE_LIST
@@ -187,8 +191,11 @@ def build_debug_markers(
             else (ColorRGBA(r=0.1, g=0.85, b=0.2, a=0.95) if visible else ColorRGBA(r=0.95, g=0.15, b=0.15, a=0.95))
         )
         m_body = Marker()
+        p_stamp = zero_stamp if p_frame != "map" else stamp_msg
+        p_locked = (p_frame != "map")
         m_body.header.frame_id = p_frame
-        m_body.header.stamp = stamp_msg
+        m_body.header.stamp = p_stamp
+        m_body.frame_locked = p_locked
         m_body.ns = "passenger"
         m_body.id = 2
         m_body.type = Marker.CYLINDER
@@ -204,7 +211,8 @@ def build_debug_markers(
 
         m_head = Marker()
         m_head.header.frame_id = p_frame
-        m_head.header.stamp = stamp_msg
+        m_head.header.stamp = p_stamp
+        m_head.frame_locked = p_locked
         m_head.ns = "passenger"
         m_head.id = 3
         m_head.type = Marker.SPHERE
@@ -220,7 +228,8 @@ def build_debug_markers(
 
         m_txt = Marker()
         m_txt.header.frame_id = p_frame
-        m_txt.header.stamp = stamp_msg
+        m_txt.header.stamp = p_stamp
+        m_txt.frame_locked = p_locked
         m_txt.ns = "passenger"
         m_txt.id = 4
         m_txt.type = Marker.TEXT_VIEW_FACING
@@ -240,7 +249,8 @@ def build_debug_markers(
             cy = ry + float(cam_x_offset) * math.sin(ryaw)
         m_los = Marker()
         m_los.header.frame_id = p_frame
-        m_los.header.stamp = stamp_msg
+        m_los.header.stamp = p_stamp
+        m_los.frame_locked = p_locked
         m_los.ns = "los_ray"
         m_los.id = 5
         m_los.type = Marker.LINE_LIST
