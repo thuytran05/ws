@@ -39,27 +39,44 @@ PASSENGER_SDF = """<?xml version='1.0'?>
 
 
 class GazeboPassengerVisual:
-    """Non-blocking Gazebo Harmonic entity spawner & pose updater for visual-only passenger."""
+    """Non-blocking Gazebo Harmonic entity spawner, one-shot/continuous pose updater & pose reader."""
 
     def __init__(self, world_name: str = "turtlebot3_world", entity_name: str = "fake_passenger"):
         self.world_name = world_name
         self.entity_name = entity_name
         self._spawned = False
         self._target_pose: Optional[tuple] = None
+        self._pending_set = False
+        self._continuous = True
         self._want_visible = False
+        self._observed_pose: Optional[tuple] = None
         self._lock = threading.Lock()
         self._stop = False
         self._worker = threading.Thread(target=self._loop, daemon=True)
         self._worker.start()
 
-    def set_pose(self, x: float, y: float, yaw: float = 0.0):
+    def set_pose(self, x: float, y: float, yaw: float = 0.0, one_shot: bool = False):
         with self._lock:
             self._target_pose = (float(x), float(y), float(yaw))
             self._want_visible = True
+            self._pending_set = True
+            self._continuous = not one_shot
+            if one_shot:
+                self._observed_pose = (float(x), float(y))
+
+    def has_pending_set(self) -> bool:
+        with self._lock:
+            return self._pending_set
+
+    def get_pose(self) -> Optional[tuple]:
+        with self._lock:
+            return self._observed_pose
 
     def hide(self):
         with self._lock:
             self._want_visible = False
+            self._pending_set = False
+            self._observed_pose = None
 
     def close(self):
         self._stop = True
@@ -105,16 +122,43 @@ class GazeboPassengerVisual:
         except Exception:
             pass
 
+    def _poll_pose_gz(self) -> Optional[tuple]:
+        try:
+            out = subprocess.check_output(
+                ["gz", "model", "-m", self.entity_name, "-p"],
+                stderr=subprocess.DEVNULL, text=True, timeout=0.6,
+            )
+            # Parse XYZ line, e.g. "[x y z]"
+            import re as _re
+            m = _re.search(r"\[\s*([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s*\]", out)
+            if m:
+                return (float(m.group(1)), float(m.group(2)))
+        except Exception:
+            pass
+        return None
+
     def _loop(self):
         while not self._stop:
             with self._lock:
                 vis = self._want_visible
                 pose = self._target_pose
+                pend = self._pending_set
+                cont = self._continuous
             if vis and pose is not None:
                 if not self._spawned:
                     self._spawn_entity(*pose)
-                else:
+                    with self._lock:
+                        self._pending_set = False
+                elif pend or cont:
                     self._set_pose_gz(*pose)
+                    with self._lock:
+                        self._pending_set = False
+                else:
+                    obs = self._poll_pose_gz()
+                    if obs is not None:
+                        with self._lock:
+                            if not self._pending_set:
+                                self._observed_pose = obs
             elif not vis and self._spawned:
                 self._remove_entity()
             time.sleep(0.12)
