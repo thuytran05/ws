@@ -48,6 +48,7 @@ def generate_launch_description():
     tts_policy = LaunchConfiguration('tts_policy')
     use_sim_time = LaunchConfiguration('use_sim_time')
     places_file = LaunchConfiguration('places_file')
+    map_id = LaunchConfiguration('map_id')
     use_nav = LaunchConfiguration('use_nav')
     launch_stt = LaunchConfiguration('launch_stt')
     enable_escort = LaunchConfiguration('enable_escort')
@@ -191,6 +192,7 @@ def generate_launch_description():
             output='screen',
             parameters=[{
                 'places_file': ParameterValue(places_file, value_type=str),
+                'map_id': ParameterValue(map_id, value_type=str),
                 'tts_policy': ParameterValue(tts_policy, value_type=str),
                 'enable_escort': ParameterValue(enable_escort, value_type=bool),
                 'use_sim_time': ParameterValue(use_sim_time, value_type=bool),

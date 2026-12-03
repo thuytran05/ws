@@ -1,0 +1,100 @@
+{
+  "_comment": "Catalog địa điểm tiếng Việt dành riêng cho scenario:=corridor_turns (hành lang chữ T rẽ trái/phải).",
+  "_demo_data": true,
+  "map_id": "corridor_turns",
+  "revision": 1,
+  "places": {
+    "home": {
+      "name": "điểm xuất phát",
+      "desc": "đầu hành lang chính",
+      "aliases": [
+        "điểm xuất phát",
+        "trạm sạc",
+        "quay về",
+        "về chỗ cũ"
+      ],
+      "category": "home",
+      "enabled": true,
+      "x": 0.0,
+      "y": 0.0,
+      "yaw": 0.0,
+      "frame_id": "map"
+    },
+    "corridor_mid": {
+      "name": "ngã ba hành lang",
+      "desc": "đoạn cuối hành lang thẳng trước ngã rẽ",
+      "aliases": [
+        "ngã ba",
+        "ngã ba hành lang",
+        "giữa hành lang",
+        "đi thẳng"
+      ],
+      "category": "landmark",
+      "enabled": true,
+      "x": 3.8,
+      "y": 0.0,
+      "yaw": 0.0,
+      "frame_id": "map"
+    },
+    "gate_left": {
+      "name": "cổng trái",
+      "desc": "cuối nhánh hành lang bên trái",
+      "aliases": [
+        "cổng trái",
+        "nhánh trái",
+        "rẽ trái",
+        "cổng a",
+        "cổng 1"
+      ],
+      "category": "gate",
+      "enabled": true,
+      "x": 5.7,
+      "y": 4.8,
+      "yaw": 1.57,
+      "frame_id": "map"
+    },
+    "gate_left_near": {
+      "name": "cửa trái",
+      "desc": "đầu nhánh hành lang bên trái",
+      "aliases": [
+        "cửa trái",
+        "đầu nhánh trái",
+        "gần nhánh trái"
+      ],
+      "category": "gate",
+      "enabled": true,
+      "x": 5.7,
+      "y": 2.8,
+      "yaw": 1.57,
+      "frame_id": "map"
+    },
+    "gate_right": {
+      "name": "cổng phải",
+      "desc": "cuối nhánh hành lang bên phải",
+      "aliases": [
+        "cổng phải",
+        "nhánh phải",
+        "rẽ phải",
+        "cổng b",
+        "cổng 2"
+      ],
+      "category": "gate",
+      "enabled": true,
+      "x": 5.7,
+      "y": -4.8,
+      "yaw": -1.57,
+      "frame_id": "map"
+    }
+  },
+  "categories": {
+    "gate": {
+      "label": "Cổng lên máy bay"
+    },
+    "landmark": {
+      "label": "Điểm mốc hành lang"
+    },
+    "home": {
+      "label": "Điểm xuất phát"
+    }
+  }
+}

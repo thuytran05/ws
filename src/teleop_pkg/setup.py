@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'teleop_custom = teleop_pkg.teleop_custom:main'
+            'teleop_custom = teleop_pkg.teleop_custom:main',
+            'passenger_teleop_keyboard = teleop_pkg.passenger_teleop_keyboard:main'
         ],
     },
 )
