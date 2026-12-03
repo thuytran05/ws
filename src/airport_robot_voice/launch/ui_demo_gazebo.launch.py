@@ -43,6 +43,10 @@ def _launch_setup(context, *args, **kwargs):
     gui = LaunchConfiguration('gui')
     launch_rviz = LaunchConfiguration('launch_rviz')
     tts_engine = LaunchConfiguration('tts_engine')
+    launch_stt = LaunchConfiguration('launch_stt')
+    stt_mode = LaunchConfiguration('stt_mode')
+    stt_backend = LaunchConfiguration('stt_backend')
+    stt_device = LaunchConfiguration('stt_device')
 
     gz_args = {
         'sim': 'true',
@@ -83,7 +87,10 @@ def _launch_setup(context, *args, **kwargs):
             ),
             launch_arguments={
                 'use_sim_time': 'true',
-                'launch_stt': 'false',
+                'launch_stt': launch_stt,
+                'mode': stt_mode,
+                'stt_backend': stt_backend,
+                'device': stt_device,
                 'tts_engine': tts_engine,
                 'enable_escort': 'true',
                 'places_file': places_file,
@@ -104,5 +111,9 @@ def generate_launch_description():
         DeclareLaunchArgument('gui', default_value='false', description='Enable Gazebo GUI'),
         DeclareLaunchArgument('launch_rviz', default_value='false', description='Enable Voice RViz2'),
         DeclareLaunchArgument('tts_engine', default_value='log', description='TTS engine (log for headless demo)'),
+        DeclareLaunchArgument('launch_stt', default_value='true', description='Launch stt_node (on_demand for web mic trigger)'),
+        DeclareLaunchArgument('stt_mode', default_value='on_demand', description='STT mode: on_demand | keyboard | mic | wav'),
+        DeclareLaunchArgument('stt_backend', default_value='faster_whisper', description='STT backend: faster_whisper | vosk'),
+        DeclareLaunchArgument('stt_device', default_value='9', description='ALSA/sounddevice input device index (ThinkPad mic=9)'),
         OpaqueFunction(function=_launch_setup),
     ])

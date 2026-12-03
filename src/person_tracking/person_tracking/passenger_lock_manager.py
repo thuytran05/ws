@@ -57,6 +57,7 @@ class SessionStateSnapshot:
     mission_id: Optional[str] = None
     goal_attempt_id: Optional[str] = None
     nav2_uuid: Optional[str] = None
+    final_xy_reached: bool = False
 
 
 class PassengerLockManager:
@@ -113,6 +114,7 @@ class PassengerLockManager:
         self.bound_mission_id: Optional[str] = None
         self.bound_goal_attempt_id: Optional[str] = None
         self.bound_nav2_uuid: Optional[str] = None
+        self.final_xy_reached: bool = False
 
     def reset_session(self, reason: str = "SESSION_RESET"):
         """Reset lock and return to IDLE state."""
@@ -131,6 +133,7 @@ class PassengerLockManager:
         self.bound_mission_id = None
         self.bound_goal_attempt_id = None
         self.bound_nav2_uuid = None
+        self.final_xy_reached = False
         self.gesture_state.clear()
         self.gesture_raise_start.clear()
 
@@ -180,6 +183,10 @@ class PassengerLockManager:
     def _update_watchdog(self, current_time_sec: float):
         """Evaluate timeouts and trigger FSM transitions according to project thresholds."""
         if not self.locked:
+            return
+
+        if self.state == TrackingState.NAVIGATING and self.final_xy_reached:
+            self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
             return
 
         # Check raw stream staleness (camera freeze or publisher killed)
@@ -303,7 +310,7 @@ class PassengerLockManager:
                     return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
 
             # Invariant A.1: Check lost passenger deadline using previous seen time BEFORE accepting returning frame
-            if self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER):
+            if not (self.state == TrackingState.NAVIGATING and self.final_xy_reached) and self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER):
                 time_since_last_seen = current_time_sec - self.last_locked_passenger_seen_mono_time if self.last_locked_passenger_seen_mono_time > 0.0 else 999.0
                 if time_since_last_seen >= self.visibility_abort_sec:
                     self.state = TrackingState.ABORTING
@@ -342,6 +349,10 @@ class PassengerLockManager:
                 elif self.state == TrackingState.LOCKED_WAIT_DESTINATION:
                     self.reason_code = "LOCKED_TRACKING_ACTIVE"
             else:
+                if self.state == TrackingState.NAVIGATING and self.final_xy_reached:
+                    self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
+                    return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
+
                 # Candidate not seen, ambiguous, or old frame:
                 # Distinguish confirmed OUT_OF_FOV from suspected edge loss
                 lost_ids = obs_payload.get("lost_track_ids", [])
@@ -540,6 +551,7 @@ class PassengerLockManager:
         self.bound_mission_id = mission_id
         self.bound_goal_attempt_id = goal_attempt_id
         self.bound_nav2_uuid = nav2_uuid
+        self.final_xy_reached = False
         self.state = TrackingState.NAVIGATING
         self.reason_code = "DESTINATION_ACCEPTED_START"
         return True, "OK"
@@ -588,6 +600,17 @@ class PassengerLockManager:
             else:
                 return False, f"TERMINAL_INVALID_STATUS_{status}"
 
+        if not is_terminal and bool(status_payload.get("final_xy_reached", False)):
+            m_id = status_payload.get("mission_id")
+            g_id = status_payload.get("goal_attempt_id")
+            if (
+                self.state == TrackingState.NAVIGATING
+                and (not self.bound_mission_id or m_id == self.bound_mission_id)
+                and (not self.bound_goal_attempt_id or g_id == self.bound_goal_attempt_id)
+            ):
+                self.final_xy_reached = True
+                self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
+                return True, "FINAL_XY_REACHED_EXEMPT"
         return True, f"STATUS_UPDATE_{nav_event or status}"
 
     def _make_snapshot(
@@ -625,6 +648,7 @@ class PassengerLockManager:
             mission_id=self.bound_mission_id,
             goal_attempt_id=self.bound_goal_attempt_id,
             nav2_uuid=self.bound_nav2_uuid,
+            final_xy_reached=self.final_xy_reached,
         )
 
     def to_json_dict(self, snapshot: SessionStateSnapshot) -> dict:
@@ -647,4 +671,5 @@ class PassengerLockManager:
             "mission_id": snapshot.mission_id,
             "goal_attempt_id": snapshot.goal_attempt_id,
             "nav2_uuid": snapshot.nav2_uuid,
+            "final_xy_reached": snapshot.final_xy_reached,
         }

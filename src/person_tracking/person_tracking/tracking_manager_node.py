@@ -228,7 +228,7 @@ class TrackingManagerNode(Node):
                     return
 
         # 3. Check if destination acceptance event
-        if (nav_event == "NAVIGATION_STARTED" or status_val == "NAVIGATING") and not is_terminal:
+        if (nav_event == "NAVIGATION_STARTED" or status_val == "NAVIGATING") and not is_terminal and nav_event != "FINAL_XY_REACHED" and not bool(status_data.get("final_xy_reached", False)):
             mission_id = status_data.get("mission_id")
             goal_attempt_id = status_data.get("goal_attempt_id")
             nav2_uuid = status_data.get("nav2_uuid")

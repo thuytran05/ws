@@ -33,6 +33,7 @@ from std_msgs.msg import String, Bool
 from geometry_msgs.msg import PoseStamped, Point
 from nav_msgs.msg import OccupancyGrid, Odometry, Path
 from visualization_msgs.msg import Marker, MarkerArray
+import tf2_ros
 from nav2_msgs.action import NavigateToPose, ComputePathToPose
 from action_msgs.msg import GoalStatus
 from unique_identifier_msgs.msg import UUID as MsgUUID
@@ -121,6 +122,8 @@ class NavCommandNode(Node):
         self.declare_parameter('manual_reverse_enabled', True)
         self.declare_parameter('manual_max_angular_z', 0.20)
         self.declare_parameter('manual_teleop_cmd_topic', '/tracking/manual_teleop_cmd')
+        self.declare_parameter('final_yaw_align_xy_tolerance_m', 0.25)
+        self.declare_parameter('final_yaw_align_max_drift_m', 0.60)
         if not self.has_parameter('use_sim_time'):
             self.declare_parameter('use_sim_time', False)
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
@@ -137,6 +140,8 @@ class NavCommandNode(Node):
         self.manual_reverse_enabled = bool(self.get_parameter('manual_reverse_enabled').value)
         self.manual_max_angular_z = float(self.get_parameter('manual_max_angular_z').value)
         self.manual_teleop_cmd_topic = str(self.get_parameter('manual_teleop_cmd_topic').value)
+        self.final_yaw_align_xy_tolerance_m = float(self.get_parameter('final_yaw_align_xy_tolerance_m').value)
+        self.final_yaw_align_max_drift_m = float(self.get_parameter('final_yaw_align_max_drift_m').value)
         self.frame_id = self.get_parameter('frame_id').value
         self.nav_action_name = self.get_parameter('nav_action_name').value
         self.planner_action_name = self.get_parameter('planner_action_name').value
@@ -199,6 +204,9 @@ class NavCommandNode(Node):
         self._current_abort_request_id = None
 
         self._active_goal_handle = None
+        self._final_xy_reached = False
+        self._final_xy_attempt_id = None
+        self._final_xy_max_drift_m = 0.0
         self._pending_goal_future = None
         self._cancelled_attempts = set()
         self._revoked_attempts = set()
@@ -291,8 +299,11 @@ class NavCommandNode(Node):
         self.create_subscription(String, '/voice/tts_ack', self.on_tts_ack, 10)
 
         # Heartbeat timer (1.0s) để duy trì /voice/nav_state latched và fresh heartbeat cho intent_node
+        self._tf_buffer = tf2_ros.Buffer()
+        self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, self)
         self._heartbeat_timer = self.create_timer(1.0, self.publish_state, clock=self._steady_clock)
         self._manual_drive_timer = self.create_timer(0.05, self._on_manual_drive_tick, clock=self._steady_clock)
+        self._final_xy_timer = self.create_timer(0.10, self._check_final_xy_align, clock=self._steady_clock)
 
         # Công bố danh mục điểm đến và trạng thái ban đầu sạch sẽ cho các subscriber kết nối muộn
         self._clear_destination_visuals(clear_debug=True)
@@ -1648,7 +1659,8 @@ class NavCommandNode(Node):
         nav2_uuid: str = None,
         destination_id: str = None,
         request_id: str = None,
-        message: str = ''
+        message: str = '',
+        final_xy_reached: bool = None,
     ):
         now = self.get_clock().now().to_msg()
         payload = {
@@ -1666,7 +1678,59 @@ class NavCommandNode(Node):
         }
         if request_id:
             payload["request_id"] = request_id
+        if final_xy_reached is not None:
+            payload["final_xy_reached"] = bool(final_xy_reached)
         self.pub_nav_status.publish(String(data=json.dumps(payload, ensure_ascii=False)))
+
+    def _reset_final_xy_state(self):
+        self._final_xy_reached = False
+        self._final_xy_attempt_id = None
+        self._final_xy_max_drift_m = 0.0
+
+    def _check_final_xy_align(self):
+        if not self.enable_escort or self.state != MissionState.NAVIGATING:
+            if self._final_xy_reached:
+                self._reset_final_xy_state()
+            return
+        if not self._active_goal_handle or not self._current_target_pose or not self._current_goal_attempt_id:
+            return
+        if self._final_xy_attempt_id != self._current_goal_attempt_id:
+            self._final_xy_reached = False
+            self._final_xy_attempt_id = self._current_goal_attempt_id
+            self._final_xy_max_drift_m = 0.0
+        try:
+            tf = self._tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+            rx = float(tf.transform.translation.x)
+            ry = float(tf.transform.translation.y)
+        except Exception:
+            return
+        gx = float(self._current_target_pose.pose.position.x)
+        gy = float(self._current_target_pose.pose.position.y)
+        dist_xy = math.hypot(rx - gx, ry - gy)
+        if not self._final_xy_reached:
+            ss = self._latest_session_state or {}
+            if not (bool(ss.get('locked', False)) and str(ss.get('state', '')).upper() == 'NAVIGATING' and bool(ss.get('obs_fresh', False))):
+                return
+            if ss.get('goal_attempt_id') and ss.get('goal_attempt_id') != self._current_goal_attempt_id:
+                return
+            if dist_xy <= self.final_yaw_align_xy_tolerance_m:
+                self._final_xy_reached = True
+                self._final_xy_max_drift_m = dist_xy
+                rec = self._attempts.get(self._current_goal_attempt_id)
+                self.get_logger().info(f'[{self._current_goal_attempt_id}] Đạt XY đích (dist={dist_xy:.3f}m <= {self.final_yaw_align_xy_tolerance_m:.2f}m) -> mở căn yaw cuối.')
+                self.publish_nav_status(
+                    status='NAVIGATING', nav_event='FINAL_XY_REACHED', is_terminal=False,
+                    goal_attempt_id=self._current_goal_attempt_id, nav2_uuid=rec.nav2_uuid if rec else None,
+                    final_xy_reached=True, message=f'Đã đạt XY đích ({dist_xy:.3f}m), đang căn hướng cuối.'
+                )
+        else:
+            self._final_xy_max_drift_m = max(self._final_xy_max_drift_m, dist_xy)
+            if dist_xy > self.final_yaw_align_max_drift_m:
+                att_id = self._current_goal_attempt_id
+                self.get_logger().warn(f'[{att_id}] Lệch khỏi vùng đích khi căn yaw ({dist_xy:.3f}m > {self.final_yaw_align_max_drift_m:.2f}m) -> hủy goal.')
+                self._reset_final_xy_state()
+                self.publish_feedback('CANCELING', 'FINAL_ALIGN_DRIFT_EXCEEDED')
+                self._execute_safety_abort(att_id)
 
     def on_session_state(self, msg: String):
         try:
@@ -2504,6 +2568,9 @@ class NavCommandNode(Node):
         self._goal_attempt_counter += 1
         attempt_id = f"att_{self._session_start_ms}_{self._goal_attempt_counter}"
         self._current_goal_attempt_id = attempt_id
+        self._final_xy_reached = False
+        self._final_xy_attempt_id = attempt_id
+        self._final_xy_max_drift_m = 0.0
         mission_id = self._current_mission_id
         rec = GoalAttemptRecord(attempt_id, mission_id, self._current_target_key, self._current_target_name, session_id=self._current_session_id)
 

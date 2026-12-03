@@ -103,6 +103,11 @@ class SttNode(Node):
         # Tham số chống tự thu tiếng loa (acoustic echo / self-listening suppression)
         self.declare_parameter('post_tts_cooldown_sec', 0.7)
         self.declare_parameter('tts_echo_suppression_sec', 3.5)
+        self.declare_parameter('stt_listen_request_topic', '/voice/stt_listen_request')
+        self.declare_parameter('stt_listen_result_topic', '/voice/stt_listen_result')
+        self.declare_parameter('on_demand_silence_timeout_sec', 10.0)
+        self.declare_parameter('test_wav_file', '')
+        self.declare_parameter('enable_listen_service', True)
 
         if not self.has_parameter('use_sim_time'):
             self.declare_parameter('use_sim_time', False)
@@ -143,9 +148,15 @@ class SttNode(Node):
         self.utterance_queue_size = max(1, int(self.get_parameter('utterance_queue_size').value))
         self.post_tts_cooldown_sec = max(0.0, float(self.get_parameter('post_tts_cooldown_sec').value))
         self.tts_echo_suppression_sec = max(0.0, float(self.get_parameter('tts_echo_suppression_sec').value))
+        self.stt_listen_request_topic = str(self.get_parameter('stt_listen_request_topic').value)
+        self.stt_listen_result_topic = str(self.get_parameter('stt_listen_result_topic').value)
+        self.on_demand_silence_timeout_sec = max(1.0, float(self.get_parameter('on_demand_silence_timeout_sec').value))
+        self.test_wav_file = str(self.get_parameter('test_wav_file').value).strip()
+        self.enable_listen_service = bool(self.get_parameter('enable_listen_service').value)
 
         # Publishers & Subscribers
         self.pub_text = self.create_publisher(String, '/voice/text', 10)
+        self.pub_listen_result = self.create_publisher(String, self.stt_listen_result_topic, 10)
         self.create_subscription(Bool, '/voice/speaking', self.on_speaking, 10)
         self.create_subscription(String, '/voice/say', self.on_tts_say, 10)
         self.create_subscription(String, '/voice/tts_ack', self.on_tts_ack, 10)
@@ -161,10 +172,23 @@ class SttNode(Node):
         self._audio_queue = queue.Queue(maxsize=self.audio_queue_size)
         self._utterance_queue = queue.Queue(maxsize=self.utterance_queue_size)
         self._whisper_recognizer = None
+        self._vosk_model = None
         self._worker_threads = []
+        self._listen_lock = threading.Lock()
+        self._listen_active = False
+        self._listen_req_id = None
+        self._listen_cancel_event = threading.Event()
+        self._seen_listen_req_ids = collections.OrderedDict()
+        if self.enable_listen_service:
+            self.create_subscription(String, self.stt_listen_request_topic, self.on_listen_request, 10)
 
         # Khởi chạy luồng theo mode
-        if self.mode == 'keyboard':
+        if self.mode == 'on_demand':
+            self.get_logger().info(
+                f'STT chế độ ON_DEMAND (backend={self.stt_backend}, device={self.device}, rate={self.sample_rate}): '
+                f'chờ lệnh trên {self.stt_listen_request_topic}.'
+            )
+        elif self.mode == 'keyboard':
             self.get_logger().info('STT chế độ KEYBOARD: Gõ câu nói rồi nhấn Enter.')
             t = threading.Thread(target=self.keyboard_loop, daemon=True)
             self._worker_threads.append(t)
@@ -331,6 +355,168 @@ class SttNode(Node):
 
         self._safe_log('info', f'NGHE ĐƯỢC: "{text}"')
         self.pub_text.publish(String(data=text))
+
+    def _emit_listen_result(self, req_id: str, ok: bool, status: str, transcript: str = '', published: bool = False, message: str = ''):
+        payload = {
+            'schema_version': '1.0',
+            'client_request_id': str(req_id or ''),
+            'ok': bool(ok),
+            'status': status,
+            'transcript': transcript,
+            'published_to_voice_text': bool(published),
+            'backend': self.stt_backend,
+            'device': self.device,
+            'message': message,
+            'timestamp': time.time(),
+        }
+        self.pub_listen_result.publish(String(data=json.dumps(payload, ensure_ascii=False)))
+
+    def on_listen_request(self, msg: String):
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            return
+        if not isinstance(data, dict):
+            return
+        req_id = str(data.get('client_request_id') or '').strip()
+        action = str(data.get('action') or 'start').strip().lower()
+        if action == 'cancel':
+            with self._listen_lock:
+                if self._listen_active and (not req_id or req_id == self._listen_req_id):
+                    self._listen_cancel_event.set()
+                    return
+            self._emit_listen_result(req_id, True, 'CANCELED_NOOP', message='Không có lượt nghe nào đang chạy.')
+            return
+        if action != 'start' or not req_id:
+            self._emit_listen_result(req_id, False, 'INVALID_REQUEST', message='Thiếu client_request_id hoặc action không hợp lệ.')
+            return
+        try:
+            timeout_sec = float(data.get('timeout_sec', self.on_demand_silence_timeout_sec))
+        except (TypeError, ValueError):
+            timeout_sec = self.on_demand_silence_timeout_sec
+        timeout_sec = max(1.0, min(30.0, timeout_sec))
+        with self._listen_lock:
+            if req_id in self._seen_listen_req_ids:
+                self._emit_listen_result(req_id, False, 'DUPLICATE_REQUEST', message='Trùng client_request_id.')
+                return
+            if self._listen_active or self.mode == 'mic':
+                self._emit_listen_result(req_id, False, 'MIC_BUSY', message='Micro đang bận ở lượt nghe khác.')
+                return
+            self._seen_listen_req_ids[req_id] = time.time()
+            self._seen_listen_req_ids.move_to_end(req_id)
+            while len(self._seen_listen_req_ids) > 100:
+                self._seen_listen_req_ids.popitem(last=False)
+            self._listen_active = True
+            self._listen_req_id = req_id
+            self._listen_cancel_event.clear()
+        self._emit_listen_result(req_id, True, 'LISTENING', message='Đang nghe một lượt từ micro...')
+        t = threading.Thread(target=self._run_single_utterance_listen, args=(req_id, timeout_sec), daemon=True)
+        self._worker_threads.append(t)
+        t.start()
+
+    def _transcribe_pcm16_once(self, pcm_bytes: bytes) -> str:
+        if self.stt_backend == 'vosk':
+            from vosk import Model, KaldiRecognizer
+            if self._vosk_model is None:
+                self._vosk_model = Model(self.model_path)
+            rec = KaldiRecognizer(self._vosk_model, self.sample_rate)
+            rec.AcceptWaveform(pcm_bytes)
+            return str(json.loads(rec.FinalResult()).get('text', '')).strip()
+        recognizer = self._get_or_create_whisper_recognizer()
+        audio_f32 = pcm16_bytes_to_float32(pcm_bytes)
+        if self.sample_rate != 16000:
+            audio_f32 = resample_float32(audio_f32, self.sample_rate, 16000)
+        text, _ = recognizer.transcribe_float32(audio_f32)
+        return (text or '').strip()
+
+    def _capture_utterance_from_wav(self, wav_path: str, segmenter: UtteranceSegmenter):
+        with wave.open(wav_path, 'rb') as wf:
+            block_frames = max(160, int(round(wf.getframerate() * max(20, self.mic_block_ms) / 1000.0)))
+            while self._running and not self._listen_cancel_event.is_set():
+                data = wf.readframes(block_frames)
+                if not data:
+                    return segmenter._trim_and_emit()
+                utt = segmenter.feed(data)
+                if utt is not None:
+                    return utt
+        return None
+
+    def _run_single_utterance_listen(self, req_id: str, timeout_sec: float):
+        terminal = (False, 'MIC_DEVICE_ERROR', 'Lỗi không xác định.', '', False)
+        try:
+            segmenter = UtteranceSegmenter(
+                sample_rate=self.sample_rate,
+                vad_rms_threshold=self.silence_rms_threshold,
+                silence_duration_sec=self.silence_duration_sec,
+                pre_roll_sec=self.pre_roll_sec,
+                min_speech_sec=self.min_speech_sec,
+                max_utterance_sec=self.max_utterance_sec,
+            )
+            utt_bytes = None
+            early_done = False
+            if self.test_wav_file:
+                utt_bytes = self._capture_utterance_from_wav(self.test_wav_file, segmenter)
+            else:
+                try:
+                    import sounddevice as sd
+                except ImportError as e:
+                    terminal = (False, 'MIC_DEVICE_ERROR', f'Thiếu sounddevice: {e}', '', False)
+                    early_done = True
+                if not early_done:
+                    q_local = queue.Queue(maxsize=self.audio_queue_size)
+                    blocksize = max(160, int(round(self.sample_rate * max(20, self.mic_block_ms) / 1000.0)))
+                    dev = None if self.device < 0 else self.device
+                    def _cb(indata, frames, time_info, status):
+                        if not self._running or self._listen_cancel_event.is_set() or self.is_audio_gated():
+                            return
+                        try:
+                            q_local.put_nowait(bytes(indata))
+                        except queue.Full:
+                            pass
+                    try:
+                        with sd.RawInputStream(samplerate=self.sample_rate, blocksize=blocksize, device=dev, dtype='int16', channels=1, callback=_cb):
+                            deadline = time.monotonic() + timeout_sec
+                            while self._running and rclpy.ok() and not self._listen_cancel_event.is_set():
+                                if time.monotonic() >= deadline and not segmenter.is_speaking:
+                                    terminal = (False, 'SILENCE_TIMEOUT', 'Không phát hiện giọng nói trong thời gian chờ.', '', False)
+                                    early_done = True
+                                    break
+                                try:
+                                    chunk = q_local.get(timeout=0.08)
+                                except queue.Empty:
+                                    continue
+                                utt = segmenter.feed(chunk)
+                                if utt is not None:
+                                    utt_bytes = utt
+                                    break
+                    except Exception as e:
+                        terminal = (False, 'MIC_DEVICE_ERROR', f'Không mở được micro (device={self.device}): {e}', '', False)
+                        early_done = True
+            if not early_done:
+                if self._listen_cancel_event.is_set():
+                    terminal = (False, 'CANCELED', 'Đã hủy lượt nghe.', '', False)
+                elif not utt_bytes:
+                    terminal = (False, 'SILENCE_TIMEOUT', 'Không phát hiện câu nói hợp lệ.', '', False)
+                else:
+                    text = self._transcribe_pcm16_once(utt_bytes)
+                    if not text or len(text) < self.min_chars:
+                        terminal = (False, 'NO_SPEECH', 'Không nhận dạng được câu nói rõ ràng.', '', False)
+                    else:
+                        is_echo, echo_reason = self.is_echo_transcript(text)
+                        if is_echo:
+                            terminal = (False, 'NO_SPEECH', f'Bỏ qua tiếng loa phản hồi ({echo_reason}).', '', False)
+                        else:
+                            self.publish_text(text)
+                            terminal = (True, 'COMPLETED', 'Đã nhận dạng và gửi vào NLU.', text, True)
+        except Exception as exc:
+            terminal = (False, 'MIC_DEVICE_ERROR', f'Lỗi xử lý STT: {exc}', '', False)
+        finally:
+            with self._listen_lock:
+                if self._listen_req_id == req_id:
+                    self._listen_active = False
+                    self._listen_req_id = None
+            ok, status, message, transcript, published = terminal
+            self._emit_listen_result(req_id, ok, status, transcript=transcript, published=published, message=message)
 
     def _get_or_create_whisper_recognizer(self):
         if self._whisper_recognizer is not None:

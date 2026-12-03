@@ -435,6 +435,13 @@ class VelocityGuard:
             self.is_gate_open = False
             return False, f"GATE_CLOSED_{state}"
 
+        if bool(self.latest_session_state.get("final_xy_reached", False)):
+            if not self.is_gate_open:
+                self.is_gate_open = True
+                self.motion_gate_opened_mono_time = now_mono
+                self.latest_cmd_vel = None
+            return True, "MOTION_GATE_FINAL_ALIGN"
+
         
 
         # 3. Observation validation: must have at least one valid observation from start
@@ -506,9 +513,16 @@ class VelocityGuard:
                 return 0.0, 0.0, 0.0, "INVALID_NUMERIC_VALUE"
 
         # Invariant: Zero Nav2 command -> Zero output (no self-motion!)
-        if abs(linear_x_in) < 1e-4 and abs(angular_z_in) < 1e-4:
+        if abs(linear_x_in) < 1e-4 and abs(linear_y_in) < 1e-4 and abs(angular_z_in) < 1e-4:
             self.last_reason_code = "ZERO_NAV2_CMD"
             return 0.0, 0.0, 0.0, "ZERO_NAV2_CMD"
+
+        if reason == "MOTION_GATE_FINAL_ALIGN":
+            linear_x_out = max(0.0, min(self.limits.max_linear_x, float(linear_x_in)))
+            linear_y_out = self._compute_allowed_vy(float(linear_y_in), now_mono)
+            angular_z_out = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, float(angular_z_in)))
+            self.last_reason_code = "ESCORT_FINAL_YAW_ALIGN_PASS"
+            return linear_x_out, linear_y_out, angular_z_out, "ESCORT_FINAL_YAW_ALIGN_PASS"
 
         # Distance calculation
         dist = self.latest_session_state.get("person_distance_m")
