@@ -388,6 +388,8 @@ def main(args=None):
             elif cmd in ('f', 'follow'):
                 node.auto_follow = not node.auto_follow
                 node.clear_kb_cmd()
+                if not node.auto_follow and node.active and node.world_px is not None and node.world_py is not None:
+                    node.gz_viz.set_pose(node.world_px, node.world_py, node._get_robot_map_pose()[2], one_shot=True)
                 print(f'-> auto_follow = {node.auto_follow}', flush=True)
             elif cmd in ('p', 'pose'):
                 x, y, yaw = node.publish_initial_pose()
