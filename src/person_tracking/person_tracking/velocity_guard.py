@@ -435,27 +435,21 @@ class VelocityGuard:
             self.is_gate_open = False
             return False, f"GATE_CLOSED_{state}"
 
-        if bool(self.latest_session_state.get("final_xy_reached", False)):
-            if not self.is_gate_open:
-                self.is_gate_open = True
-                self.motion_gate_opened_mono_time = now_mono
-                self.latest_cmd_vel = None
-            return True, "MOTION_GATE_FINAL_ALIGN"
+        final_align = bool(self.latest_session_state.get("final_xy_reached", False))
 
-        
+        if not final_align:
+            # 3. Observation validation: must have at least one valid observation from start
+            if self.valid_obs_count == 0 or self.last_valid_observation is None or self.last_passenger_seen_mono_time <= 0.0:
+                self.is_gate_open = False
+                return False, "NO_VALID_OBSERVATION"
 
-        # 3. Observation validation: must have at least one valid observation from start
-        if self.valid_obs_count == 0 or self.last_valid_observation is None or self.last_passenger_seen_mono_time <= 0.0:
-            self.is_gate_open = False
-            return False, "NO_VALID_OBSERVATION"
-
-        # 4. Observation freshness (<= 0.40s)
-        obs_fresh = self.latest_session_state.get("obs_fresh", False)
-        obs_age = now_mono - self.last_passenger_seen_mono_time
-        if obs_age > self.limits.passenger_timeout_sec or not obs_fresh:
-            # Stale observation closes the gate!
-            self.is_gate_open = False
-            return False, "OBSERVATION_AGE_EXCEEDED" if obs_age > self.limits.passenger_timeout_sec else "OBSERVATION_STALE"
+            # 4. Observation freshness (<= 0.40s)
+            obs_fresh = self.latest_session_state.get("obs_fresh", False)
+            obs_age = now_mono - self.last_passenger_seen_mono_time
+            if obs_age > self.limits.passenger_timeout_sec or not obs_fresh:
+                # Stale observation closes the gate!
+                self.is_gate_open = False
+                return False, "OBSERVATION_AGE_EXCEEDED" if obs_age > self.limits.passenger_timeout_sec else "OBSERVATION_STALE"
 
         # Stale recovery handling: if gate was closed (e.g. while stale), reopening requires new command
         if not self.is_gate_open:
@@ -463,13 +457,14 @@ class VelocityGuard:
             self.motion_gate_opened_mono_time = now_mono
             self.latest_cmd_vel = None
 
-        # 5. Depth validity check (verified depth required!)
-        depth_proven = self.latest_session_state.get("depth_proven", False)
-        if not depth_proven:
-            return False, "DEGRADED_UNVERIFIED_DEPTH"
+        if not final_align:
+            # 5. Depth validity check (verified depth required!)
+            depth_proven = self.latest_session_state.get("depth_proven", False)
+            if not depth_proven:
+                return False, "DEGRADED_UNVERIFIED_DEPTH"
 
-        if not self.last_valid_observation.get("depth_valid", False):
-            return False, "DEGRADED_UNVERIFIED_DEPTH"
+            if not self.last_valid_observation.get("depth_valid", False):
+                return False, "DEGRADED_UNVERIFIED_DEPTH"
 
         # 6. Nav2 cmd_vel existence and arrival ordering
         if self.latest_cmd_vel is None:
@@ -483,7 +478,7 @@ class VelocityGuard:
         if cmd_age > self.limits.cmd_stale_timeout_sec:
             return False, "CMD_VEL_STALE"
 
-        return True, "MOTION_GATE_OPEN"
+        return True, ("MOTION_GATE_FINAL_ALIGN" if final_align else "MOTION_GATE_OPEN")
 
     def process_velocity(self, now_mono: Optional[float] = None) -> Tuple[float, float, float, str]:
         if now_mono is None:

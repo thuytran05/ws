@@ -409,7 +409,7 @@ class SttNode(Node):
             self._listen_active = True
             self._listen_req_id = req_id
             self._listen_cancel_event.clear()
-        self._emit_listen_result(req_id, True, 'LISTENING', message='Đang nghe một lượt từ micro...')
+        self._emit_listen_result(req_id, True, 'OPENING', message='Đang mở micro...')
         t = threading.Thread(target=self._run_single_utterance_listen, args=(req_id, timeout_sec), daemon=True)
         self._worker_threads.append(t)
         t.start()
@@ -429,8 +429,17 @@ class SttNode(Node):
         text, _ = recognizer.transcribe_float32(audio_f32)
         return (text or '').strip()
 
-    def _capture_utterance_from_wav(self, wav_path: str, segmenter: UtteranceSegmenter):
+    def _try_emit_listening(self, req_id: str) -> bool:
+        with self._listen_lock:
+            if self._listen_cancel_event.is_set() or self._listen_req_id != req_id or not self._running:
+                return False
+            self._emit_listen_result(req_id, True, 'LISTENING', message='Đang nghe một lượt từ micro...')
+            return True
+
+    def _capture_utterance_from_wav(self, wav_path: str, segmenter: UtteranceSegmenter, req_id: str):
         with wave.open(wav_path, 'rb') as wf:
+            if not self._try_emit_listening(req_id):
+                return None
             block_frames = max(160, int(round(wf.getframerate() * max(20, self.mic_block_ms) / 1000.0)))
             while self._running and not self._listen_cancel_event.is_set():
                 data = wf.readframes(block_frames)
@@ -455,7 +464,7 @@ class SttNode(Node):
             utt_bytes = None
             early_done = False
             if self.test_wav_file:
-                utt_bytes = self._capture_utterance_from_wav(self.test_wav_file, segmenter)
+                utt_bytes = self._capture_utterance_from_wav(self.test_wav_file, segmenter, req_id)
             else:
                 try:
                     import sounddevice as sd
@@ -464,9 +473,11 @@ class SttNode(Node):
                     early_done = True
                 if not early_done:
                     q_local = queue.Queue(maxsize=self.audio_queue_size)
+                    stream_ready = threading.Event()
                     blocksize = max(160, int(round(self.sample_rate * max(20, self.mic_block_ms) / 1000.0)))
                     dev = None if self.device < 0 else self.device
                     def _cb(indata, frames, time_info, status):
+                        stream_ready.set()
                         if not self._running or self._listen_cancel_event.is_set() or self.is_audio_gated():
                             return
                         try:
@@ -474,21 +485,36 @@ class SttNode(Node):
                         except queue.Full:
                             pass
                     try:
-                        with sd.RawInputStream(samplerate=self.sample_rate, blocksize=blocksize, device=dev, dtype='int16', channels=1, callback=_cb):
-                            deadline = time.monotonic() + timeout_sec
-                            while self._running and rclpy.ok() and not self._listen_cancel_event.is_set():
-                                if time.monotonic() >= deadline and not segmenter.is_speaking:
-                                    terminal = (False, 'SILENCE_TIMEOUT', 'Không phát hiện giọng nói trong thời gian chờ.', '', False)
-                                    early_done = True
+                        with sd.RawInputStream(samplerate=self.sample_rate, blocksize=blocksize, device=dev, dtype='int16', channels=1, callback=_cb) as stream:
+                            ready_deadline = time.monotonic() + 0.5
+                            while not stream_ready.is_set() and self._running and rclpy.ok() and not self._listen_cancel_event.is_set():
+                                if time.monotonic() >= ready_deadline:
                                     break
-                                try:
-                                    chunk = q_local.get(timeout=0.08)
-                                except queue.Empty:
-                                    continue
-                                utt = segmenter.feed(chunk)
-                                if utt is not None:
-                                    utt_bytes = utt
-                                    break
+                                stream_ready.wait(timeout=0.02)
+                            if self._listen_cancel_event.is_set():
+                                terminal = (False, 'CANCELED', 'Đã hủy lượt nghe.', '', False)
+                                early_done = True
+                            elif not getattr(stream, 'active', True) and not stream_ready.is_set():
+                                terminal = (False, 'MIC_DEVICE_ERROR', f'Stream micro không hoạt động (device={self.device}).', '', False)
+                                early_done = True
+                            elif not self._try_emit_listening(req_id):
+                                terminal = (False, 'CANCELED', 'Đã hủy lượt nghe.', '', False)
+                                early_done = True
+                            else:
+                                deadline = time.monotonic() + timeout_sec
+                                while self._running and rclpy.ok() and not self._listen_cancel_event.is_set():
+                                    if time.monotonic() >= deadline and not segmenter.is_speaking:
+                                        terminal = (False, 'SILENCE_TIMEOUT', 'Không phát hiện giọng nói trong thời gian chờ.', '', False)
+                                        early_done = True
+                                        break
+                                    try:
+                                        chunk = q_local.get(timeout=0.08)
+                                    except queue.Empty:
+                                        continue
+                                    utt = segmenter.feed(chunk)
+                                    if utt is not None:
+                                        utt_bytes = utt
+                                        break
                     except Exception as e:
                         terminal = (False, 'MIC_DEVICE_ERROR', f'Không mở được micro (device={self.device}): {e}', '', False)
                         early_done = True
@@ -506,8 +532,12 @@ class SttNode(Node):
                         if is_echo:
                             terminal = (False, 'NO_SPEECH', f'Bỏ qua tiếng loa phản hồi ({echo_reason}).', '', False)
                         else:
-                            self.publish_text(text)
-                            terminal = (True, 'COMPLETED', 'Đã nhận dạng và gửi vào NLU.', text, True)
+                            with self._listen_lock:
+                                if self._listen_cancel_event.is_set() or self._listen_req_id != req_id:
+                                    terminal = (False, 'CANCELED', 'Đã hủy lượt nghe.', '', False)
+                                else:
+                                    self.publish_text(text)
+                                    terminal = (True, 'COMPLETED', 'Đã nhận dạng và gửi vào NLU.', text, True)
         except Exception as exc:
             terminal = (False, 'MIC_DEVICE_ERROR', f'Lỗi xử lý STT: {exc}', '', False)
         finally:

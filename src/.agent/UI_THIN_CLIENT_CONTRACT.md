@@ -373,6 +373,7 @@ Nếu gửi lệnh điều hướng (`/voice/ui_request`) trong lúc đang giữ
 ```
   (Gửi `"action": "cancel"` kèm `client_request_id` để hủy lượt nghe đang chạy.)
 - **Topic phản hồi về Gateway:** `/voice/stt_listen_result` (`std_msgs/msg/String` JSON, `VOLATILE / RELIABLE / depth=10`)
-  - Khi bắt đầu mở mic: `{"schema_version": "1.0", "client_request_id": "stt-1733240001-1", "ok": true, "status": "LISTENING", "transcript": "", "published_to_voice_text": false, ...}`
+  - Khi nhận yêu cầu hợp lệ và giữ quyền mic (đang mở stream): `{"schema_version": "1.0", "client_request_id": "stt-1733240001-1", "ok": true, "status": "OPENING", "transcript": "", "published_to_voice_text": false, ...}`
+  - Chỉ phát `LISTENING` **sau khi** stream mic ThinkPad đã mở, khởi động và sẵn sàng thu mẫu âm thanh (nếu hủy trong lúc `OPENING`, không phát `LISTENING` / `COMPLETED` / `/voice/text` mà kết thúc bằng `CANCELED`): `{"schema_version": "1.0", "client_request_id": "stt-1733240001-1", "ok": true, "status": "LISTENING", "transcript": "", "published_to_voice_text": false, ...}`
   - Khi nhận dạng xong: `{"schema_version": "1.0", "client_request_id": "stt-1733240001-1", "ok": true, "status": "COMPLETED", "transcript": "cổng trái", "published_to_voice_text": true, ...}` — đồng thời `stt_node` tự đẩy `"cổng trái"` vào `/voice/text` **đúng 1 lần** để đi qua NLU/Voice theo đúng quy tắc phiên/chủ chuyến hiện có.
 - **Mã lỗi / trạng thái:** `DUPLICATE_REQUEST` (trùng `client_request_id`), `MIC_BUSY` (đang có lượt nghe khác hoặc đang ở `mode:=mic`), `SILENCE_TIMEOUT` (im lặng quá `timeout_sec`), `NO_SPEECH` (không rõ lời hoặc echo loa), `MIC_DEVICE_ERROR` (không mở được thiết bị thu), `CANCELED`, `INVALID_REQUEST`.

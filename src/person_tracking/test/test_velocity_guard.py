@@ -704,3 +704,31 @@ def test_stale_heartbeat_after_restart_rejected():
     # Stale/replayed heartbeat with stamp (5, 0) arrives -> rejected!
     guard.update_session_state(_make_navigating_session(stamp_sec=5, stamp_nanosec=0), now_mono=t + 0.01)
     assert guard.last_heartbeat_stamp == (10, 0)  # Unchanged!
+
+
+def test_final_xy_reached_no_cmd_vel_and_stale_cmd_vel():
+    """Regression: final_xy_reached=True when gate was closed must not crash on None latest_cmd_vel,
+    and must still enforce cmd_stale_timeout_sec."""
+    guard = VelocityGuard()
+    t = 100.0
+
+    sess = _make_navigating_session(dist_m=1.6)
+    sess["obs_fresh"] = False
+    sess["final_xy_reached"] = True
+    guard.update_session_state(sess, now_mono=t)
+
+    # Gate opens on final_xy_reached without latest_cmd_vel -> NO_CMD_VEL (must not raise AttributeError)
+    vx, vy, wz, reason = guard.process_velocity(now_mono=t + 0.01)
+    assert (vx, vy, wz) == (0.0, 0.0, 0.0)
+    assert reason == "NO_CMD_VEL"
+
+    # Fresh cmd_vel arrives after gate opened -> ESCORT_FINAL_YAW_ALIGN_PASS
+    guard.update_cmd_vel(linear_x=0.05, linear_y=0.0, angular_z=-0.25, now_mono=t + 0.02)
+    vx, vy, wz, reason = guard.process_velocity(now_mono=t + 0.03)
+    assert reason == "ESCORT_FINAL_YAW_ALIGN_PASS"
+    assert abs(wz - (-0.25)) < 1e-6 or abs(wz) <= guard.limits.max_angular_z
+
+    # Stale cmd_vel (> cmd_stale_timeout_sec) -> CMD_VEL_STALE
+    vx, vy, wz, reason = guard.process_velocity(now_mono=t + 0.30)
+    assert (vx, vy, wz) == (0.0, 0.0, 0.0)
+    assert reason == "CMD_VEL_STALE"
