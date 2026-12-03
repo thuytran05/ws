@@ -130,28 +130,34 @@ def build_debug_markers(
     visible: bool,
     label: str,
     hand_raised: bool = False,
+    cam_x_offset: float = -0.20,
+    passenger_frame_id: Optional[str] = None,
 ) -> MarkerArray:
+    """Build RViz markers: rear_camera & camera_fov rigidly in base_link; passenger & los_ray in passenger_frame_id."""
     arr = MarkerArray()
-    cx = rx - 0.20 * math.cos(ryaw)
-    cy = ry - 0.20 * math.sin(ryaw)
-    cam_yaw = ryaw + math.pi
+    p_frame = passenger_frame_id or frame_id
 
+    # 1. Rear camera arrow rigidly attached to base_link (verified mount: x=-0.20m, y=0, z=0.35m, yaw=pi)
     m_cam = Marker()
-    m_cam.header.frame_id = frame_id
+    m_cam.header.frame_id = "base_link"
     m_cam.header.stamp = stamp_msg
     m_cam.ns = "rear_camera"
     m_cam.id = 0
     m_cam.type = Marker.ARROW
     m_cam.action = Marker.ADD
-    m_cam.points = [Point(x=cx, y=cy, z=0.35), Point(x=cx + 0.45 * math.cos(cam_yaw), y=cy + 0.45 * math.sin(cam_yaw), z=0.35)]
+    m_cam.points = [
+        Point(x=float(cam_x_offset), y=0.0, z=0.35),
+        Point(x=float(cam_x_offset) - 0.45, y=0.0, z=0.35),
+    ]
     m_cam.scale.x = 0.05
     m_cam.scale.y = 0.10
     m_cam.scale.z = 0.10
     m_cam.color = ColorRGBA(r=0.1, g=0.85, b=1.0, a=0.95)
     arr.markers.append(m_cam)
 
+    # 2. Rear camera FOV cone rigidly attached to base_link (apex at x=-0.20, y=0, yaw=pi, +-30 deg)
     m_fov = Marker()
-    m_fov.header.frame_id = frame_id
+    m_fov.header.frame_id = "base_link"
     m_fov.header.stamp = stamp_msg
     m_fov.ns = "camera_fov"
     m_fov.id = 1
@@ -161,26 +167,27 @@ def build_debug_markers(
     fov_col = ColorRGBA(r=0.1, g=0.9, b=0.4, a=0.8) if visible else ColorRGBA(r=1.0, g=0.2, b=0.2, a=0.9)
     m_fov.color = fov_col
     for side in (-1.0, 1.0):
-        ang = cam_yaw + side * math.radians(30.0)
-        m_fov.points.append(Point(x=cx, y=cy, z=0.35))
-        m_fov.points.append(Point(x=cx + 2.6 * math.cos(ang), y=cy + 2.6 * math.sin(ang), z=0.35))
+        ang = math.pi + side * math.radians(30.0)
+        m_fov.points.append(Point(x=float(cam_x_offset), y=0.0, z=0.35))
+        m_fov.points.append(Point(x=float(cam_x_offset) + 2.6 * math.cos(ang), y=2.6 * math.sin(ang), z=0.35))
     prev_pt = None
     for k in range(-6, 7):
-        ang = cam_yaw + k * math.radians(5.0)
-        pt = Point(x=cx + 2.6 * math.cos(ang), y=cy + 2.6 * math.sin(ang), z=0.35)
+        ang = math.pi + k * math.radians(5.0)
+        pt = Point(x=float(cam_x_offset) + 2.6 * math.cos(ang), y=2.6 * math.sin(ang), z=0.35)
         if prev_pt is not None:
             m_fov.points.append(prev_pt)
             m_fov.points.append(pt)
         prev_pt = pt
     arr.markers.append(m_fov)
 
+    # 3. Passenger & LOS ray in p_frame (both endpoints transformed into p_frame)
     if px is not None and py is not None:
         p_col = (
             ColorRGBA(r=1.0, g=0.65, b=0.0, a=0.95) if hand_raised
             else (ColorRGBA(r=0.1, g=0.85, b=0.2, a=0.95) if visible else ColorRGBA(r=0.95, g=0.15, b=0.15, a=0.95))
         )
         m_body = Marker()
-        m_body.header.frame_id = frame_id
+        m_body.header.frame_id = p_frame
         m_body.header.stamp = stamp_msg
         m_body.ns = "passenger"
         m_body.id = 2
@@ -196,7 +203,7 @@ def build_debug_markers(
         arr.markers.append(m_body)
 
         m_head = Marker()
-        m_head.header.frame_id = frame_id
+        m_head.header.frame_id = p_frame
         m_head.header.stamp = stamp_msg
         m_head.ns = "passenger"
         m_head.id = 3
@@ -212,7 +219,7 @@ def build_debug_markers(
         arr.markers.append(m_head)
 
         m_txt = Marker()
-        m_txt.header.frame_id = frame_id
+        m_txt.header.frame_id = p_frame
         m_txt.header.stamp = stamp_msg
         m_txt.ns = "passenger"
         m_txt.id = 4
@@ -226,8 +233,13 @@ def build_debug_markers(
         m_txt.text = label
         arr.markers.append(m_txt)
 
+        if p_frame == "base_link":
+            cx, cy = float(cam_x_offset), 0.0
+        else:
+            cx = rx + float(cam_x_offset) * math.cos(ryaw)
+            cy = ry + float(cam_x_offset) * math.sin(ryaw)
         m_los = Marker()
-        m_los.header.frame_id = frame_id
+        m_los.header.frame_id = p_frame
         m_los.header.stamp = stamp_msg
         m_los.ns = "los_ray"
         m_los.id = 5

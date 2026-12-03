@@ -23,6 +23,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rosgraph_msgs.msg import Clock
 from std_msgs.msg import String
+import tf2_ros
 from visualization_msgs.msg import MarkerArray
 from person_tracking.sim_passenger_viz import GazeboPassengerVisual, build_debug_markers
 
@@ -151,6 +152,9 @@ class CorridorBenchmarkNode(Node):
         self.nav_client = ActionClient(self, NavigateToPose, "navigate_to_pose")
 
         self.clock_sec = 0.0
+        self.tf_buffer = tf2_ros.Buffer()
+        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+        self.odom_pose: Optional[Tuple[float, float, float]] = None
         self.robot_pose: Optional[Tuple[float, float, float]] = None
         self.robot_vel: Tuple[float, float, float] = (0.0, 0.0, 0.0)
         self.latest_session: Optional[dict] = None
@@ -212,10 +216,19 @@ class CorridorBenchmarkNode(Node):
     def _on_clock(self, msg: Clock):
         self.clock_sec = msg.clock.sec + msg.clock.nanosec * 1e-9
 
+    def _get_robot_map_pose(self) -> Optional[Tuple[float, float, float]]:
+        try:
+            tf = self.tf_buffer.lookup_transform("map", "base_link", rclpy.time.Time())
+            t = tf.transform.translation
+            return (float(t.x), float(t.y), yaw_from_quat(tf.transform.rotation))
+        except Exception:
+            return self.odom_pose
+
     def _on_odom(self, msg: Odometry):
         p = msg.pose.pose.position
         yaw = yaw_from_quat(msg.pose.pose.orientation)
-        self.robot_pose = (float(p.x), float(p.y) + getattr(self, "spawn_y", 0.0), yaw)
+        self.odom_pose = (float(p.x), float(p.y) + getattr(self, "spawn_y", 0.0), yaw)
+        self.robot_pose = self._get_robot_map_pose()
         tw = msg.twist.twist
         self.robot_vel = (float(tw.linear.x), float(tw.linear.y), float(tw.angular.z))
         if self.mission_active:
@@ -372,6 +385,7 @@ class CorridorBenchmarkNode(Node):
         return True, "VISIBLE", z_opt, offset_x_norm, bearing_deg
 
     def _tick(self):
+        self.robot_pose = self._get_robot_map_pose()
         if not self.person_enabled or not self.robot_pose or self.clock_sec <= 0.0:
             return
 
@@ -487,7 +501,7 @@ def wait_until(pred, timeout=30.0, step=0.1):
     return False
 
 
-def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: str, extra_params: Optional[str] = None, person_speed: float = 0.45, spawn_y: float = 0.0, trial_tag: str = ""):
+def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: str, extra_params: Optional[str] = None, person_speed: float = 0.45, spawn_y: float = 0.0, trial_tag: str = "", gui: bool = False, rviz: bool = False):
     pkg_tracking = get_package_share_directory("person_tracking")
     world_path = os.path.join(pkg_tracking, "worlds", "corridor_turns.sdf")
     map_path = os.path.join(pkg_tracking, "maps", "corridor_turns.yaml")
@@ -502,7 +516,7 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
     launch_cmds = [
         subprocess.Popen(
             ["ros2", "launch", "person_tracking", "gazebo_sim_base.launch.py",
-             f"world_path:={world_path}", "spawn_x:=0.0", f"spawn_y:={spawn_y}", "spawn_yaw:=0.0", "gui:=false"],
+             f"world_path:={world_path}", "spawn_x:=0.0", f"spawn_y:={spawn_y}", "spawn_yaw:=0.0", f"gui:={'true' if gui else 'false'}"],
             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, preexec_fn=os.setsid,
         ),
         subprocess.Popen(
@@ -513,6 +527,12 @@ def run_single_trial(turn_dir: str, behavior: str, control_mode: bool, out_dir: 
             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, preexec_fn=os.setsid,
         ),
     ]
+    if rviz:
+        rviz_cfg = os.path.join(get_package_share_directory("airport_robot_voice"), "rviz", "voice_navigation.rviz")
+        launch_cmds.append(subprocess.Popen(
+            ["ros2", "run", "rviz2", "rviz2", "-d", rviz_cfg, "--ros-args", "-p", "use_sim_time:=true"],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, preexec_fn=os.setsid,
+        ))
     pgids = [os.getpgid(p.pid) for p in launch_cmds]
 
     rclpy.init()
@@ -711,5 +731,7 @@ if __name__ == "__main__":
     ap.add_argument("--person-speed", type=float, default=0.45)
     ap.add_argument("--spawn-y", type=float, default=0.0)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--gui", action="store_true")
+    ap.add_argument("--rviz", action="store_true")
     args = ap.parse_args()
-    run_single_trial(args.turn, args.behavior, False, args.out_dir, args.params, args.person_speed, args.spawn_y, args.tag)
+    run_single_trial(args.turn, args.behavior, False, args.out_dir, args.params, args.person_speed, args.spawn_y, args.tag, gui=args.gui, rviz=args.rviz)

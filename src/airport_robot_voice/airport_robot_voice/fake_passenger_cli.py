@@ -10,6 +10,7 @@ import time
 import rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import Odometry
+import tf2_ros
 from rclpy.executors import SingleThreadedExecutor
 from visualization_msgs.msg import MarkerArray
 from person_tracking.sim_passenger_viz import GazeboPassengerVisual, TAN_HALF_HFOV, build_debug_markers
@@ -39,6 +40,8 @@ class FakePassengerController(Node):
         self.gz_viz = GazeboPassengerVisual(world_name='turtlebot3_world', entity_name='fake_passenger')
         self.robot_pose = (-1.0, -0.5, 0.0)
         self.init_offset = (-1.0, -0.5, 0.0)
+        self.tf_buffer = tf2_ros.Buffer()
+        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
 
         self.latest_session = None
         self.latest_ui_status = None
@@ -142,14 +145,20 @@ class FakePassengerController(Node):
             'persons': [cand],
         }
         self.pub_obs.publish(String(data=json.dumps(payload)))
-        rx, ry, ryaw = self.robot_pose
+        try:
+            tf = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+            q = tf.transform.rotation
+            rx, ry = tf.transform.translation.x, tf.transform.translation.y
+            ryaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        except Exception:
+            rx, ry, ryaw = self.robot_pose
         x_base = -self.dist_m - 0.20
         y_base = self.dist_m * self.offset_x_norm * TAN_HALF_HFOV
         px = rx + x_base * math.cos(ryaw) - y_base * math.sin(ryaw)
         py = ry + x_base * math.sin(ryaw) + y_base * math.cos(ryaw)
         self.gz_viz.set_pose(px, py, ryaw)
         lbl = f'Passenger (CLI relative {self.dist_m:.1f}m)' + (' [HAND]' if self.hand_raised else '')
-        self.pub_markers.publish(build_debug_markers(now, 'map', rx, ry, ryaw, px, py, True, lbl, self.hand_raised))
+        self.pub_markers.publish(build_debug_markers(now, 'base_link', 0.0, 0.0, 0.0, x_base, y_base, True, lbl, self.hand_raised, passenger_frame_id='base_link'))
 
 
 HELP = """Commands:
