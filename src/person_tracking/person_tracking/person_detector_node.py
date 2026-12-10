@@ -67,6 +67,9 @@ class PersonDetectorNode(Node):
         self.declare_parameter('prioritize_latest_frame', False)
         self.declare_parameter('readiness_min_frames', 1)
         self.declare_parameter('require_hardware_alignment_proof', True)
+        self.declare_parameter('alignment_policy', 'strict')
+        self.declare_parameter('min_depth_m', 0.6)
+        self.declare_parameter('max_depth_m', 5.0)
 
         model_path = str(self.get_parameter('model_path').value)
         device = str(self.get_parameter('device').value)
@@ -78,6 +81,11 @@ class PersonDetectorNode(Node):
         self.prioritize_latest_frame = bool(self.get_parameter('prioritize_latest_frame').value)
         self.readiness_min_frames = max(1, int(self.get_parameter('readiness_min_frames').value))
         require_align_proof = bool(self.get_parameter('require_hardware_alignment_proof').value)
+        alignment_policy = str(self.get_parameter('alignment_policy').value).strip().lower()
+        if alignment_policy not in ('strict', 'operator_accepted'):
+            raise ValueError(f"Invalid alignment_policy '{alignment_policy}'; expected 'strict' or 'operator_accepted'.")
+        min_depth_m = float(self.get_parameter('min_depth_m').value)
+        max_depth_m = float(self.get_parameter('max_depth_m').value)
 
         # Initialize CV Bridge
         self.bridge = CvBridge()
@@ -86,6 +94,7 @@ class PersonDetectorNode(Node):
         self.adapter = LiveAstraAdapter(
             sync_slop_sec=sync_slop,
             require_hardware_alignment_proof=require_align_proof,
+            alignment_policy=alignment_policy,
         )
         self.synchronizer = TopicSynchronizer(adapter=self.adapter)
 
@@ -97,6 +106,8 @@ class PersonDetectorNode(Node):
                 conf_threshold=conf_thresh,
                 iou_threshold=iou_thresh,
                 use_synthetic_mount=use_synthetic_mount,
+                min_depth_m=min_depth_m,
+                max_depth_m=max_depth_m,
             )
             self.get_logger().info(
                 f"MultiPersonTracker loaded model '{model_path}' on device '{self.tracker.device}'."
@@ -450,6 +461,8 @@ class PersonDetectorNode(Node):
 
         if dq == DataQuality.UNVERIFIED_ALIGNMENT.value:
             return True, "CAMERA_READY_UNVERIFIED_ALIGNMENT"
+        if dq == DataQuality.OPERATOR_ACCEPTED_ALIGNMENT.value:
+            return True, "CAMERA_READY_OPERATOR_ACCEPTED_D2C"
         return True, "CAMERA_READY"
 
     def _execute_rgb_inference(self, msg: Image, status_data: Optional[dict], session_id: str):

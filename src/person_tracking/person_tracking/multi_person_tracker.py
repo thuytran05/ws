@@ -108,12 +108,16 @@ class MultiPersonTracker:
         tracker_config: str = "bytetrack.yaml",
         edge_margin_ratio: float = 0.08,
         use_synthetic_mount: bool = False,
+        min_depth_m: float = 0.6,
+        max_depth_m: float = 5.0,
     ):
         self.model_path = model_path
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
         self.tracker_config = tracker_config
         self.edge_margin_ratio = edge_margin_ratio
+        self.min_depth_m = float(min_depth_m)
+        self.max_depth_m = float(max_depth_m)
 
         if torch is None or YOLO is None:
             raise RuntimeError(
@@ -358,7 +362,10 @@ class MultiPersonTracker:
         if not obs_frame.has_depth or obs_frame.depth is None:
             return None, False
 
-        alignment_proven = (obs_frame.data_quality == DataQuality.VALID_RGBD.value)
+        alignment_proven = obs_frame.data_quality in (
+            DataQuality.VALID_RGBD.value,
+            DataQuality.OPERATOR_ACCEPTED_ALIGNMENT.value,
+        )
         depth_img = obs_frame.depth
         x1, y1, x2, y2 = [int(v) for v in box]
         x1 = max(0, min(w - 1, x1))
@@ -380,8 +387,10 @@ class MultiPersonTracker:
         if total_pixels == 0:
             return None, False
 
-        # Filter valid depth: non-NaN, non-zero, within Astra sensor range [0.4m, 5.0m]
-        valid_mask = np.isfinite(roi_depth) & (roi_depth >= 0.4) & (roi_depth <= 5.0)
+        # Filter valid depth: non-NaN, non-zero, within Astra Pro sensor range [min_depth_m, max_depth_m] (default [0.6m, 5.0m])
+        min_d = float(getattr(self, "min_depth_m", 0.6))
+        max_d = float(getattr(self, "max_depth_m", 5.0))
+        valid_mask = np.isfinite(roi_depth) & (roi_depth >= min_d) & (roi_depth <= max_d)
         valid_pixels = roi_depth[valid_mask]
 
         # Valid depth pixel ratio in torso ROI must be >= 30%

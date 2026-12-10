@@ -88,6 +88,21 @@ def generate_launch_description():
             default_value='true',
             description='Drop old queued frames when YOLO is busy'
         ),
+        DeclareLaunchArgument(
+            'alignment_policy',
+            default_value='strict',
+            description="D2C alignment policy: 'strict' or 'operator_accepted'"
+        ),
+        DeclareLaunchArgument(
+            'require_hardware_alignment_proof',
+            default_value='true',
+            description='Strict hardware D2C alignment proof requirement'
+        ),
+        DeclareLaunchArgument(
+            'min_depth_m',
+            default_value='0.6',
+            description='Minimum valid depth sensor range in meters'
+        ),
         # 1. Perception Source Node
         Node(
             package='person_tracking',
@@ -135,6 +150,9 @@ def generate_launch_description():
                 'info_qos_reliability': LaunchConfiguration('image_qos_reliability'),
                 'info_qos_depth': LaunchConfiguration('image_qos_depth'),
                 'prioritize_latest_frame': LaunchConfiguration('prioritize_latest_frame'),
+                'alignment_policy': LaunchConfiguration('alignment_policy'),
+                'require_hardware_alignment_proof': LaunchConfiguration('require_hardware_alignment_proof'),
+                'min_depth_m': LaunchConfiguration('min_depth_m'),
             }],
         ),
     ])

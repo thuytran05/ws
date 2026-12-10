@@ -31,6 +31,7 @@ class SourceMode(str, Enum):
 class DataQuality(str, Enum):
     VALID_RGBD = "VALID_RGBD"
     RGB_ONLY = "RGB_ONLY"
+    OPERATOR_ACCEPTED_ALIGNMENT = "OPERATOR_ACCEPTED_ALIGNMENT"
     UNVERIFIED_ALIGNMENT = "UNVERIFIED_ALIGNMENT"
     DEGRADED_NO_INFO = "DEGRADED_NO_INFO"
     STALE = "STALE"
@@ -60,6 +61,7 @@ class ObservationFrame:
     def has_depth(self) -> bool:
         return self.depth is not None and self.data_quality in (
             DataQuality.VALID_RGBD,
+            DataQuality.OPERATOR_ACCEPTED_ALIGNMENT,
             DataQuality.UNVERIFIED_ALIGNMENT,
         )
 
@@ -594,10 +596,15 @@ class LiveAstraAdapter:
         max_capture_age_sec: float = 0.40,
         sync_slop_sec: float = 0.06,
         require_hardware_alignment_proof: bool = True,
+        alignment_policy: str = "strict",
     ):
+        policy = str(alignment_policy or "strict").strip().lower()
+        if policy not in ("strict", "operator_accepted"):
+            raise ValueError(f"Invalid alignment_policy '{alignment_policy}'; expected 'strict' or 'operator_accepted'.")
         self.max_capture_age_sec = max_capture_age_sec
         self.sync_slop_sec = sync_slop_sec
         self.require_hardware_alignment_proof = require_hardware_alignment_proof
+        self.alignment_policy = policy
         self.last_rgb_stamp: float = -1.0
 
     def reset(self):
@@ -761,13 +768,17 @@ class LiveAstraAdapter:
                 error_reason=f"Unsupported depth encoding: {depth_encoding}; degraded to RGB-only.",
             )
 
-        # 8. Alignment verification policy (D03 / Phase 0 Audit Addendum)
-        if self.require_hardware_alignment_proof:
-            quality = DataQuality.UNVERIFIED_ALIGNMENT.value
-            reason = "Depth is present and frame IDs match, but hardware registration is pending field verification."
-        elif info_missing:
+        # 8. CameraInfo & alignment verification policy (D03 / Phase 0 Audit Addendum)
+        if info_missing:
             quality = DataQuality.DEGRADED_NO_INFO.value
             reason = "CameraInfo missing or contains invalid intrinsic focal length."
+        elif self.require_hardware_alignment_proof:
+            if self.alignment_policy == "operator_accepted":
+                quality = DataQuality.OPERATOR_ACCEPTED_ALIGNMENT.value
+                reason = "D2C alignment accepted by operator for experimental operation (all RGB-D quality checks passed)."
+            else:
+                quality = DataQuality.UNVERIFIED_ALIGNMENT.value
+                reason = "Depth is present and frame IDs match, but hardware registration is pending field verification."
         else:
             quality = DataQuality.VALID_RGBD.value
             reason = ""

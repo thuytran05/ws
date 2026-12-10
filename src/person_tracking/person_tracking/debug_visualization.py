@@ -263,6 +263,8 @@ def _draw_status_banner(
 
     if data_quality == "VALID_RGBD":
         depth_str = "VALID RGB-D"
+    elif data_quality == "OPERATOR_ACCEPTED_ALIGNMENT":
+        depth_str = "D2C: OPERATOR ACCEPTED"
     elif data_quality == "RGB_ONLY":
         depth_str = "RGB ONLY"
     elif data_quality == "UNVERIFIED_ALIGNMENT":
@@ -302,7 +304,7 @@ def _draw_status_banner(
         (f"State: {state_str}", state_color, 0.37, 1),
         (f"Locked ID: {locked_id_str}", state_color if (ctx.locked and not ctx.fsm_stale) else (190, 190, 190), 0.37, 1),
         (f"Observation: {obs_fresh_str}", (120, 240, 120) if obs_fresh_str == "FRESH" else (180, 180, 180), 0.37, 1),
-        (f"Depth: {depth_str}", (120, 240, 120) if depth_str == "VALID RGB-D" else (160, 210, 255), 0.37, 1),
+        (f"Depth: {depth_str}", (120, 240, 120) if depth_str == "VALID RGB-D" else ((0, 220, 255) if depth_str == "D2C: OPERATOR ACCEPTED" else (160, 210, 255)), 0.37, 1),
     ]
 
     font = cv2.FONT_HERSHEY_SIMPLEX
