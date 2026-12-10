@@ -1,0 +1,113 @@
+{
+  "_comment": "Danh mục địa điểm demo dành riêng cho bản đồ thật 22_10_c7. Tọa độ x, y, yaw theo frame map.",
+  "_demo_data": true,
+  "map_id": "22_10_c7",
+  "revision": 1,
+  "places": {
+    "info_desk": {
+      "name": "quầy thông tin",
+      "desc": "trên hành lang chính, đoạn giữa lệch về bên phải",
+      "aliases": [
+        "quầy thông tin",
+        "quầy hỗ trợ",
+        "bàn thông tin",
+        "thông tin"
+      ],
+      "category": "info",
+      "enabled": true,
+      "x": 48.05,
+      "y": 31.95,
+      "yaw": 1.25,
+      "frame_id": "map"
+    },
+    "checkin": {
+      "name": "quầy làm thủ tục",
+      "desc": "trên hành lang chính bên phải",
+      "aliases": [
+        "quầy làm thủ tục",
+        "quầy check in",
+        "quầy thủ tục",
+        "quầy vé",
+        "làm thủ tục",
+        "check in",
+        "checkin"
+      ],
+      "category": "checkin",
+      "enabled": true,
+      "x": 58.35,
+      "y": 28.45,
+      "yaw": 1.25,
+      "frame_id": "map"
+    },
+    "gate_b1": {
+      "name": "cổng B1",
+      "desc": "trong nhánh lớn hướng lên phía trên bên phải bản đồ",
+      "aliases": [
+        "cổng B1",
+        "cổng b1",
+        "cổng bê một",
+        "cổng b một",
+        "B1",
+        "b1"
+      ],
+      "category": "gate",
+      "enabled": true,
+      "x": 66.5,
+      "y": 33.95,
+      "yaw": -0.32,
+      "frame_id": "map"
+    },
+    "gate_b2": {
+      "name": "cổng B2",
+      "desc": "trên hành lang chính, gần giao lộ bên phải",
+      "aliases": [
+        "cổng B2",
+        "cổng b2",
+        "cổng bê hai",
+        "cổng b hai",
+        "B2",
+        "b2"
+      ],
+      "category": "gate",
+      "enabled": true,
+      "x": 71.1,
+      "y": 24.15,
+      "yaw": 1.25,
+      "frame_id": "map"
+    },
+    "gate_b3": {
+      "name": "cổng B3",
+      "desc": "gần cuối hành lang phía bên phải",
+      "aliases": [
+        "cổng B3",
+        "cổng b3",
+        "cổng bê ba",
+        "cổng b ba",
+        "B3",
+        "b3"
+      ],
+      "category": "gate",
+      "enabled": true,
+      "x": 80.0,
+      "y": 21.15,
+      "yaw": 1.25,
+      "frame_id": "map"
+    },
+    "toilet_1": {
+      "name": "nhà vệ sinh",
+      "desc": "trong nhánh hành lang dài hướng xuống phía dưới bên phải",
+      "aliases": [
+        "nhà vệ sinh",
+        "toilet",
+        "phòng vệ sinh",
+        "vệ sinh"
+      ],
+      "category": "toilet",
+      "enabled": true,
+      "x": 72.25,
+      "y": 15.05,
+      "yaw": -0.32,
+      "frame_id": "map"
+    }
+  }
+}

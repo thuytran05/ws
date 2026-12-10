@@ -112,6 +112,8 @@ def generate_launch_description():
                               description='Sử dụng simulation clock (/clock) cho môi trường Gazebo'),
         DeclareLaunchArgument('places_file', default_value=default_places,
                               description='Đường dẫn file cấu hình địa điểm places.json'),
+        DeclareLaunchArgument('map_id', default_value='default_map',
+                              description='ID bản đồ dùng để kiểm tra với metadata places JSON'),
         DeclareLaunchArgument('use_nav', default_value='true',
                               description='Có khởi chạy node điều hướng nav_command_node hay không'),
         DeclareLaunchArgument('launch_stt', default_value='true',
