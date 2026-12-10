@@ -1,4 +1,4 @@
-"""Regression tests for real-map catalog places_22_10_c7.json and NLU/launch integration."""
+"""Regression tests for real-map catalog places.json (22_10_c7), isolation from places_sim.json, and NLU resolution."""
 
 import json
 from pathlib import Path
@@ -11,8 +11,8 @@ import yaml
 from airport_robot_voice.nlu import NluEngine
 
 
-PLACES_REAL_PATH = Path("/home/ws/src/airport_robot_voice/config/places_22_10_c7.json")
-PLACES_SIM_PATH = Path("/home/ws/src/airport_robot_voice/config/places.json")
+PLACES_REAL_PATH = Path("/home/ws/src/airport_robot_voice/config/places.json")
+PLACES_SIM_PATH = Path("/home/ws/src/airport_robot_voice/config/places_sim.json")
 INTENTS_PATH = Path("/home/ws/src/airport_robot_voice/config/intents.json")
 MAP_YAML_PATH = Path("/home/ws/src/linorobot2/linorobot2_navigation/maps/22_10_c7.yaml")
 
@@ -27,7 +27,7 @@ def test_places_22_10_c7_schema_and_isolation():
     assert set(real_data["places"].keys()) == {
         "info_desk", "checkin", "gate_b1", "gate_b2", "gate_b3", "toilet_1"
     }
-    # Ensure simulation places.json was not overwritten
+    # Ensure simulation places_sim.json was not overwritten
     assert sim_data.get("map_id") != "22_10_c7"
     assert sim_data["places"]["info_desk"]["x"] != real_data["places"]["info_desk"]["x"]
 
