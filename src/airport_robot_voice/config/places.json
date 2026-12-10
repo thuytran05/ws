@@ -1,300 +1,113 @@
 {
-  "_comment": "Dữ liệu danh mục demo cho robot sân bay. Toạ độ x, y, yaw lấy theo frame map. Điểm được gắn nhãn minh hoạ (_demo_data: true).",
+  "_comment": "Danh mục địa điểm cho bản đồ thật 22_10_c7 đã xoay ngang. Tọa độ x, y, yaw theo frame map.",
   "_demo_data": true,
+  "map_id": "22_10_c7",
+  "revision": 2,
   "places": {
-    "checkin": {
-      "name": "quầy làm thủ tục",
-      "desc": "tầng 2, khu vực sảnh A, đi thẳng khoảng 50 mét rồi rẽ trái",
-      "aliases": [
-        "quầy thủ tục",
-        "check in",
-        "checkin",
-        "quầy vé",
-        "quầy làm thủ tục"
-      ],
-      "category": "checkin",
-      "enabled": true,
-      "x": 3.5,
-      "y": 1.2,
-      "yaw": 0.0,
-      "frame_id": "map"
-    },
-    "toilet_1": {
-      "name": "nhà vệ sinh sảnh A",
-      "desc": "ngay bên phải bạn, cách đây khoảng 20 mét, cạnh thang cuốn",
-      "aliases": [
-        "nhà vệ sinh sảnh a",
-        "toilet sảnh a",
-        "vệ sinh sảnh a"
-      ],
-      "category": "toilet",
-      "enabled": true,
-      "x": -2.0,
-      "y": 4.0,
-      "yaw": 1.57,
-      "frame_id": "map"
-    },
-    "toilet_2": {
-      "name": "nhà vệ sinh sảnh B",
-      "desc": "cuối hành lang sảnh B, đối diện khu ăn uống",
-      "aliases": [
-        "nhà vệ sinh sảnh b",
-        "toilet sảnh b",
-        "vệ sinh sảnh b"
-      ],
-      "category": "toilet",
-      "enabled": true,
-      "x": 6.0,
-      "y": 4.0,
-      "yaw": 1.57,
-      "frame_id": "map"
-    },
-    "food_court": {
-      "name": "khu ăn uống",
-      "desc": "tầng 3, phía trên khu vực cách ly, có thang cuốn ngay phía trước",
-      "aliases": [
-        "khu ăn uống",
-        "nhà hàng",
-        "quán ăn",
-        "cà phê",
-        "food court"
-      ],
-      "category": "food",
-      "enabled": true,
-      "x": 8.0,
-      "y": -3.0,
-      "yaw": 0.0,
-      "frame_id": "map"
-    },
-    "baggage": {
-      "name": "băng chuyền hành lý",
-      "desc": "tầng 1, khu vực đến, theo biển chỉ dẫn Baggage Claim",
-      "aliases": [
-        "hành lý",
-        "băng chuyền",
-        "baggage",
-        "băng chuyền hành lý",
-        "lấy hành lý"
-      ],
-      "category": "baggage",
-      "enabled": true,
-      "x": 12.0,
-      "y": 2.5,
-      "yaw": -1.57,
-      "frame_id": "map"
-    },
     "info_desk": {
       "name": "quầy thông tin",
-      "desc": "giữa sảnh chính, ngay dưới bảng thông tin chuyến bay",
+      "desc": "trên hành lang chính, đối diện lối mở phía dưới",
       "aliases": [
         "quầy thông tin",
         "quầy hỗ trợ",
-        "information"
+        "bàn thông tin",
+        "thông tin"
       ],
       "category": "info",
       "enabled": true,
-      "x": 0.5,
-      "y": 0.5,
-      "yaw": 3.14,
+      "x": 48.075,
+      "y": 45.575,
+      "yaw": -1.570796,
       "frame_id": "map"
     },
-    "atm": {
-      "name": "cây ATM",
-      "desc": "cạnh quầy thông tin, dãy máy ATM và quầy đổi ngoại tệ",
+    "checkin": {
+      "name": "quầy làm thủ tục",
+      "desc": "ở nhánh dài phía dưới bên phải bản đồ, khu vực phòng lab",
       "aliases": [
-        "atm",
-        "rút tiền",
-        "đổi tiền",
-        "cây atm"
+        "quầy làm thủ tục",
+        "quầy check in",
+        "quầy thủ tục",
+        "quầy vé",
+        "làm thủ tục",
+        "check in",
+        "checkin"
       ],
-      "category": "service",
+      "category": "checkin",
       "enabled": true,
-      "x": 1.5,
-      "y": -1.0,
+      "x": 79.325,
+      "y": 31.425,
       "yaw": 0.0,
-      "frame_id": "map"
-    },
-    "security": {
-      "name": "cửa an ninh",
-      "desc": "cuối sảnh làm thủ tục, khu vực soi chiếu an ninh",
-      "aliases": [
-        "an ninh",
-        "soi chiếu",
-        "security",
-        "cửa an ninh",
-        "kiểm tra an ninh"
-      ],
-      "category": "security",
-      "enabled": true,
-      "x": 6.0,
-      "y": 5.0,
-      "yaw": 1.57,
-      "frame_id": "map"
-    },
-    "home": {
-      "name": "trạm sạc",
-      "desc": "vị trí chờ của robot",
-      "aliases": [
-        "trạm sạc",
-        "chỗ cũ",
-        "về trạm",
-        "vị trí sạc",
-        "quay về trạm",
-        "quay về trạm sạc",
-        "về trạm sạc"
-      ],
-      "category": "charging",
-      "enabled": true,
-      "x": 0.0,
-      "y": 0.0,
-      "yaw": 0.0,
-      "frame_id": "map"
-    },
-    "gate_a1": {
-      "name": "cổng A1",
-      "desc": "cánh trái nhà ga, đi thẳng 100 mét",
-      "aliases": [
-        "a1",
-        "a một",
-        "cổng a1",
-        "cổng a một"
-      ],
-      "category": "gate",
-      "enabled": true,
-      "x": -5.0,
-      "y": 10.0,
-      "yaw": 1.57,
-      "frame_id": "map"
-    },
-    "gate_a2": {
-      "name": "cổng A2",
-      "desc": "cánh trái nhà ga, cạnh cổng A1",
-      "aliases": [
-        "a2",
-        "a hai",
-        "cổng a2",
-        "cổng a hai"
-      ],
-      "category": "gate",
-      "enabled": true,
-      "x": -5.0,
-      "y": 13.0,
-      "yaw": 1.57,
-      "frame_id": "map"
-    },
-    "gate_a3": {
-      "name": "cổng A3",
-      "desc": "cánh trái nhà ga, đối diện cổng A1",
-      "aliases": [
-        "a3",
-        "a ba",
-        "cổng a3",
-        "cổng a ba"
-      ],
-      "category": "gate",
-      "enabled": true,
-      "x": -2.0,
-      "y": 10.0,
-      "yaw": 1.57,
-      "frame_id": "map"
-    },
-    "gate_a4": {
-      "name": "cổng A4",
-      "desc": "cánh trái nhà ga, đối diện cổng A2",
-      "aliases": [
-        "a4",
-        "a bốn",
-        "a tư",
-        "cổng a4",
-        "cổng a bốn",
-        "cổng a tư"
-      ],
-      "category": "gate",
-      "enabled": true,
-      "x": -2.0,
-      "y": 13.0,
-      "yaw": 1.57,
       "frame_id": "map"
     },
     "gate_b1": {
       "name": "cổng B1",
-      "desc": "cánh phải nhà ga, sau khu miễn thuế",
+      "desc": "gần miệng nhánh trên bên phải bản đồ",
       "aliases": [
-        "b1",
-        "b một",
-        "bê một",
+        "cổng B1",
         "cổng b1",
+        "cổng bê một",
         "cổng b một",
-        "cổng bê một"
+        "B1",
+        "b1"
       ],
       "category": "gate",
       "enabled": true,
-      "x": 10.0,
-      "y": 10.0,
-      "yaw": 1.57,
+      "x": 68.175,
+      "y": 48.175,
+      "yaw": 0.0,
       "frame_id": "map"
     },
     "gate_b2": {
       "name": "cổng B2",
-      "desc": "cánh phải nhà ga, cạnh cổng B1",
+      "desc": "trên hành lang chính, gần giao lộ bên phải",
       "aliases": [
-        "b2",
-        "b hai",
-        "bê hai",
+        "cổng B2",
         "cổng b2",
+        "cổng bê hai",
         "cổng b hai",
-        "cổng bê hai"
+        "B2",
+        "b2"
       ],
       "category": "gate",
       "enabled": true,
-      "x": 10.0,
-      "y": 13.0,
-      "yaw": 1.57,
+      "x": 75.575,
+      "y": 45.575,
+      "yaw": 1.570796,
       "frame_id": "map"
     },
-    "gate_15": {
-      "name": "cổng 15",
-      "desc": "khu vực cách ly quốc tế, tầng 2",
+    "gate_b3": {
+      "name": "cổng B3",
+      "desc": "gần cuối hành lang phía bên phải",
       "aliases": [
-        "15",
-        "mười lăm",
-        "cổng 15",
-        "cổng mười lăm",
-        "cổng số 15"
+        "cổng B3",
+        "cổng b3",
+        "cổng bê ba",
+        "cổng b ba",
+        "B3",
+        "b3"
       ],
       "category": "gate",
       "enabled": true,
-      "x": 14.0,
-      "y": 8.0,
-      "yaw": 0.0,
+      "x": 84.975,
+      "y": 45.525,
+      "yaw": 1.570796,
       "frame_id": "map"
-    }
-  },
-  "categories": {
-    "toilet": {
+    },
+    "toilet_1": {
       "name": "nhà vệ sinh",
+      "desc": "trên hành lang chính, gần nhánh ngắn phía trên",
       "aliases": [
         "nhà vệ sinh",
         "toilet",
-        "wc",
         "phòng vệ sinh",
-        "restroom",
         "vệ sinh"
       ],
-      "policy": "shortest_path"
-    }
-  },
-  "services": {
-    "wifi": {
-      "name": "Airport-Free-WiFi",
-      "password": null,
-      "desc": "Sân bay có Wi-Fi miễn phí tên là Airport-Free-WiFi, kết nối không cần mật khẩu."
-    },
-    "charging": {
-      "desc": "Các điểm sạc điện thoại miễn phí được bố trí tại quầy thông tin và gần các cổng chờ A, B."
-    },
-    "hours": {
-      "desc": "Các dịch vụ hành khách tại nhà ga mở cửa liên tục 24/7."
+      "category": "toilet",
+      "enabled": true,
+      "x": 60.675,
+      "y": 45.675,
+      "yaw": 1.570796,
+      "frame_id": "map"
     }
   }
 }

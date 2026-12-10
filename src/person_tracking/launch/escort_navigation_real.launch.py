@@ -12,6 +12,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node, SetRemap
 from launch_ros.substitutions import FindPackageShare
 from launch.conditions import IfCondition
+from nav2_common.launch import RewrittenYaml
 
 
 def setup_escort_navigation(context, *args, **kwargs):
@@ -57,10 +58,20 @@ def setup_escort_navigation(context, *args, **kwargs):
         if not os.path.isfile(map_str):
             raise FileNotFoundError(f"Specified physical map file does not exist: '{map_str}'")
 
+    nav2_params_file = (
+        params_file
+        if is_sim
+        else RewrittenYaml(
+            source_file=params_file,
+            param_rewrites={'amcl.ros__parameters.set_initial_pose': 'false'},
+            convert_types=True,
+        )
+    )
+
     actions = [
         # 1. Nav2 Stack with Guard Navigation Params Overlay (Collision Monitor input: /tracking/cmd_vel_watchdog)
         # Note on Initial Pose: Nav2 Jazzy bringup_launch.py does not take initial_pose_* launch arguments.
-        # Initial pose is configured via params_file (amcl.ros__parameters.initial_pose) or at runtime via /initialpose topic.
+        # In real robot mode (use_sim_time=false), force amcl.ros__parameters.set_initial_pose=false so AMCL waits for RViz /initialpose.
         GroupAction(
             actions=[
                 SetRemap(src='docking_server:cmd_vel', dst='/cmd_vel_docking'),
@@ -69,7 +80,7 @@ def setup_escort_navigation(context, *args, **kwargs):
                     launch_arguments={
                         'map': map_str,
                         'use_sim_time': 'true' if is_sim else 'false',
-                        'params_file': params_file,
+                        'params_file': nav2_params_file,
                         'autostart': 'true',
                     }.items()
                 ),
