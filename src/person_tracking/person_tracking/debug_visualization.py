@@ -98,6 +98,7 @@ class DebugOverlayContext:
     observation_fps: Optional[float] = None
     debug_fps: Optional[float] = None
     inference_ms: Optional[float] = None
+    guard_reason_code: str = ""
 
 
 def is_valid_keypoint(
@@ -306,6 +307,17 @@ def _draw_status_banner(
         (f"Observation: {obs_fresh_str}", (120, 240, 120) if obs_fresh_str == "FRESH" else (180, 180, 180), 0.37, 1),
         (f"Depth: {depth_str}", (120, 240, 120) if depth_str == "VALID RGB-D" else ((0, 220, 255) if depth_str == "D2C: OPERATOR ACCEPTED" else (160, 210, 255)), 0.37, 1),
     ]
+    if ctx.fsm_available and not ctx.fsm_stale and ctx.reason_code:
+        reason_warn = any(
+            k in ctx.reason_code
+            for k in ("WAIT", "AMBIGUOUS", "INVALID", "ABORT", "TIMEOUT", "OUT_OF_FOV", "UNSEEN", "FAULT", "NOT_READY")
+        )
+        r_col = COLOR_NEAR_EDGE if reason_warn else (200, 230, 200)
+        lines.append((f"Reason: {ctx.reason_code}", r_col, 0.35, 1))
+    if ctx.guard_reason_code:
+        g_ok = "PASS" in ctx.guard_reason_code
+        g_col = (120, 240, 120) if g_ok else COLOR_NEAR_EDGE
+        lines.append((f"Guard: {ctx.guard_reason_code}", g_col, 0.35, 1))
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     max_tw = 0
@@ -405,7 +417,16 @@ class DebugVisualizer:
             near_edge = bool(getattr(person, "near_horizontal_edge", False) or getattr(person, "near_edge", False))
             bbox_clipped = bool(getattr(person, "bbox_clipped", False))
             conf = float(getattr(person, "confidence", 0.0))
-            offset_x = float(getattr(person, "center_offset_x_norm", 0.0))
+            raw_offset = getattr(person, "center_offset_x_norm", None)
+            pos_err = str(getattr(person, "position_error", "") or "")
+            pos_valid = bool(getattr(person, "position_valid", False)) or (
+                raw_offset is not None and not isinstance(raw_offset, bool) and math.isfinite(float(raw_offset)) and not pos_err
+            )
+            offset_x: Optional[float] = (
+                float(raw_offset)
+                if (pos_valid and raw_offset is not None and not isinstance(raw_offset, bool) and math.isfinite(float(raw_offset)))
+                else None
+            )
 
             # Determine if this candidate is the authoritatively locked passenger
             session_matches = (
@@ -462,30 +483,78 @@ class DebugVisualizer:
             thickness = 3 if is_locked_person else 2
             cv2.rectangle(canvas, (x1, y1), (x2, y2), color, thickness, cv2.LINE_AA)
 
+            depth_valid = bool(getattr(person, "depth_valid", False))
+            torso_depth = getattr(person, "torso_depth_m", None)
+            depth_err = str(getattr(person, "depth_error", "") or "")
+
+            # Draw shrunk torso depth-sampling polygon if available
+            torso_poly = getattr(person, "torso_polygon_px", None)
+            if torso_poly and len(torso_poly) >= 3:
+                try:
+                    pts = np.round(np.array(torso_poly, dtype=np.float32)).astype(np.int32)
+                    pts[:, 0] = np.clip(pts[:, 0], 0, w - 1)
+                    pts[:, 1] = np.clip(pts[:, 1], 0, h - 1)
+                    poly_color = (60, 220, 80) if depth_valid else COLOR_NEAR_EDGE
+                    poly_overlay = canvas.copy()
+                    cv2.fillPoly(poly_overlay, [pts], poly_color)
+                    cv2.addWeighted(poly_overlay, 0.22, canvas, 0.78, 0.0, dst=canvas)
+                    cv2.polylines(canvas, [pts], isClosed=True, color=poly_color, thickness=2, lineType=cv2.LINE_AA)
+                except Exception:
+                    pass
+
             # Draw COCO 17 skeleton + valid keypoints
+            kps_all = getattr(person, "keypoints", [])
             draw_coco_skeleton(
                 canvas,
-                getattr(person, "keypoints", []),
+                kps_all,
                 person_color=color,
                 min_conf=self.display_kp_conf,
             )
 
-            # Build per-person info lines (Section D.1)
+            # Highlight shoulders (idx 5, 6) and shoulder midpoint used for lateral offset e
+            sh_mid = getattr(person, "shoulder_midpoint_px", None)
+            if pos_valid and sh_mid is not None and len(sh_mid) >= 2 and math.isfinite(sh_mid[0]) and math.isfinite(sh_mid[1]):
+                if kps_all and len(kps_all) > 6:
+                    ls_kp, rs_kp = kps_all[5], kps_all[6]
+                    if len(ls_kp) >= 2 and len(rs_kp) >= 2 and math.isfinite(ls_kp[0]) and math.isfinite(rs_kp[0]):
+                        p_ls = (max(0, min(w - 1, int(round(ls_kp[0])))), max(0, min(h - 1, int(round(ls_kp[1])))))
+                        p_rs = (max(0, min(w - 1, int(round(rs_kp[0])))), max(0, min(h - 1, int(round(rs_kp[1])))))
+                        cv2.line(canvas, p_ls, p_rs, (255, 255, 0), 2, cv2.LINE_AA)
+                        for sp in (p_ls, p_rs):
+                            cv2.circle(canvas, sp, 6, (255, 255, 255), -1, cv2.LINE_AA)
+                            cv2.circle(canvas, sp, 4, (255, 255, 0), -1, cv2.LINE_AA)
+                mx_px = max(0, min(w - 1, int(round(sh_mid[0]))))
+                my_px = max(0, min(h - 1, int(round(sh_mid[1]))))
+                cv2.line(canvas, (mx_px, max(0, my_px - 10)), (mx_px, min(h - 1, my_px + 10)), (255, 0, 255), 2, cv2.LINE_AA)
+                cv2.line(canvas, (max(0, mx_px - 10), my_px), (min(w - 1, mx_px + 10), my_px), (255, 0, 255), 2, cv2.LINE_AA)
+                cv2.circle(canvas, (mx_px, my_px), 5, (255, 255, 255), -1, cv2.LINE_AA)
+                cv2.circle(canvas, (mx_px, my_px), 3, (255, 0, 255), -1, cv2.LINE_AA)
+
+            # Build per-person info lines (ID, distance d + validity, lateral offset e + validity)
             id_str = str(track_id) if track_id is not None else "?"
             line1 = f"ID: {id_str} | Conf: {conf:.2f}"
             if tags:
                 line1 += " [" + ",".join(tags) + "]"
 
-            depth_valid = bool(getattr(person, "depth_valid", False))
-            torso_depth = getattr(person, "torso_depth_m", None)
             if depth_valid and torso_depth is not None and math.isfinite(torso_depth):
-                line2 = f"Distance: {torso_depth:.2f} m"
+                line2 = f"d: {torso_depth:.2f}m [OK]"
+                line2_col = (150, 250, 150)
             elif is_rgb_only:
-                line2 = "Distance: N/A (RGB ONLY)"
+                line2 = "d: N/A [RGB ONLY]"
+                line2_col = (200, 200, 200)
+            elif depth_err:
+                line2 = f"d: N/A [{depth_err}]"
+                line2_col = COLOR_NEAR_EDGE
             else:
-                line2 = "Distance: N/A (UNVERIFIED)"
+                line2 = "d: N/A [UNVERIFIED]"
+                line2_col = COLOR_NEAR_EDGE
 
-            line3 = f"Offset: {offset_x:+.2f}"
+            if offset_x is not None:
+                line3 = f"e: {offset_x:+.2f} [POS OK]"
+                line3_col = (210, 240, 255)
+            else:
+                line3 = f"e: INV [{pos_err or 'NO_SHOULDERS'}]"
+                line3_col = COLOR_ALERT
 
             # Place info block cleanly above bbox, avoiding top-left banner overlap
             label_y = y1 - 44 if y1 >= 52 else min(h - 52, y1 + 16)
@@ -495,8 +564,8 @@ class DebugVisualizer:
                 else:
                     label_y = min(h - 52, banner_y1 + 14)
             _draw_text_with_bg(canvas, line1, (x1, label_y), font_scale=0.42, text_color=color)
-            _draw_text_with_bg(canvas, line2, (x1, label_y + 16), font_scale=0.40, text_color=(240, 240, 240))
-            _draw_text_with_bg(canvas, line3, (x1, label_y + 32), font_scale=0.40, text_color=(210, 210, 210))
+            _draw_text_with_bg(canvas, line2, (x1, label_y + 16), font_scale=0.39, text_color=line2_col)
+            _draw_text_with_bg(canvas, line3, (x1, label_y + 32), font_scale=0.39, text_color=line3_col)
 
             # Draw HAND RAISED progress bar if active in PassengerLockManager (Section D.3)
             if gesture_hold_sec is not None:

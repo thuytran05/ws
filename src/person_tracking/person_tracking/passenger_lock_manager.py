@@ -5,7 +5,7 @@ Implements ADR-01 (Single Lock Authority):
 - Analyzes 17 body keypoints for one-hand raise gesture.
 - Requires gesture hold duration >= gesture_hold_time_sec (default 1.5s).
 - Rejects missing, zero (0/0), duplicate, backwards, or gapped timestamps (>0.25s).
-- Disambiguates multiple candidates using valid torso depth (or proxy area if unambiguous).
+- Disambiguates multiple candidates strictly using valid torso depth (no bbox-area fallback).
 - Transitions FSM through states:
     IDLE -> LOCKED_WAIT_DESTINATION -> NAVIGATING -> WAITING_FOR_PASSENGER -> ABORTING / ARRIVED / FAULT.
 - Decouples raw camera frame arrival time from locked passenger observation time.
@@ -16,6 +16,7 @@ Implements ADR-01 (Single Lock Authority):
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 import time
 from typing import Dict, List, Optional, Tuple
 import uuid
@@ -58,6 +59,7 @@ class SessionStateSnapshot:
     goal_attempt_id: Optional[str] = None
     nav2_uuid: Optional[str] = None
     final_xy_reached: bool = False
+    position_valid: bool = True
 
 
 class PassengerLockManager:
@@ -87,6 +89,7 @@ class PassengerLockManager:
         self.locked_source_session_id: str = ""
         self.locked_distance_m: Optional[float] = None
         self.locked_depth_proven: bool = False
+        self.locked_position_valid: bool = False
         self.locked_confidence: float = 0.0
         self.reason_code: str = "NO_LOCK"
         self.sequence_num: int = 0
@@ -125,6 +128,7 @@ class PassengerLockManager:
         self.locked_source_session_id = ""
         self.locked_distance_m = None
         self.locked_depth_proven = False
+        self.locked_position_valid = False
         self.locked_confidence = 0.0
         self.reason_code = reason
         self.last_locked_passenger_seen_mono_time = 0.0
@@ -136,6 +140,36 @@ class PassengerLockManager:
         self.final_xy_reached = False
         self.gesture_state.clear()
         self.gesture_raise_start.clear()
+
+    @staticmethod
+    def _has_valid_distance(cand: dict) -> bool:
+        """Return True iff candidate has valid, proven, finite positive torso depth."""
+        if not cand.get("depth_valid", False):
+            return False
+        depth = cand.get("torso_depth_m")
+        return (
+            depth is not None
+            and isinstance(depth, (int, float))
+            and not isinstance(depth, bool)
+            and math.isfinite(depth)
+            and depth > 0.0
+        )
+
+    @staticmethod
+    def _has_valid_position(cand: dict) -> bool:
+        """Return True iff candidate lateral position (shoulder offset) is valid."""
+        if cand.get("position_valid") is False:
+            return False
+        if "center_offset_x_norm" in cand:
+            off = cand.get("center_offset_x_norm")
+            if (
+                off is None
+                or isinstance(off, bool)
+                or not isinstance(off, (int, float))
+                or not math.isfinite(off)
+            ):
+                return False
+        return True
 
     def is_hand_raised(self, keypoints: List[List[float]]) -> bool:
         """Check if left or right wrist is vertically higher than corresponding shoulder."""
@@ -333,21 +367,26 @@ class PassengerLockManager:
                 self.locked_confidence = matched_cand.get("confidence", 0.0)
                 self.last_locked_passenger_near_edge = bool(matched_cand.get("near_edge", False))
 
-                if matched_cand.get("depth_valid", False):
-                    self.locked_distance_m = matched_cand.get("torso_depth_m")
+                if self._has_valid_distance(matched_cand):
+                    self.locked_distance_m = float(matched_cand.get("torso_depth_m"))
                     self.locked_depth_proven = True
                 else:
                     self.locked_distance_m = None
                     self.locked_depth_proven = False
 
+                self.locked_position_valid = self._has_valid_position(matched_cand)
+
                 if self.state == TrackingState.WAITING_FOR_PASSENGER:
                     # Resumed: matching passenger returned before visibility_abort_sec
                     self.state = TrackingState.NAVIGATING
                     self.reason_code = "PASSENGER_RETURNED_RESUMED"
-                elif self.state == TrackingState.NAVIGATING:
-                    self.reason_code = "LOCKED_TRACKING_ACTIVE"
-                elif self.state == TrackingState.LOCKED_WAIT_DESTINATION:
-                    self.reason_code = "LOCKED_TRACKING_ACTIVE"
+                elif self.state in (TrackingState.NAVIGATING, TrackingState.LOCKED_WAIT_DESTINATION):
+                    if not self.locked_position_valid:
+                        self.reason_code = "LOCKED_POSITION_INVALID"
+                    elif not self.locked_depth_proven:
+                        self.reason_code = "LOCKED_DEPTH_INVALID"
+                    else:
+                        self.reason_code = "LOCKED_TRACKING_ACTIVE"
             else:
                 if self.state == TrackingState.NAVIGATING and self.final_xy_reached:
                     self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
@@ -393,6 +432,7 @@ class PassengerLockManager:
 
         active_keys = set()
         eligible_candidates = []
+        ambiguous_eligible_seen = False
 
         for cand in candidates:
             track_id = cand.get("track_id")
@@ -433,6 +473,8 @@ class PassengerLockManager:
                 if g_state.accumulated_hold_sec >= self.gesture_hold_time_sec:
                     if not cand.get("is_ambiguous", False):
                         eligible_candidates.append((cand, g_state.accumulated_hold_sec))
+                    else:
+                        ambiguous_eligible_seen = True
             else:
                 # Lowered hand resets the hold timer
                 self.gesture_state.pop(cand_key, None)
@@ -444,17 +486,22 @@ class PassengerLockManager:
                 self.gesture_state.pop(k, None)
                 self.gesture_raise_start.pop(k[1], None)
 
-        # Disambiguate and select passenger
+        # Disambiguate and select passenger (valid depth & position required; NO bbox area fallback)
         if len(eligible_candidates) == 1:
             best_cand, _ = eligible_candidates[0]
-            self._lock_candidate(
-                best_cand,
-                source_session_id,
-                current_time_sec,
-                stamp_sec,
-                stamp_nanosec,
-                reason="HAND_RAISE_HELD_SINGLE",
-            )
+            if self._has_valid_distance(best_cand) and self._has_valid_position(best_cand):
+                self._lock_candidate(
+                    best_cand,
+                    source_session_id,
+                    current_time_sec,
+                    stamp_sec,
+                    stamp_nanosec,
+                    reason="HAND_RAISE_HELD_SINGLE",
+                )
+            elif not self._has_valid_distance(best_cand):
+                self.reason_code = "LOCK_WAIT_VALID_DEPTH"
+            else:
+                self.reason_code = "LOCK_WAIT_VALID_POSITION"
         elif len(eligible_candidates) > 1:
             best_cand = self._select_nearest_candidate(eligible_candidates)
             if best_cand is not None:
@@ -468,33 +515,28 @@ class PassengerLockManager:
                 )
             else:
                 self.reason_code = "AMBIGUOUS_GESTURE"
+        elif ambiguous_eligible_seen:
+            self.reason_code = "AMBIGUOUS_CANDIDATE"
 
         return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
 
     def _select_nearest_candidate(self, eligible_candidates: List[Tuple[dict, float]]) -> Optional[dict]:
-        """Disambiguate multiple eligible candidates based on depth or bbox proxy."""
-        all_have_valid_depth = all(
-            c[0].get("depth_valid", False) and c[0].get("torso_depth_m") is not None
+        """Disambiguate multiple eligible candidates strictly using valid torso depth.
+
+        Bounding-box area fallback is intentionally removed: if any eligible candidate
+        lacks valid torso depth or valid lateral position, return None and keep waiting.
+        """
+        if not eligible_candidates:
+            return None
+        all_valid = all(
+            self._has_valid_distance(c[0]) and self._has_valid_position(c[0])
             for c in eligible_candidates
         )
-        if all_have_valid_depth:
-            sorted_by_depth = sorted(eligible_candidates, key=lambda c: c[0]["torso_depth_m"])
-            return sorted_by_depth[0][0]
+        if not all_valid:
+            return None
 
-        areas = []
-        for cand, _ in eligible_candidates:
-            bbox = cand.get("bbox_xyxy", [0, 0, 0, 0])
-            area = max(0.0, bbox[2] - bbox[0]) * max(0.0, bbox[3] - bbox[1])
-            areas.append((cand, area))
-
-        areas.sort(key=lambda x: x[1], reverse=True)
-        largest_cand, largest_area = areas[0]
-        second_cand, second_area = areas[1]
-
-        if largest_area > 0 and (largest_area - second_area) / largest_area > 0.30:
-            return largest_cand
-
-        return None
+        sorted_by_depth = sorted(eligible_candidates, key=lambda c: float(c[0]["torso_depth_m"]))
+        return sorted_by_depth[0][0]
 
     def _lock_candidate(
         self,
@@ -516,12 +558,13 @@ class PassengerLockManager:
         self.last_locked_passenger_stamp = {"sec": stamp_sec, "nanosec": stamp_nanosec}
         self.last_locked_passenger_near_edge = bool(cand.get("near_edge", False))
 
-        if cand.get("depth_valid", False):
-            self.locked_distance_m = cand.get("torso_depth_m")
+        if self._has_valid_distance(cand):
+            self.locked_distance_m = float(cand.get("torso_depth_m"))
             self.locked_depth_proven = True
         else:
             self.locked_distance_m = None
             self.locked_depth_proven = False
+        self.locked_position_valid = self._has_valid_position(cand)
 
         self.reason_code = reason
 
@@ -649,6 +692,7 @@ class PassengerLockManager:
             goal_attempt_id=self.bound_goal_attempt_id,
             nav2_uuid=self.bound_nav2_uuid,
             final_xy_reached=self.final_xy_reached,
+            position_valid=(self.locked_position_valid if self.locked else False),
         )
 
     def to_json_dict(self, snapshot: SessionStateSnapshot) -> dict:
@@ -672,4 +716,5 @@ class PassengerLockManager:
             "goal_attempt_id": snapshot.goal_attempt_id,
             "nav2_uuid": snapshot.nav2_uuid,
             "final_xy_reached": snapshot.final_xy_reached,
+            "position_valid": snapshot.position_valid,
         }

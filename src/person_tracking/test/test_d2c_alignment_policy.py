@@ -103,15 +103,21 @@ def test_tracker_depth_valid_under_operator_accepted_and_strict():
             data_quality=dq,
         )
 
-    med_u, ok_u = tracker._measure_torso_depth(make_frame(DataQuality.UNVERIFIED_ALIGNMENT.value), box, [], 480, 640)
+    kps = [[300.0, 220.0, 0.95] for _ in range(17)]
+    kps[5] = [250.0, 150.0, 0.95]
+    kps[6] = [350.0, 150.0, 0.95]
+    kps[11] = [255.0, 290.0, 0.95]
+    kps[12] = [345.0, 290.0, 0.95]
+
+    med_u, ok_u = tracker._measure_torso_depth(make_frame(DataQuality.UNVERIFIED_ALIGNMENT.value), box, kps, 480, 640)
     assert ok_u is False
 
-    med_op, ok_op = tracker._measure_torso_depth(make_frame(DataQuality.OPERATOR_ACCEPTED_ALIGNMENT.value, 1.5), box, [], 480, 640)
+    med_op, ok_op = tracker._measure_torso_depth(make_frame(DataQuality.OPERATOR_ACCEPTED_ALIGNMENT.value, 1.5), box, kps, 480, 640)
     assert ok_op is True
     assert med_op == pytest.approx(1.5, abs=1e-3)
 
     # Zero/invalid depth still fails even in OPERATOR_ACCEPTED_ALIGNMENT
-    med_zero, ok_zero = tracker._measure_torso_depth(make_frame(DataQuality.OPERATOR_ACCEPTED_ALIGNMENT.value, 0.0), box, [], 480, 640)
+    med_zero, ok_zero = tracker._measure_torso_depth(make_frame(DataQuality.OPERATOR_ACCEPTED_ALIGNMENT.value, 0.0), box, kps, 480, 640)
     assert ok_zero is False
     assert med_zero is None
 

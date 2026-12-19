@@ -149,10 +149,15 @@ def test_depth_valid_strictly_false_when_unverified_alignment():
     frame_unverified.data_quality = DataQuality.UNVERIFIED_ALIGNMENT.value
 
     box = [150.0, 100.0, 350.0, 350.0]
+    kps = [[250.0, 220.0, 0.95] for _ in range(17)]
+    kps[5] = [200.0, 150.0, 0.95]
+    kps[6] = [300.0, 150.0, 0.95]
+    kps[11] = [205.0, 285.0, 0.95]
+    kps[12] = [295.0, 285.0, 0.95]
     depth_m, depth_valid = tracker._measure_torso_depth(
         obs_frame=frame_unverified,
         box=box,
-        keypoints=[],
+        keypoints=kps,
         h=480,
         w=640,
     )
@@ -173,10 +178,15 @@ def test_depth_valid_true_when_proven_valid_rgbd():
     frame_verified.data_quality = DataQuality.VALID_RGBD.value
 
     box = [150.0, 100.0, 350.0, 350.0]
+    kps = [[250.0, 220.0, 0.95] for _ in range(17)]
+    kps[5] = [200.0, 150.0, 0.95]
+    kps[6] = [300.0, 150.0, 0.95]
+    kps[11] = [205.0, 285.0, 0.95]
+    kps[12] = [295.0, 285.0, 0.95]
     depth_m, depth_valid = tracker._measure_torso_depth(
         obs_frame=frame_verified,
         box=box,
-        keypoints=[],
+        keypoints=kps,
         h=480,
         w=640,
     )

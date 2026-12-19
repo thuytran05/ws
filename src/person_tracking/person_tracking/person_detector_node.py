@@ -70,6 +70,10 @@ class PersonDetectorNode(Node):
         self.declare_parameter('alignment_policy', 'strict')
         self.declare_parameter('min_depth_m', 0.6)
         self.declare_parameter('max_depth_m', 5.0)
+        self.declare_parameter('keypoint_conf_threshold', 0.35)
+        self.declare_parameter('torso_shrink_ratio', 0.20)
+        self.declare_parameter('min_shoulder_span_px', 8.0)
+        self.declare_parameter('guard_status_topic', '/tracking/guard_status')
 
         model_path = str(self.get_parameter('model_path').value)
         device = str(self.get_parameter('device').value)
@@ -86,6 +90,9 @@ class PersonDetectorNode(Node):
             raise ValueError(f"Invalid alignment_policy '{alignment_policy}'; expected 'strict' or 'operator_accepted'.")
         min_depth_m = float(self.get_parameter('min_depth_m').value)
         max_depth_m = float(self.get_parameter('max_depth_m').value)
+        keypoint_conf_threshold = float(self.get_parameter('keypoint_conf_threshold').value)
+        torso_shrink_ratio = float(self.get_parameter('torso_shrink_ratio').value)
+        min_shoulder_span_px = float(self.get_parameter('min_shoulder_span_px').value)
 
         # Initialize CV Bridge
         self.bridge = CvBridge()
@@ -108,6 +115,9 @@ class PersonDetectorNode(Node):
                 use_synthetic_mount=use_synthetic_mount,
                 min_depth_m=min_depth_m,
                 max_depth_m=max_depth_m,
+                keypoint_conf_threshold=keypoint_conf_threshold,
+                torso_shrink_ratio=torso_shrink_ratio,
+                min_shoulder_span_px=min_shoulder_span_px,
             )
             self.get_logger().info(
                 f"MultiPersonTracker loaded model '{model_path}' on device '{self.tracker.device}'."
@@ -167,6 +177,10 @@ class PersonDetectorNode(Node):
         self.sub_debug_lock = self.create_subscription(
             String, debug_lock_topic, self._on_debug_lock_state, reliable_qos
         )
+        guard_status_topic = str(self.get_parameter('guard_status_topic').value)
+        self.sub_guard_status = self.create_subscription(
+            String, guard_status_topic, self._on_guard_status, reliable_qos
+        )
 
         self.last_frame_count = 0
         self.processed_frames = 0
@@ -186,6 +200,8 @@ class PersonDetectorNode(Node):
         self.last_session_state_mono_time: float = 0.0
         self.latest_debug_lock_state: Optional[dict] = None
         self.last_debug_lock_mono_time: float = 0.0
+        self.latest_guard_status: Optional[dict] = None
+        self.last_guard_status_mono_time: float = 0.0
         self._cam_fps_from_status: Optional[float] = None
         self._rgb_times = deque(maxlen=30)
         self._obs_times = deque(maxlen=30)
@@ -533,7 +549,14 @@ class PersonDetectorNode(Node):
                 "bbox_xyxy": p.bbox_xyxy,
                 "torso_depth_m": p.torso_depth_m,
                 "depth_valid": p.depth_valid,
+                "depth_error": getattr(p, 'depth_error', ''),
+                "depth_valid_ratio": getattr(p, 'depth_valid_ratio', None),
+                "depth_mad_m": getattr(p, 'depth_mad_m', None),
                 "center_offset_x_norm": p.center_offset_x_norm,
+                "position_valid": getattr(p, 'position_valid', p.center_offset_x_norm is not None),
+                "position_error": getattr(p, 'position_error', ''),
+                "shoulder_midpoint_px": getattr(p, 'shoulder_midpoint_px', None),
+                "torso_polygon_px": getattr(p, 'torso_polygon_px', None),
                 "near_edge": p.near_edge,
                 "near_horizontal_edge": getattr(p, 'near_horizontal_edge', p.near_edge),
                 "bbox_clipped": getattr(p, 'bbox_clipped', False),
@@ -592,6 +615,16 @@ class PersonDetectorNode(Node):
         except Exception:
             pass
 
+    def _on_guard_status(self, msg: String):
+        """Cache latest VelocityGuard reason telemetry for debug overlay (read-only)."""
+        try:
+            data = json.loads(msg.data)
+            if isinstance(data, dict):
+                self.latest_guard_status = data
+                self.last_guard_status_mono_time = time.monotonic()
+        except Exception:
+            pass
+
     @staticmethod
     def _compute_rolling_fps(times_deque: deque) -> Optional[float]:
         if len(times_deque) < 2:
@@ -607,12 +640,17 @@ class PersonDetectorNode(Node):
         obs_fps = self._compute_rolling_fps(self._obs_times)
         dbg_fps = self._compute_rolling_fps(self._dbg_times)
 
+        guard_fresh = (
+            self.latest_guard_status is not None
+            and (now_mono - self.last_guard_status_mono_time) <= self.session_freshness_ttl_sec
+        )
         ctx = DebugOverlayContext(
             edge_margin_ratio=self.tracker.edge_margin_ratio,
             camera_fps=cam_fps,
             observation_fps=obs_fps,
             debug_fps=dbg_fps,
             inference_ms=inference_ms,
+            guard_reason_code=str(self.latest_guard_status.get("reason_code", "")) if guard_fresh else "",
         )
 
         # Prefer debug_lock_state if fresh, else fall back to session_state

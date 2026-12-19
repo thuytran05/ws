@@ -113,6 +113,8 @@ class VelocityGuard:
         self.last_obs_stamp: Tuple[int, int] = (-1, -1)
         self.last_valid_observation: Optional[dict] = None
         self.valid_obs_count: int = 0
+        self.latest_position_invalid: bool = False
+        self.latest_depth_invalid: bool = False
 
         # Latest inputs
         self.latest_session_state: Optional[dict] = None
@@ -167,6 +169,8 @@ class VelocityGuard:
             self.last_obs_stamp = (-1, -1)
             self.last_valid_observation = None
             self.valid_obs_count = 0
+            self.latest_position_invalid = False
+            self.latest_depth_invalid = False
             self.last_observation_mono_time = 0.0
             self.last_passenger_seen_mono_time = 0.0
             self.latest_cmd_vel = None
@@ -295,19 +299,45 @@ class VelocityGuard:
         if matched is None:
             return
 
-        # 4. Validate candidate quality & depth
+        # 4. Validate candidate quality, shoulder lateral position & torso depth
         if not matched.get("is_confirmed", False):
             return
         if matched.get("is_ambiguous", False):
             return
-        if not matched.get("depth_valid", False):
+
+        offset = matched.get("center_offset_x_norm")
+        pos_valid = (
+            matched.get("position_valid", True) is not False
+            and offset is not None
+            and not isinstance(offset, bool)
+            and isinstance(offset, (int, float))
+            and math.isfinite(offset)
+        )
+        if not pos_valid:
+            # Never reuse stale offset e or buffered cmd_vel when shoulder observation became invalid
+            self.latest_position_invalid = True
+            self.is_gate_open = False
+            self.latest_cmd_vel = None
+            self._prev_p_base = None
+            self._person_vel_base = (0.0, 0.0)
             return
 
         depth = matched.get("torso_depth_m")
-        offset = matched.get("center_offset_x_norm")
-        if depth is None or not isinstance(depth, (int, float)) or not math.isfinite(depth) or depth <= 0.0:
-            return
-        if offset is None or not isinstance(offset, (int, float)) or not math.isfinite(offset):
+        depth_ok = (
+            bool(matched.get("depth_valid", False))
+            and depth is not None
+            and not isinstance(depth, bool)
+            and isinstance(depth, (int, float))
+            and math.isfinite(depth)
+            and depth > 0.0
+        )
+        if not depth_ok:
+            # Never reuse stale depth d or buffered cmd_vel when torso depth became invalid
+            self.latest_depth_invalid = True
+            self.is_gate_open = False
+            self.latest_cmd_vel = None
+            self._prev_p_base = None
+            self._person_vel_base = (0.0, 0.0)
             return
 
         # All validation passed: update valid observation state
@@ -320,6 +350,8 @@ class VelocityGuard:
         self.last_valid_observation = matched
         self.latest_observation = obs_payload
         self.valid_obs_count += 1
+        self.latest_position_invalid = False
+        self.latest_depth_invalid = False
         self._update_passenger_kinematics(float(depth), float(offset), float(sec) + float(nanosec) * 1e-9, now_mono)
 
         # If session is NAVIGATING and locked, but gate was closed (waiting for obs or recovering):
@@ -451,20 +483,30 @@ class VelocityGuard:
                 self.is_gate_open = False
                 return False, "OBSERVATION_AGE_EXCEEDED" if obs_age > self.limits.passenger_timeout_sec else "OBSERVATION_STALE"
 
-        # Stale recovery handling: if gate was closed (e.g. while stale), reopening requires new command
+        if not final_align:
+            # 5. Lateral shoulder position validity check (never use stale e or e=0 fallback!)
+            if self.latest_session_state.get("position_valid", True) is False or self.latest_position_invalid:
+                self.is_gate_open = False
+                self.latest_cmd_vel = None
+                return False, "INVALID_LATERAL_POSITION"
+
+            # 6. Depth validity check (verified torso depth required!)
+            depth_proven = self.latest_session_state.get("depth_proven", False)
+            if not depth_proven or self.latest_depth_invalid:
+                self.is_gate_open = False
+                self.latest_cmd_vel = None
+                return False, "DEGRADED_UNVERIFIED_DEPTH"
+
+            if not self.last_valid_observation.get("depth_valid", False):
+                self.is_gate_open = False
+                self.latest_cmd_vel = None
+                return False, "DEGRADED_UNVERIFIED_DEPTH"
+
+        # Stale/invalid recovery handling: if gate was closed, reopening requires a fresh command
         if not self.is_gate_open:
             self.is_gate_open = True
             self.motion_gate_opened_mono_time = now_mono
             self.latest_cmd_vel = None
-
-        if not final_align:
-            # 5. Depth validity check (verified depth required!)
-            depth_proven = self.latest_session_state.get("depth_proven", False)
-            if not depth_proven:
-                return False, "DEGRADED_UNVERIFIED_DEPTH"
-
-            if not self.last_valid_observation.get("depth_valid", False):
-                return False, "DEGRADED_UNVERIFIED_DEPTH"
 
         # 6. Nav2 cmd_vel existence and arrival ordering
         if self.latest_cmd_vel is None:
@@ -550,11 +592,12 @@ class VelocityGuard:
             # Safe zone [1.2m, 2.0m]: pass-through Nav2 speed
             v_x_allowed = max(0.0, linear_x_in)
 
-        # Angular trimming calculation using last valid observation (persists across 0.40s grace)
-        offset = float(self.last_valid_observation.get("center_offset_x_norm", 0.0))
-        if not math.isfinite(offset):
-            self.last_reason_code = "INVALID_NUMERIC_VALUE"
-            return 0.0, 0.0, 0.0, "INVALID_NUMERIC_VALUE"
+        # Angular trimming calculation using last valid observation (never default None to 0.0)
+        raw_offset = self.last_valid_observation.get("center_offset_x_norm")
+        if raw_offset is None or isinstance(raw_offset, bool) or not isinstance(raw_offset, (int, float)) or not math.isfinite(raw_offset):
+            self.last_reason_code = "INVALID_LATERAL_POSITION"
+            return 0.0, 0.0, 0.0, "INVALID_LATERAL_POSITION"
+        offset = float(raw_offset)
 
         near_edge = bool(self.last_valid_observation.get("near_edge", False)) or abs(offset) > self.limits.near_edge_threshold
 

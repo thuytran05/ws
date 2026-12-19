@@ -7,7 +7,7 @@ import pytest
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data, QoSProfile, ReliabilityPolicy
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import String
 
 from person_tracking.perception_source_node import PerceptionSourceNode
@@ -371,12 +371,18 @@ def test_observation_payload_with_non_empty_candidates():
         status_pub = detector_node.create_publisher(String, '/tracking/source_status', 10)
         rgb_pub = detector_node.create_publisher(Image, '/camera/color/image_raw', qos_profile_sensor_data)
         depth_pub = detector_node.create_publisher(Image, '/camera/depth/image_raw', qos_profile_sensor_data)
+        info_pub = detector_node.create_publisher(CameraInfo, '/camera/color/camera_info', qos_profile_sensor_data)
 
-        # Configure tracker mock candidate
+        # Configure tracker mock candidate with valid COCO shoulder/hip keypoints
+        mock_kps = [[235.0, 220.0, 0.95] for _ in range(17)]
+        mock_kps[5] = [195.0, 160.0, 0.95]
+        mock_kps[6] = [275.0, 160.0, 0.95]
+        mock_kps[11] = [200.0, 290.0, 0.95]
+        mock_kps[12] = [270.0, 290.0, 0.95]
         mock_cand = PersonDetection(
             bbox_xyxy=[150.0, 80.0, 320.0, 420.0],
             confidence=0.94,
-            keypoints=[[200.0, 100.0, 0.95]] * 17,
+            keypoints=mock_kps,
             track_id=1,
             is_confirmed=True,
             is_ambiguous=False,
@@ -386,6 +392,16 @@ def test_observation_payload_with_non_empty_candidates():
         now_msg = detector_node.get_clock().now().to_msg()
         curr_sec = now_msg.sec
         curr_nsec = now_msg.nanosec
+
+        cam_info = CameraInfo()
+        cam_info.header.stamp.sec = curr_sec
+        cam_info.header.stamp.nanosec = curr_nsec
+        cam_info.header.frame_id = "camera_color_optical_frame"
+        cam_info.width = 640
+        cam_info.height = 480
+        cam_info.k = [525.0, 0.0, 320.0, 0.0, 525.0, 240.0, 0.0, 0.0, 1.0]
+        info_pub.publish(cam_info)
+        rclpy.spin_once(detector_node, timeout_sec=0.05)
 
         # Publish status with UNVERIFIED_ALIGNMENT
         status_msg = {

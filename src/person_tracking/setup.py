@@ -39,6 +39,7 @@ setup(
             'tracking_manager = person_tracking.tracking_manager_node:main',
             'velocity_guard = person_tracking.velocity_guard_node:main',
             'velocity_watchdog = person_tracking.velocity_watchdog_node:main',
+            'nav2_localization_gate = person_tracking.nav2_localization_gate_node:main',
         ],
     },
 )

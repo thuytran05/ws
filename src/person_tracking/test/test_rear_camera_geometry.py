@@ -217,6 +217,15 @@ def test_geometry_failure_modes_missing_tf_and_intrinsics():
 # SECTION 2: DEPTH QUALITY & TORSO MEASUREMENT FILTERS
 # ==============================================================================
 
+def _make_torso_keypoints(ls=(252.0, 147.0), rs=(348.0, 147.0), lh=(252.0, 293.0), rh=(348.0, 293.0)):
+    kps = [[0.5 * (ls[0] + rs[0]), 0.5 * (ls[1] + lh[1]), 0.95] for _ in range(17)]
+    kps[5] = [ls[0], ls[1], 0.95]
+    kps[6] = [rs[0], rs[1], 0.95]
+    kps[11] = [lh[0], lh[1], 0.95]
+    kps[12] = [rh[0], rh[1], 0.95]
+    return kps
+
+
 def test_torso_depth_valid_strictly_false_when_unverified_alignment():
     """Verify depth_valid is strictly False when data_quality == UNVERIFIED_ALIGNMENT."""
     tracker = MultiPersonTracker.__new__(MultiPersonTracker)
@@ -240,7 +249,7 @@ def test_torso_depth_valid_strictly_false_when_unverified_alignment():
     )
 
     box = [200.0, 100.0, 400.0, 400.0]
-    depth_m, depth_valid = tracker._measure_torso_depth(obs_frame, box, [], 480, 640)
+    depth_m, depth_valid = tracker._measure_torso_depth(obs_frame, box, _make_torso_keypoints(), 480, 640)
 
     # Raw measurement is computed for logging, but depth_valid MUST BE FALSE
     assert depth_m is not None
@@ -270,7 +279,7 @@ def test_torso_depth_valid_true_when_valid_rgbd():
     )
 
     box = [200.0, 100.0, 400.0, 400.0]
-    depth_m, depth_valid = tracker._measure_torso_depth(obs_frame, box, [], 480, 640)
+    depth_m, depth_valid = tracker._measure_torso_depth(obs_frame, box, _make_torso_keypoints(), 480, 640)
 
     assert depth_m is not None
     assert math.isclose(depth_m, 2.10, abs_tol=1e-3)
@@ -291,7 +300,8 @@ def test_torso_depth_rejects_zero_nan_and_out_of_range():
         stamp_sec=1, stamp_nanosec=0, receive_monotonic=1.0, frame_id="camera_color_optical_frame",
         source_mode=SourceMode.SYNTHETIC_FIXTURE.value, data_quality=DataQuality.VALID_RGBD.value,
     )
-    val_z, valid_z = tracker._measure_torso_depth(obs_zero, box, [], 480, 640)
+    kps = _make_torso_keypoints()
+    val_z, valid_z = tracker._measure_torso_depth(obs_zero, box, kps, 480, 640)
     assert val_z is None
     assert valid_z is False
 
@@ -302,7 +312,7 @@ def test_torso_depth_rejects_zero_nan_and_out_of_range():
         stamp_sec=1, stamp_nanosec=0, receive_monotonic=1.0, frame_id="camera_color_optical_frame",
         source_mode=SourceMode.SYNTHETIC_FIXTURE.value, data_quality=DataQuality.VALID_RGBD.value,
     )
-    val_n, valid_n = tracker._measure_torso_depth(obs_nan, box, [], 480, 640)
+    val_n, valid_n = tracker._measure_torso_depth(obs_nan, box, kps, 480, 640)
     assert val_n is None
     assert valid_n is False
 
@@ -313,7 +323,7 @@ def test_torso_depth_rejects_zero_nan_and_out_of_range():
         stamp_sec=1, stamp_nanosec=0, receive_monotonic=1.0, frame_id="camera_color_optical_frame",
         source_mode=SourceMode.SYNTHETIC_FIXTURE.value, data_quality=DataQuality.VALID_RGBD.value,
     )
-    val_c, valid_c = tracker._measure_torso_depth(obs_close, box, [], 480, 640)
+    val_c, valid_c = tracker._measure_torso_depth(obs_close, box, kps, 480, 640)
     assert val_c is None
     assert valid_c is False
 
@@ -324,7 +334,7 @@ def test_torso_depth_rejects_zero_nan_and_out_of_range():
         stamp_sec=1, stamp_nanosec=0, receive_monotonic=1.0, frame_id="camera_color_optical_frame",
         source_mode=SourceMode.SYNTHETIC_FIXTURE.value, data_quality=DataQuality.VALID_RGBD.value,
     )
-    val_f, valid_f = tracker._measure_torso_depth(obs_far, box, [], 480, 640)
+    val_f, valid_f = tracker._measure_torso_depth(obs_far, box, kps, 480, 640)
     assert val_f is None
     assert valid_f is False
 
@@ -345,7 +355,8 @@ def test_torso_depth_rejects_noisy_mad_dispersion_and_background_clutter():
         stamp_sec=1, stamp_nanosec=0, receive_monotonic=1.0, frame_id="camera_color_optical_frame",
         source_mode=SourceMode.SYNTHETIC_FIXTURE.value, data_quality=DataQuality.VALID_RGBD.value,
     )
-    val_m, valid_m = tracker._measure_torso_depth(obs_noisy, box, [], 480, 640)
+    kps = _make_torso_keypoints()
+    val_m, valid_m = tracker._measure_torso_depth(obs_noisy, box, kps, 480, 640)
     assert val_m is None, "MAD filter failed to reject noisy dispersion (> 0.25m)"
     assert valid_m is False
 
@@ -359,7 +370,7 @@ def test_torso_depth_rejects_noisy_mad_dispersion_and_background_clutter():
         stamp_sec=1, stamp_nanosec=0, receive_monotonic=1.0, frame_id="camera_color_optical_frame",
         source_mode=SourceMode.SYNTHETIC_FIXTURE.value, data_quality=DataQuality.VALID_RGBD.value,
     )
-    val_cl, valid_cl = tracker._measure_torso_depth(obs_clutter, box, [], 480, 640)
+    val_cl, valid_cl = tracker._measure_torso_depth(obs_clutter, box, kps, 480, 640)
     assert val_cl is None, "Failed to reject background clutter with valid depth ratio < 30%"
     assert valid_cl is False
 
@@ -429,11 +440,11 @@ def test_tracker_observation_geometry_opt_in_and_unverified_depth():
     from person_tracking.multi_person_tracker import MultiPersonTracker, PersonDetection
     from person_tracking.source_adapters import ObservationFrame, SourceMode, DataQuality
 
-    # Mock candidate
+    # Mock candidate with valid COCO shoulder/hip keypoints inside bbox
     mock_cand = PersonDetection(
         bbox_xyxy=[100.0, 80.0, 260.0, 420.0],
         confidence=0.92,
-        keypoints=[[200.0, 200.0, 0.9]] * 17,
+        keypoints=_make_torso_keypoints(ls=(145.0, 160.0), rs=(215.0, 160.0), lh=(150.0, 290.0), rh=(210.0, 290.0)),
         track_id=1,
         is_confirmed=True,
         is_ambiguous=False,

@@ -10,6 +10,7 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Grou
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node, SetRemap
+from launch_ros.descriptions import ParameterFile
 from launch_ros.substitutions import FindPackageShare
 from launch.conditions import IfCondition
 from nav2_common.launch import RewrittenYaml
@@ -21,6 +22,8 @@ def setup_escort_navigation(context, *args, **kwargs):
     pkg_nav2_bringup = FindPackageShare('nav2_bringup')
 
     nav2_launch_path = PathJoinSubstitution([pkg_nav2_bringup, 'launch', 'bringup_launch.py'])
+    nav2_loc_launch_path = PathJoinSubstitution([pkg_nav2_bringup, 'launch', 'localization_launch.py'])
+    nav2_nav_launch_path = PathJoinSubstitution([pkg_nav2_bringup, 'launch', 'navigation_launch.py'])
     default_test_map_path = PathJoinSubstitution([pkg_linorobot2_nav, 'maps', 'turtlebot3_world.yaml'])
     guard_nav_params_path = PathJoinSubstitution([pkg_tracking, 'config', 'navigation_guard.yaml'])
 
@@ -35,6 +38,8 @@ def setup_escort_navigation(context, *args, **kwargs):
     allow_lateral_y = LaunchConfiguration('allow_lateral_y')
     max_angular_z = LaunchConfiguration('max_angular_z')
     predictive_fov_enabled = LaunchConfiguration('predictive_fov_enabled')
+    wait_for_loc_str = LaunchConfiguration('wait_for_localization').perform(context).lower()
+    wait_for_localization = wait_for_loc_str in ('true', '1')
 
     # Map Validation: Strict fail-closed policy
     if is_sim:
@@ -63,29 +68,83 @@ def setup_escort_navigation(context, *args, **kwargs):
         if is_sim
         else RewrittenYaml(
             source_file=params_file,
-            param_rewrites={'amcl.ros__parameters.set_initial_pose': 'false'},
+            param_rewrites={
+                'amcl.ros__parameters.set_initial_pose': 'false',
+                'controller_server.ros__parameters.use_sim_time': 'false',
+            },
             convert_types=True,
         )
     )
 
+    if is_sim or not wait_for_localization:
+        # Simulation mode (Gazebo) or immediate startup: keep bringup_launch.py unchanged
+        nav2_group_actions = [
+            SetRemap(src='docking_server:cmd_vel', dst='/cmd_vel_docking'),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(nav2_launch_path),
+                launch_arguments={
+                    'map': map_str,
+                    'use_sim_time': 'true' if is_sim else 'false',
+                    'params_file': nav2_params_file,
+                    'autostart': 'true',
+                }.items()
+            ),
+        ]
+    else:
+        # Real robot staged startup:
+        # 1) Start map_server + amcl (autostart=true) with set_initial_pose=false so RViz displays map & accepts 2D Pose Estimate.
+        # 2) Load navigation nodes (autostart=false) under lifecycle_manager_navigation so planner_server does NOT fail waiting for map->base_link.
+        # 3) Once TF map -> base_link is available (after 2D Pose Estimate), nav2_localization_gate calls STARTUP on lifecycle_manager_navigation.
+        configured_container_params = ParameterFile(nav2_params_file, allow_substs=True)
+        nav2_remappings = [('/tf', 'tf'), ('/tf_static', 'tf_static')]
+        nav2_group_actions = [
+            SetRemap(src='docking_server:cmd_vel', dst='/cmd_vel_docking'),
+            Node(
+                name='nav2_container',
+                package='rclcpp_components',
+                executable='component_container_isolated',
+                parameters=[configured_container_params],
+                remappings=nav2_remappings,
+                output='screen',
+            ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(nav2_loc_launch_path),
+                launch_arguments={
+                    'map': map_str,
+                    'use_sim_time': 'false',
+                    'autostart': 'true',
+                    'params_file': nav2_params_file,
+                    'use_composition': 'True',
+                    'container_name': 'nav2_container',
+                }.items(),
+            ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(nav2_nav_launch_path),
+                launch_arguments={
+                    'use_sim_time': 'false',
+                    'autostart': 'false',
+                    'params_file': nav2_params_file,
+                    'use_composition': 'True',
+                    'container_name': 'nav2_container',
+                }.items(),
+            ),
+            Node(
+                package='person_tracking',
+                executable='nav2_localization_gate',
+                name='nav2_localization_gate',
+                output='screen',
+                parameters=[{
+                    'use_sim_time': False,
+                    'global_frame': 'map',
+                    'base_frame': 'base_link',
+                    'lifecycle_manager_service': '/lifecycle_manager_navigation/manage_nodes',
+                }],
+            ),
+        ]
+
     actions = [
         # 1. Nav2 Stack with Guard Navigation Params Overlay (Collision Monitor input: /tracking/cmd_vel_watchdog)
-        # Note on Initial Pose: Nav2 Jazzy bringup_launch.py does not take initial_pose_* launch arguments.
-        # In real robot mode (use_sim_time=false), force amcl.ros__parameters.set_initial_pose=false so AMCL waits for RViz /initialpose.
-        GroupAction(
-            actions=[
-                SetRemap(src='docking_server:cmd_vel', dst='/cmd_vel_docking'),
-                IncludeLaunchDescription(
-                    PythonLaunchDescriptionSource(nav2_launch_path),
-                    launch_arguments={
-                        'map': map_str,
-                        'use_sim_time': 'true' if is_sim else 'false',
-                        'params_file': nav2_params_file,
-                        'autostart': 'true',
-                    }.items()
-                ),
-            ]
-        ),
+        GroupAction(actions=nav2_group_actions),
 
         # 2. Escort Tracking Manager Node (Session state & gesture lock)
         Node(
@@ -189,6 +248,11 @@ def generate_launch_description():
             name='enable_watchdog',
             default_value='true',
             description='Enable independent velocity watchdog node'
+        ),
+        DeclareLaunchArgument(
+            name='wait_for_localization',
+            default_value='true',
+            description='On real robot (use_sim_time:=false), delay lifecycle_manager_navigation STARTUP until TF map->base_link is available after RViz 2D Pose Estimate'
         ),
 
         OpaqueFunction(function=setup_escort_navigation),

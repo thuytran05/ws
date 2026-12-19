@@ -179,9 +179,14 @@ def test_mock_voice_departure_gating_unlocked_stale_fresh():
     snap_idle = manager._make_snapshot(0, 0, current_time_sec=0.0)
     assert voice_check(snap_idle) is False
 
-    # 2. Feed frames to lock at t=1.5s
-    obs_up = {"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9, "keypoints": [[180, 150, 0.9]] * 17}
+    # 2. Feed frames to lock at t=1.5s (requires valid torso depth and shoulder position)
+    obs_up = {
+        "track_id": 1, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9,
+        "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True,
+        "keypoints": [[200, 200, 0.9] for _ in range(17)],
+    }
     obs_up["keypoints"][5] = [180, 150, 0.9]
+    obs_up["keypoints"][6] = [220, 150, 0.9]
     obs_up["keypoints"][9] = [180, 100, 0.9]  # Hand up
     for i in range(16):
         t = round(i * 0.1, 2)
@@ -208,9 +213,14 @@ def test_fsm_brief_loss_grace_wait_and_resume():
     """In NAVIGATING: loss < 0.25s is GRACE; loss > 0.40s enters WAITING_FOR_PASSENGER; return before 1.20s resumes."""
     manager = PassengerLockManager(gesture_hold_time_sec=1.5)
 
-    # 1. Lock on passenger 2
-    cand_up = {"track_id": 2, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.95, "keypoints": [[180, 150, 0.9]] * 17}
+    # 1. Lock on passenger 2 (with valid torso depth and shoulder position)
+    cand_up = {
+        "track_id": 2, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.95,
+        "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True,
+        "keypoints": [[200, 200, 0.9] for _ in range(17)],
+    }
     cand_up["keypoints"][5] = [180, 150, 0.9]
+    cand_up["keypoints"][6] = [220, 150, 0.9]
     cand_up["keypoints"][9] = [180, 100, 0.9]
     for i in range(16):
         t = round(i * 0.1, 2)
@@ -246,8 +256,13 @@ def test_fsm_brief_loss_grace_wait_and_resume():
     assert manager.locked_track_id == 2  # Track ID retained in WAIT!
 
     # 5. Matching passenger 2 returns at t=2.2s (loss duration = 0.70s < 1.20s abort threshold):
-    cand_normal = {"track_id": 2, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.92, "keypoints": [[180, 150, 0.9]] * 17}
+    cand_normal = {
+        "track_id": 2, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.92,
+        "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True,
+        "keypoints": [[200, 200, 0.9] for _ in range(17)],
+    }
     cand_normal["keypoints"][5] = [180, 150, 0.9]
+    cand_normal["keypoints"][6] = [220, 150, 0.9]
     cand_normal["keypoints"][9] = [180, 260, 0.9]  # Hand down
     manager.process_observation(
         {"source_session_id": "sess-fsm", "candidates": [cand_normal], "stamp": {"sec": 2, "nanosec": 200000000}},
@@ -264,8 +279,13 @@ def test_fsm_abort_safety_request_retry_and_terminal_cleanup():
     manager = PassengerLockManager(gesture_hold_time_sec=1.5)
 
     # 1. Lock and start navigation
-    cand = {"track_id": 5, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9, "keypoints": [[180, 150, 0.9]] * 17}
+    cand = {
+        "track_id": 5, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9,
+        "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True,
+        "keypoints": [[200, 200, 0.9] for _ in range(17)],
+    }
     cand["keypoints"][5] = [180, 150, 0.9]
+    cand["keypoints"][6] = [220, 150, 0.9]
     cand["keypoints"][9] = [180, 100, 0.9]
     for i in range(16):
         t = round(i * 0.1, 2)
@@ -311,8 +331,13 @@ def test_fsm_goal_completion_succeeded_vs_late_stale_goal():
     manager = PassengerLockManager(gesture_hold_time_sec=1.5)
 
     # Lock and start navigation for session A
-    cand = {"track_id": 6, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9, "keypoints": [[180, 150, 0.9]] * 17}
+    cand = {
+        "track_id": 6, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9,
+        "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True,
+        "keypoints": [[200, 200, 0.9] for _ in range(17)],
+    }
     cand["keypoints"][5] = [180, 150, 0.9]
+    cand["keypoints"][6] = [220, 150, 0.9]
     cand["keypoints"][9] = [180, 100, 0.9]
     for i in range(16):
         t = round(i * 0.1, 2)
@@ -351,8 +376,13 @@ def test_unconfirmed_terminal_blocks_new_session():
     manager = PassengerLockManager(gesture_hold_time_sec=1.5)
     manager.unconfirmed_terminal = True
 
-    cand = {"track_id": 7, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9, "keypoints": [[180, 150, 0.9]] * 17}
+    cand = {
+        "track_id": 7, "is_confirmed": True, "is_ambiguous": False, "confidence": 0.9,
+        "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True,
+        "keypoints": [[200, 200, 0.9] for _ in range(17)],
+    }
     cand["keypoints"][5] = [180, 150, 0.9]
+    cand["keypoints"][6] = [220, 150, 0.9]
     cand["keypoints"][9] = [180, 100, 0.9]
     for i in range(20):
         t = round(i * 0.1, 2)

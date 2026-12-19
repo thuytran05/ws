@@ -18,6 +18,15 @@ from person_tracking.tracking_manager_node import TrackingManagerNode
 from person_tracking.velocity_guard_node import VelocityGuardNode
 
 
+def _make_torso_keypoints(ls=(252.0, 147.0), rs=(348.0, 147.0), lh=(252.0, 293.0), rh=(348.0, 293.0)):
+    kps = [[300.0, 220.0, 0.95] for _ in range(17)]
+    kps[5] = [ls[0], ls[1], 0.95]
+    kps[6] = [rs[0], rs[1], 0.95]
+    kps[11] = [lh[0], lh[1], 0.95]
+    kps[12] = [rh[0], rh[1], 0.95]
+    return kps
+
+
 def _make_obs_frame(depth_roi_fn, w=640, h=480):
     rgb = np.zeros((h, w, 3), dtype=np.uint8)
     depth = np.full((h, w), 2.0, dtype=np.float32)
@@ -50,10 +59,11 @@ def test_astra_pro_min_depth_boundary(depth_val, expected_ok):
     tracker.min_depth_m = 0.6
     tracker.max_depth_m = 5.0
 
-    # Bbox [200, 100, 400, 400] -> torso ROI x in [260..340], y in [160..280]
+    # Shrunk torso polygon from COCO shoulders/hips lies inside x in [260..340], y in [160..280]
     box = [200.0, 100.0, 400.0, 400.0]
+    kps = _make_torso_keypoints()
     frame = _make_obs_frame(lambda d: d.__setitem__((slice(160, 280), slice(260, 340)), depth_val))
-    med, valid = tracker._measure_torso_depth(frame, box, [], 480, 640)
+    med, valid = tracker._measure_torso_depth(frame, box, kps, 480, 640)
     if expected_ok:
         assert valid is True
         assert med == pytest.approx(depth_val, abs=1e-3)
@@ -76,7 +86,8 @@ def test_astra_pro_mixed_roi_valid_and_invalid():
         roi[20:40, :] = np.nan
         roi[40:60, :] = 0.55
 
-    med_a, valid_a = tracker._measure_torso_depth(_make_obs_frame(fill_mixed_ok), box, [], 480, 640)
+    kps = _make_torso_keypoints()
+    med_a, valid_a = tracker._measure_torso_depth(_make_obs_frame(fill_mixed_ok), box, kps, 480, 640)
     assert valid_a is True
     assert med_a == pytest.approx(1.40, abs=1e-3)
 
@@ -88,7 +99,7 @@ def test_astra_pro_mixed_roi_valid_and_invalid():
         roi[30:96, :] = 0.50
         roi[96:120, :] = 1.40  # 24/120 = 20%
 
-    med_b, valid_b = tracker._measure_torso_depth(_make_obs_frame(fill_mixed_insufficient), box, [], 480, 640)
+    med_b, valid_b = tracker._measure_torso_depth(_make_obs_frame(fill_mixed_insufficient), box, kps, 480, 640)
     assert valid_b is False
     assert med_b is None
 
