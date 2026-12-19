@@ -100,6 +100,7 @@ class VelocityGuard:
         self.last_cmd_vel_mono_time: float = 0.0
         self.last_session_state_mono_time: float = 0.0
         self.last_observation_mono_time: float = 0.0
+        self.last_camera_frame_mono_time: float = 0.0
         self.last_passenger_seen_mono_time: float = 0.0
 
         # Session, source and goal binding
@@ -180,6 +181,7 @@ class VelocityGuard:
             self.camera_ready = True
             self.camera_readiness_reason = ""
             self.last_observation_mono_time = 0.0
+            self.last_camera_frame_mono_time = 0.0
             self.last_passenger_seen_mono_time = 0.0
             self.latest_cmd_vel = None
             self.motion_gate_opened_mono_time = 0.0
@@ -240,7 +242,7 @@ class VelocityGuard:
                 and (now_mono - self.last_passenger_seen_mono_time <= self.limits.passenger_timeout_sec)
                 and self.last_valid_obs_stamp >= self.last_received_obs_stamp
             )
-            if final_align and self.camera_ready:
+            if final_align and self.camera_ready and self._is_camera_stream_fresh(now_mono):
                 if not self.is_gate_open or prev_state != "NAVIGATING":
                     self.motion_gate_opened_mono_time = now_mono
                     self.is_gate_open = True
@@ -311,6 +313,10 @@ class VelocityGuard:
             self._person_vel_base = (0.0, 0.0)
             self.last_reason_code = self.camera_readiness_reason
             return
+
+        # Fresh, in-order, matching-source frame from ready camera (separate from passenger seen time!)
+        self.last_camera_frame_mono_time = now_mono
+        self.last_observation_mono_time = now_mono
 
         # 3. Match candidate for bound locked track ID
         track_id = self.bound_track_id
@@ -492,6 +498,12 @@ class VelocityGuard:
         }
         self.last_cmd_vel_mono_time = now_mono
 
+    def _is_camera_stream_fresh(self, now_mono: float) -> bool:
+        """Return True iff a fresh, in-order, matching-source camera frame arrived within timeout."""
+        if self.last_camera_frame_mono_time <= 0.0:
+            return False
+        return (now_mono - self.last_camera_frame_mono_time) <= self.limits.passenger_timeout_sec
+
     def evaluate_motion_gate(self, now_mono: Optional[float] = None) -> Tuple[bool, str]:
         if now_mono is None:
             now_mono = time.monotonic()
@@ -520,7 +532,18 @@ class VelocityGuard:
 
         final_align = bool(self.latest_session_state.get("final_xy_reached", False))
 
-        if not final_align:
+        if final_align:
+            # 2c. Live camera observation stream freshness ALWAYS applies during final_xy_reached
+            # (uses camera frame arrival time, NOT last passenger seen time!)
+            if self.last_camera_frame_mono_time <= 0.0:
+                self.is_gate_open = False
+                self.latest_cmd_vel = None
+                return False, "NO_OBSERVATION_STREAM"
+            if (now_mono - self.last_camera_frame_mono_time) > self.limits.passenger_timeout_sec:
+                self.is_gate_open = False
+                self.latest_cmd_vel = None
+                return False, "OBSERVATION_STREAM_STALE"
+        else:
 
             # 3. Observation validation: must have at least one valid observation from start
             if self.valid_obs_count == 0 or self.last_valid_observation is None or self.last_passenger_seen_mono_time <= 0.0:

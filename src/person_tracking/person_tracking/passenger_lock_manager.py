@@ -234,11 +234,8 @@ class PassengerLockManager:
         if not self.locked:
             return
 
-        if self.state == TrackingState.NAVIGATING and self.final_xy_reached and self.camera_ready:
-            self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
-            return
-
-        # Check raw stream staleness (camera freeze or publisher killed)
+        # Check raw stream staleness FIRST (camera freeze or detector killed ALWAYS applies,
+        # even during final_xy_reached!)
         if self.last_observation_mono_time > 0.0:
             stream_age = current_time_sec - self.last_observation_mono_time
             if stream_age >= self.visibility_abort_sec and self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER):
@@ -249,6 +246,10 @@ class PassengerLockManager:
                 self.state = TrackingState.WAITING_FOR_PASSENGER
                 self.reason_code = "OBSERVATION_STALE_WAIT"
                 return
+
+        if self.state == TrackingState.NAVIGATING and self.final_xy_reached and self.camera_ready:
+            self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
+            return
 
         # Distinguish raw RGB track visibility from valid control data (position + depth)
         if self.last_locked_passenger_seen_mono_time > 0.0:
@@ -366,6 +367,7 @@ class PassengerLockManager:
         is_old_frame = (has_valid_stamp and last_t >= 0.0 and t_obs <= last_t)
 
         # Invariant A.2: Stamp 0/0, missing, or backwards stamp CANNOT extend observation freshness
+        prev_obs_mono = self.last_observation_mono_time
         if has_valid_stamp and not is_old_frame and not is_zero_stamp:
             self.last_observation_stamp = {"sec": stamp_sec, "nanosec": stamp_nanosec}
             self.last_observation_mono_time = current_time_sec
@@ -388,7 +390,14 @@ class PassengerLockManager:
                     self.reset_session(reason="SOURCE_RESET_DISCONNECT")
                     return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
 
-            # Invariant A.1: Check both RGB visibility AND control-data deadlines BEFORE accepting returning frame
+            # Invariant A.1a: Stream-stall abort deadline applies during final_xy_reached
+            if self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER) and self.final_xy_reached and prev_obs_mono > 0.0:
+                if (current_time_sec - prev_obs_mono) >= self.visibility_abort_sec:
+                    self.state = TrackingState.ABORTING
+                    self.reason_code = "OBSERVATION_STALE_ABORT"
+                    return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
+
+            # Invariant A.1b: Check both RGB visibility AND control-data deadlines BEFORE accepting returning frame
             if not (self.state == TrackingState.NAVIGATING and self.final_xy_reached) and self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER):
                 time_since_last_seen = current_time_sec - self.last_locked_passenger_seen_mono_time if self.last_locked_passenger_seen_mono_time > 0.0 else 999.0
                 if time_since_last_seen >= self.visibility_abort_sec:
@@ -461,26 +470,23 @@ class PassengerLockManager:
                         else:
                             self.reason_code = "LOCKED_DEPTH_INVALID"
             else:
-                if self.state == TrackingState.NAVIGATING and self.final_xy_reached:
-                    self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
-                    return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
-
-                # Candidate not seen, ambiguous, or old frame:
-                # Distinguish confirmed OUT_OF_FOV from suspected edge loss
-                lost_ids = obs_payload.get("lost_track_ids", [])
-                if self.last_locked_passenger_near_edge:
-                    if self.locked_track_id in lost_ids:
-                        # Confirmed OUT_OF_FOV: was near edge and explicitly in lost_track_ids in next frame
-                        if self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER):
-                            self.state = TrackingState.ABORTING
-                            self.reason_code = "OUT_OF_FOV"
-                            return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
-                    else:
-                        # Missing or ambiguous near edge but not yet in lost_track_ids:
-                        # Suspected loss at edge -> early stop / wait
-                        if self.state == TrackingState.NAVIGATING:
-                            self.state = TrackingState.WAITING_FOR_PASSENGER
-                            self.reason_code = "EDGE_OCCLUSION_SUSPECTED"
+                if not (self.state == TrackingState.NAVIGATING and self.final_xy_reached and self.camera_ready):
+                    # Candidate not seen, ambiguous, or old frame:
+                    # Distinguish confirmed OUT_OF_FOV from suspected edge loss
+                    lost_ids = obs_payload.get("lost_track_ids", [])
+                    if self.last_locked_passenger_near_edge:
+                        if self.locked_track_id in lost_ids:
+                            # Confirmed OUT_OF_FOV: was near edge and explicitly in lost_track_ids in next frame
+                            if self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER):
+                                self.state = TrackingState.ABORTING
+                                self.reason_code = "OUT_OF_FOV"
+                                return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
+                        else:
+                            # Missing or ambiguous near edge but not yet in lost_track_ids:
+                            # Suspected loss at edge -> early stop / wait
+                            if self.state == TrackingState.NAVIGATING:
+                                self.state = TrackingState.WAITING_FOR_PASSENGER
+                                self.reason_code = "EDGE_OCCLUSION_SUSPECTED"
 
             self._update_watchdog(current_time_sec)
             return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)

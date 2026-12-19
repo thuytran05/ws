@@ -223,6 +223,12 @@ def test_edge2_final_xy_reached_blocks_camera_fault_and_translation_without_vali
     guard_yaw = VelocityGuard(limits=limits)
     guard_yaw.update_scan_sectors(2.0, 2.0, now_mono=t)
     guard_yaw.update_session_state(_make_vg_session(1, 0, final_xy=True, obs_fresh=False, depth_proven=False, position_valid=False), now_mono=t)
+    # Camera is LIVE streaming fresh empty frames (passenger out of FOV)
+    guard_yaw.update_observation(
+        {"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-fa", "camera_ready": True, "candidates": []},
+        now_mono=t,
+    )
+    guard_yaw.update_session_state(_make_vg_session(1, 10_000_000, final_xy=True, obs_fresh=False, depth_proven=False, position_valid=False), now_mono=t + 0.005)
     guard_yaw.update_cmd_vel(0.20, 0.12, -0.30, now_mono=t + 0.01)
     vx_y, vy_y, wz_y, r_y = guard_yaw.process_velocity(now_mono=t + 0.02)
     assert vx_y == 0.0 and vy_y == 0.0, f"Must zero translation when passenger data invalid during final_xy_reached, got {(vx_y, vy_y, wz_y)}"

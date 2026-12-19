@@ -718,8 +718,12 @@ def test_final_xy_reached_no_cmd_vel_and_stale_cmd_vel():
     sess["obs_fresh"] = False
     sess["final_xy_reached"] = True
     guard.update_session_state(sess, now_mono=t)
+    guard.update_observation(
+        {"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-sess-1", "camera_ready": True, "candidates": []},
+        now_mono=t,
+    )
 
-    # Gate opens on final_xy_reached without latest_cmd_vel -> NO_CMD_VEL (must not raise AttributeError)
+    # Gate opens on final_xy_reached (live camera stream, passenger out of FOV) without latest_cmd_vel -> NO_CMD_VEL
     vx, vy, wz, reason = guard.process_velocity(now_mono=t + 0.01)
     assert (vx, vy, wz) == (0.0, 0.0, 0.0)
     assert reason == "NO_CMD_VEL"

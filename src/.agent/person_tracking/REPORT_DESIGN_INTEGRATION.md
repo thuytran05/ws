@@ -360,3 +360,43 @@ Qua kiểm tra độc lập trên commit `1cb6b4c`, đã tái hiện **10/10 ca 
   - **Tổng cộng toàn workspace:** **324 passed, 0 failed, 0 skipped**.
 - **Kiểm chứng tích hợp offline `escort_navigation_real.launch.py` (`use_sim_time:=false`, `22_10_c7.yaml`):** **PASS** (AMCL `set_initial_pose=False`, `controller_server.use_sim_time=False`, 6 node điều hướng giữ `unconfigured [1]` trước `/initialpose`, tự lên `active [3]` và qua kiểm tra `is_active` sau `/initialpose`, `/cmd_vel` duy nhất do `/collision_monitor` phát, 0 node rò rỉ sau dọn dẹp).
 - **Kiểm thử phần cứng thật (camera Astra thật, kê bánh & di chuyển tốc độ thấp):** vẫn **`NOT RUN`** (chờ xác nhận và thao tác trên robot thật của người vận hành).
+---
+
+## 14. Bổ sung xử lý mất luồng `/tracking/observation` trong giai đoạn căn hướng cuối (`final_xy_reached=True`, nền commit `13c7c5e`) (`CONFIRMED`)
+
+### 14.1. Vấn đề tái hiện trên `13c7c5e`
+
+- Trong `passenger_lock_manager.py::_update_watchdog()`, nhánh miễn trừ `FINAL_YAW_ALIGN_EXEMPT` nằm **trước** khối kiểm tra gián đoạn luồng observation thô (`stream_age = current_time_sec - last_observation_mono_time`), đồng thời nhánh `else` của `process_observation()` thoát sớm trước `_update_watchdog()`. Hệ quả: nếu camera/detector ngừng phát hoàn toàn khi `final_xy_reached=True`, FSM không chuyển `WAITING_FOR_PASSENGER` / `ABORTING`.
+- Trong `velocity_guard.py`, `evaluate_motion_gate()` và `update_session_state()` chỉ kiểm tra cờ `self.camera_ready` mà chưa kiểm tra thời điểm nhận khung hình camera mới nhất (độc lập với thời điểm cuối thấy hành khách). Khi camera từng báo `camera_ready=True` rồi ngừng phát `/tracking/observation` trong khi `session_state` heartbeat và `cmd_vel` Nav2 tiếp tục, `VelocityGuard` vẫn cho qua `angular_z != 0` sau hơn 3 giây mất dữ liệu camera.
+
+### 14.2. Chỉnh sửa tối thiểu đã áp dụng
+
+1. **`src/person_tracking/person_tracking/passenger_lock_manager.py`:**
+   - Đưa khối kiểm tra gián đoạn luồng observation thô (`stream_age >= 0.40s -> WAITING_FOR_PASSENGER / OBSERVATION_STALE_WAIT`, `stream_age >= 1.20s -> ABORTING / OBSERVATION_STALE_ABORT`) lên **trước** ngoại lệ `FINAL_YAW_ALIGN_EXEMPT` trong `_update_watchdog()`.
+   - Trong `process_observation()`, lưu `prev_obs_mono` trước khi cập nhật `last_observation_mono_time` để bắt timeout gián đoạn luồng $\ge 1.20\text{ s}$ khi `final_xy_reached=True`, và không thoát sớm bỏ qua `_update_watchdog()` khi không thấy ứng viên.
+2. **`src/person_tracking/person_tracking/velocity_guard.py`:**
+   - Bổ sung `last_camera_frame_mono_time` (tách biệt hoàn toàn với `last_passenger_seen_mono_time`), chỉ cập nhật trong `update_observation()` khi nhận khung hình hợp lệ về `stamp`, khớp `source_session_id`, tăng đơn điệu `(sec, nanosec) > last_received_obs_stamp` và `camera_ready != False`. Heartbeat `session_state`, frame lặp, frame cũ hoặc sai nguồn **không** làm mới mốc này.
+   - Bổ sung `_is_camera_stream_fresh(now_mono)` dùng ngưỡng timeout hiện hữu `passenger_timeout_sec = 0.40 s`.
+   - Tại `update_session_state()` và nhánh `final_align` của `evaluate_motion_gate()`: yêu cầu `camera_ready` **VÀ** `_is_camera_stream_fresh(now_mono)` (`NO_OBSERVATION_STREAM` / `OBSERVATION_STREAM_STALE`), chặn toàn bộ chuyển động kể cả `angular_z` khi luồng observation gián đoạn/ngừng phát.
+   - Phân biệt rõ 3 tình huống tại `final_xy_reached=True`:
+     1. **Camera còn phát khung hình mới (`stream_age <= 0.40s`, `camera_ready=True`), hành khách ngoài FOV:** chặn tịnh tiến (`vx=0, vy=0`), cho phép xoay tại chỗ có giới hạn (`angular_z`, `ESCORT_FINAL_YAW_ALIGN_PASS`).
+     2. **Camera báo `camera_ready=False`:** chặn toàn bộ chuyển động (`(0, 0, 0)`, `CAMERA_NOT_READY...`).
+     3. **Luồng `/tracking/observation` gián đoạn hoặc ngừng phát (`stream_age > 0.40s`):** FSM chuyển `OBSERVATION_STALE_WAIT` ($\ge 0.40\text{ s}$) $\rightarrow$ `OBSERVATION_STALE_ABORT` ($\ge 1.20\text{ s}$); `VelocityGuard` chặn toàn bộ chuyển động (`(0, 0, 0)`, `OBSERVATION_STREAM_STALE`).
+3. **Kiểm thử bổ sung & đồng bộ fixture:**
+   - Thêm [test_stream_loss_final_align_13c7c5e.py](file:///home/thuytran/ws/src/person_tracking/test/test_stream_loss_final_align_13c7c5e.py): tái hiện `2/2 FAIL` trên `13c7c5e` trước sửa $\rightarrow$ `2/2 PASS` sau sửa.
+   - Cập nhật 2 ca unit test `final_xy_reached` hiện có (`test_velocity_guard.py`, `test_edge_cases_0a71a7d.py`) truyền khung hình rỗng từ camera còn sống (`candidates=[], camera_ready=True`) để phân biệt đúng với trường hợp mất luồng camera.
+
+### 14.3. Kết quả Build, Giải thích số lượng ca test & Tổng hợp kiểm thử (`ROS_DOMAIN_ID=42`)
+
+- **Build (`person_tracking` $\rightarrow$ `/home/ws/install_tracking`):** **PASS** (`Finished <<< person_tracking [1.13s]`).
+- **Giải thích chênh lệch số ca `187` vs `183` trước đó:**
+  - Mốc commit `0a71a7d`: `181` (non-stress) + `6` (`test_t25_ros_runtime_stress.py`) = **187 ca**.
+  - Mốc commit `13c7c5e`: thêm `2` ca biên mới (`test_edge_cases_0a71a7d.py`) $\rightarrow$ `181 + 2 = 183 ca` non-stress (lượt chạy nhanh khi đó bỏ qua `test_t25_ros_runtime_stress.py`; nếu chạy đủ cả 6 ca stress là `183 + 6 = 189 ca`).
+  - Lượt chạy đầy đủ hiện tại: thêm `2` ca regression mới (`test_stream_loss_final_align_13c7c5e.py`) $\rightarrow$ `183 + 2 = 185 ca` non-stress + `6 ca` runtime stress = **191 ca** cho `person_tracking`.
+- **Kết quả kiểm thử thực tế toàn workspace:**
+  - `src/person_tracking/test/` (non-stress): **185 passed, 0 failed** (`26.45s`).
+  - `src/person_tracking/test/test_t25_ros_runtime_stress.py`: **6 passed, 0 failed** (`33.71s`).
+  - **Tổng `person_tracking`:** **191 passed, 0 failed, 0 skipped**.
+  - `src/airport_robot_voice/test/`: **137 passed, 0 failed, 0 skipped** (`66.09s`).
+  - **Tổng cộng toàn workspace (`ws`):** **328 passed, 0 failed, 0 skipped**.
+- **Kiểm thử phần cứng thật (camera Astra thật, robot thật):** **`NOT RUN`**.
