@@ -94,6 +94,8 @@ class PassengerLockManager:
         self.reason_code: str = "NO_LOCK"
         self.sequence_num: int = 0
         self.unconfirmed_terminal: bool = False
+        self.camera_ready: bool = True
+        self.camera_readiness_reason: str = ""
 
         # Gesture tracking: (source_session_id, track_id) -> GestureTrackState
         self.gesture_state: Dict[Tuple[str, int], GestureTrackState] = {}
@@ -140,6 +142,8 @@ class PassengerLockManager:
         self.bound_goal_attempt_id = None
         self.bound_nav2_uuid = None
         self.final_xy_reached = False
+        self.camera_ready = True
+        self.camera_readiness_reason = ""
         self.gesture_state.clear()
         self.gesture_raise_start.clear()
 
@@ -197,7 +201,9 @@ class PassengerLockManager:
         return left_raised or right_raised
 
     def is_observation_fresh(self, current_time_sec: float) -> bool:
-        """Check if observation stream and locked passenger visibility are fresh (<= 0.40s)."""
+        """Check if camera is ready and observation stream + locked passenger visibility are fresh (<= 0.40s)."""
+        if not self.camera_ready:
+            return False
         if self.last_observation_mono_time <= 0.0:
             return False
         stream_age = current_time_sec - self.last_observation_mono_time
@@ -228,7 +234,7 @@ class PassengerLockManager:
         if not self.locked:
             return
 
-        if self.state == TrackingState.NAVIGATING and self.final_xy_reached:
+        if self.state == TrackingState.NAVIGATING and self.final_xy_reached and self.camera_ready:
             self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
             return
 
@@ -294,7 +300,9 @@ class PassengerLockManager:
                 self.reason_code = "VISIBILITY_TIMEOUT_STOP"
 
         elif self.state == TrackingState.LOCKED_WAIT_DESTINATION:
-            if unseen_sec >= self.visibility_stop_sec:
+            if not self.camera_ready:
+                self.reason_code = self.camera_readiness_reason or "CAMERA_NOT_READY"
+            elif unseen_sec >= self.visibility_stop_sec:
                 self.reason_code = "PASSENGER_TEMPORARILY_UNSEEN"
             elif not self.locked_position_valid:
                 self.reason_code = "LOCKED_POSITION_INVALID"
@@ -393,10 +401,21 @@ class PassengerLockManager:
                     self.reason_code = "CONTROL_DATA_TIMEOUT_ABORT"
                     return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
 
+            # Camera readiness failure on fresh in-order frame immediately invalidates locked control state
+            camera_ready_flag = obs_payload.get("camera_ready", True) is not False
+            if has_valid_stamp and not is_old_frame and not is_zero_stamp and not camera_ready_flag:
+                self.camera_ready = False
+                self.camera_readiness_reason = str(obs_payload.get("camera_readiness_reason") or "CAMERA_NOT_READY")
+                self.locked_position_valid = False
+                self.locked_depth_proven = False
+                self.locked_distance_m = None
+                self.reason_code = self.camera_readiness_reason
+                self._update_watchdog(current_time_sec)
+                return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
+
             # Search for locked candidate in valid, fresh frame (and camera ready)
             matched_cand = None
-            camera_ready = obs_payload.get("camera_ready", True) is not False
-            if has_valid_stamp and not is_old_frame and camera_ready:
+            if has_valid_stamp and not is_old_frame and camera_ready_flag:
                 for cand in candidates:
                     if cand.get("track_id") == self.locked_track_id:
                         if not cand.get("is_ambiguous", False) and cand.get("is_confirmed", True):
@@ -423,6 +442,9 @@ class PassengerLockManager:
                 control_obs_valid = has_valid_dist and has_valid_pos
 
                 if control_obs_valid:
+                    # Only clear camera_ready=False block once a fresh valid observation confirms recovery
+                    self.camera_ready = True
+                    self.camera_readiness_reason = ""
                     self.last_valid_control_obs_mono_time = current_time_sec
                     if self.state == TrackingState.WAITING_FOR_PASSENGER:
                         # Only resume to NAVIGATING when matching passenger has valid position AND depth
@@ -478,8 +500,12 @@ class PassengerLockManager:
             return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
 
         if obs_payload.get("camera_ready", True) is False:
-            self.reason_code = str(obs_payload.get("camera_readiness_reason", "CAMERA_NOT_READY"))
+            self.camera_ready = False
+            self.camera_readiness_reason = str(obs_payload.get("camera_readiness_reason") or "CAMERA_NOT_READY")
+            self.reason_code = self.camera_readiness_reason
             return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
+        self.camera_ready = True
+        self.camera_readiness_reason = ""
 
         active_keys = set()
         eligible_candidates = []
@@ -641,6 +667,8 @@ class PassengerLockManager:
             return False, "MISSING_GOAL_IDENTIFIERS"
         if self.unconfirmed_terminal:
             return False, "UNCONFIRMED_TERMINAL_BLOCK"
+        if not self.camera_ready:
+            return False, self.camera_readiness_reason or "CAMERA_NOT_READY"
         if not self.locked_position_valid:
             return False, "LOCKED_POSITION_INVALID"
         if not self.locked_depth_proven or self.locked_distance_m is None:

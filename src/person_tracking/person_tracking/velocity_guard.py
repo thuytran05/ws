@@ -240,7 +240,7 @@ class VelocityGuard:
                 and (now_mono - self.last_passenger_seen_mono_time <= self.limits.passenger_timeout_sec)
                 and self.last_valid_obs_stamp >= self.last_received_obs_stamp
             )
-            if final_align:
+            if final_align and self.camera_ready:
                 if not self.is_gate_open or prev_state != "NAVIGATING":
                     self.motion_gate_opened_mono_time = now_mono
                     self.is_gate_open = True
@@ -512,14 +512,15 @@ class VelocityGuard:
             self.is_gate_open = False
             return False, f"GATE_CLOSED_{state}"
 
+        # 2b. Persistent camera readiness block ALWAYS applies (never bypassed by final_xy_reached)
+        if not self.camera_ready:
+            self.is_gate_open = False
+            self.latest_cmd_vel = None
+            return False, self.camera_readiness_reason or "CAMERA_NOT_READY"
+
         final_align = bool(self.latest_session_state.get("final_xy_reached", False))
 
         if not final_align:
-            # 2b. Persistent camera readiness block
-            if not self.camera_ready:
-                self.is_gate_open = False
-                self.latest_cmd_vel = None
-                return False, self.camera_readiness_reason or "CAMERA_NOT_READY"
 
             # 3. Observation validation: must have at least one valid observation from start
             if self.valid_obs_count == 0 or self.last_valid_observation is None or self.last_passenger_seen_mono_time <= 0.0:
@@ -606,11 +607,33 @@ class VelocityGuard:
             return 0.0, 0.0, 0.0, "ZERO_NAV2_CMD"
 
         if reason == "MOTION_GATE_FINAL_ALIGN":
-            linear_x_out = max(0.0, min(self.limits.max_linear_x, float(linear_x_in)))
-            linear_y_out = self._compute_allowed_vy(float(linear_y_in), now_mono)
             angular_z_out = max(-self.limits.max_angular_z, min(self.limits.max_angular_z, float(angular_z_in)))
+            has_valid_passenger_obs = (
+                self.camera_ready
+                and not self.latest_position_invalid
+                and not self.latest_depth_invalid
+                and self.latest_session_state.get("obs_fresh") is True
+                and self.latest_session_state.get("depth_proven") is True
+                and self.latest_session_state.get("position_valid") is True
+                and self.valid_obs_count > 0
+                and self.last_valid_observation is not None
+                and self.last_valid_observation.get("depth_valid") is True
+                and self.last_passenger_seen_mono_time > 0.0
+                and (now_mono - self.last_passenger_seen_mono_time) <= self.limits.passenger_timeout_sec
+            )
+            if has_valid_passenger_obs:
+                linear_x_out = max(0.0, min(self.limits.max_linear_x, float(linear_x_in)))
+                linear_y_out = self._compute_allowed_vy(float(linear_y_in), now_mono)
+                self.last_reason_code = "ESCORT_FINAL_YAW_ALIGN_PASS"
+                return linear_x_out, linear_y_out, angular_z_out, "ESCORT_FINAL_YAW_ALIGN_PASS"
+
+            # Without valid passenger observation during final alignment: disallow ALL translation,
+            # allowing bounded in-place yaw rotation only.
+            if abs(angular_z_out) < 1e-4:
+                self.last_reason_code = "FINAL_ALIGN_TRANSLATION_BLOCKED_NO_PASSENGER"
+                return 0.0, 0.0, 0.0, "FINAL_ALIGN_TRANSLATION_BLOCKED_NO_PASSENGER"
             self.last_reason_code = "ESCORT_FINAL_YAW_ALIGN_PASS"
-            return linear_x_out, linear_y_out, angular_z_out, "ESCORT_FINAL_YAW_ALIGN_PASS"
+            return 0.0, 0.0, angular_z_out, "ESCORT_FINAL_YAW_ALIGN_PASS"
 
         # Distance calculation
         dist = self.latest_session_state.get("person_distance_m")
