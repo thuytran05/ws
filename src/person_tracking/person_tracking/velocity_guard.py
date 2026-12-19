@@ -110,11 +110,15 @@ class VelocityGuard:
         self.bound_goal_attempt_id: Optional[str] = None
         self.bound_nav2_uuid: Optional[str] = None
         self.last_heartbeat_stamp: Tuple[int, int] = (-1, -1)
+        self.last_received_obs_stamp: Tuple[int, int] = (-1, -1)
+        self.last_valid_obs_stamp: Tuple[int, int] = (-1, -1)
         self.last_obs_stamp: Tuple[int, int] = (-1, -1)
         self.last_valid_observation: Optional[dict] = None
         self.valid_obs_count: int = 0
         self.latest_position_invalid: bool = False
         self.latest_depth_invalid: bool = False
+        self.camera_ready: bool = True
+        self.camera_readiness_reason: str = ""
 
         # Latest inputs
         self.latest_session_state: Optional[dict] = None
@@ -166,11 +170,15 @@ class VelocityGuard:
             self.bound_mission_id = session_payload.get("mission_id")
             self.bound_goal_attempt_id = session_payload.get("goal_attempt_id")
             self.bound_nav2_uuid = session_payload.get("nav2_uuid")
+            self.last_received_obs_stamp = (-1, -1)
+            self.last_valid_obs_stamp = (-1, -1)
             self.last_obs_stamp = (-1, -1)
             self.last_valid_observation = None
             self.valid_obs_count = 0
             self.latest_position_invalid = False
             self.latest_depth_invalid = False
+            self.camera_ready = True
+            self.camera_readiness_reason = ""
             self.last_observation_mono_time = 0.0
             self.last_passenger_seen_mono_time = 0.0
             self.latest_cmd_vel = None
@@ -214,21 +222,39 @@ class VelocityGuard:
         self.latest_session_state = session_payload
         self.last_session_state_mono_time = now_mono
 
-        # Track motion gate opening event
+        # Track motion gate opening event: heartbeat MUST NOT reopen gate while obs fault/camera block is active
         if curr_state == "NAVIGATING" and locked:
-            # Gate opens if observation is already valid and fresh
+            final_align = bool(session_payload.get("final_xy_reached", False))
+            session_obs_ok = (
+                session_payload.get("obs_fresh") is True
+                and session_payload.get("depth_proven") is True
+                and session_payload.get("position_valid") is True
+            )
             has_valid_obs = (
-                self.valid_obs_count > 0
+                self.camera_ready
+                and not self.latest_position_invalid
+                and not self.latest_depth_invalid
+                and session_obs_ok
+                and self.valid_obs_count > 0
                 and self.last_valid_observation is not None
                 and (now_mono - self.last_passenger_seen_mono_time <= self.limits.passenger_timeout_sec)
+                and self.last_valid_obs_stamp >= self.last_received_obs_stamp
             )
-            if has_valid_obs:
+            if final_align:
                 if not self.is_gate_open or prev_state != "NAVIGATING":
+                    self.motion_gate_opened_mono_time = now_mono
+                    self.is_gate_open = True
+                    self.latest_cmd_vel = None
+            elif has_valid_obs:
+                # Only open on fresh transition into NAVIGATING; if already in NAVIGATING with closed gate,
+                # require a new valid observation to reopen.
+                if prev_state != "NAVIGATING":
                     self.motion_gate_opened_mono_time = now_mono
                     self.is_gate_open = True
                     self.latest_cmd_vel = None
             else:
                 self.is_gate_open = False
+                self.latest_cmd_vel = None
                 self.motion_gate_opened_mono_time = 0.0
         else:
             self.is_gate_open = False
@@ -261,22 +287,29 @@ class VelocityGuard:
         if sec == 0 and nanosec == 0:
             return  # Stamp 0/0 is invalid
 
-        # 1b. Camera readiness gate: never allow motion if camera reports not ready
-        if obs_payload.get("camera_ready", True) is False:
-            self.is_gate_open = False
-            self.latest_cmd_vel = None
-            self.last_reason_code = str(obs_payload.get("camera_readiness_reason", "CAMERA_NOT_READY"))
-            return
-
-        # 2. Validate source session and sequence monotonicity
+        # 2. Validate source session and monotonic received-frame sequence BEFORE error/camera checks
         src_sess = str(obs_payload.get("source_session_id", ""))
         if not src_sess:
             return
         if self.bound_source_session_id and src_sess != self.bound_source_session_id:
-            # Different source session: do not extend passenger seen time
+            # Different source session: do not advance received stamp or extend seen time
             return
-        if (sec, nanosec) <= self.last_obs_stamp:
-            # Duplicate or backwards frame: do not extend passenger seen time
+        if (sec, nanosec) <= self.last_received_obs_stamp:
+            # Duplicate or out-of-order older frame: MUST NOT clear error state or reopen motion!
+            return
+        self.last_received_obs_stamp = (sec, nanosec)
+
+        # 2b. Camera readiness gate: persistently block until camera_ready!=False AND fresh valid obs arrives
+        if obs_payload.get("camera_ready", True) is False:
+            self.camera_ready = False
+            raw_cam_reason = str(obs_payload.get("camera_readiness_reason") or "CAMERA_NOT_READY")
+            self.camera_readiness_reason = raw_cam_reason if "CAMERA" in raw_cam_reason else f"CAMERA_NOT_READY:{raw_cam_reason}"
+            self.is_gate_open = False
+            self.latest_cmd_vel = None
+            self.motion_gate_opened_mono_time = 0.0
+            self._prev_p_base = None
+            self._person_vel_base = (0.0, 0.0)
+            self.last_reason_code = self.camera_readiness_reason
             return
 
         # 3. Match candidate for bound locked track ID
@@ -299,7 +332,7 @@ class VelocityGuard:
         if matched is None:
             return
 
-        # 4. Validate candidate quality, shoulder lateral position & torso depth
+        # 4. Validate candidate quality, shoulder lateral position ([-1, 1]) & torso depth
         if not matched.get("is_confirmed", False):
             return
         if matched.get("is_ambiguous", False):
@@ -307,43 +340,49 @@ class VelocityGuard:
 
         offset = matched.get("center_offset_x_norm")
         pos_valid = (
-            matched.get("position_valid", True) is not False
+            matched.get("position_valid") is True
             and offset is not None
             and not isinstance(offset, bool)
             and isinstance(offset, (int, float))
             and math.isfinite(offset)
+            and -1.0 <= float(offset) <= 1.0
         )
         if not pos_valid:
             # Never reuse stale offset e or buffered cmd_vel when shoulder observation became invalid
             self.latest_position_invalid = True
             self.is_gate_open = False
             self.latest_cmd_vel = None
+            self.motion_gate_opened_mono_time = 0.0
             self._prev_p_base = None
             self._person_vel_base = (0.0, 0.0)
             return
 
         depth = matched.get("torso_depth_m")
         depth_ok = (
-            bool(matched.get("depth_valid", False))
+            matched.get("depth_valid") is True
             and depth is not None
             and not isinstance(depth, bool)
             and isinstance(depth, (int, float))
             and math.isfinite(depth)
-            and depth > 0.0
+            and float(depth) > 0.0
         )
         if not depth_ok:
             # Never reuse stale depth d or buffered cmd_vel when torso depth became invalid
             self.latest_depth_invalid = True
             self.is_gate_open = False
             self.latest_cmd_vel = None
+            self.motion_gate_opened_mono_time = 0.0
             self._prev_p_base = None
             self._person_vel_base = (0.0, 0.0)
             return
 
-        # All validation passed: update valid observation state
+        # All validation passed: camera is confirmed ready and observation is fresh & valid
         if not self.bound_source_session_id:
             self.bound_source_session_id = src_sess
 
+        self.camera_ready = True
+        self.camera_readiness_reason = ""
+        self.last_valid_obs_stamp = (sec, nanosec)
         self.last_obs_stamp = (sec, nanosec)
         self.last_passenger_seen_mono_time = now_mono
         self.last_observation_mono_time = now_mono
@@ -354,17 +393,19 @@ class VelocityGuard:
         self.latest_depth_invalid = False
         self._update_passenger_kinematics(float(depth), float(offset), float(sec) + float(nanosec) * 1e-9, now_mono)
 
-        # If session is NAVIGATING and locked, but gate was closed (waiting for obs or recovering):
-        # Open gate now!
+        # Open gate only if session is NAVIGATING, locked, and session-level flags are valid
         if (
             self.latest_session_state
             and self.latest_session_state.get("state") == "NAVIGATING"
             and self.latest_session_state.get("locked", False)
+            and self.latest_session_state.get("obs_fresh") is True
+            and self.latest_session_state.get("depth_proven") is True
+            and self.latest_session_state.get("position_valid") is True
         ):
             if not self.is_gate_open:
                 self.is_gate_open = True
                 self.motion_gate_opened_mono_time = now_mono
-                self.latest_cmd_vel = None  # Clear commands buffered while gate was closed
+                self.latest_cmd_vel = None  # Clear any pre-recovery commands
 
 
     def update_manual_cmd(
@@ -433,6 +474,10 @@ class VelocityGuard:
     def update_cmd_vel(self, linear_x: float, linear_y: float, angular_z: float, now_mono: Optional[float] = None):
         if now_mono is None:
             now_mono = time.monotonic()
+        # Discard any velocity command received while motion gate is closed
+        if not self.is_gate_open:
+            self.latest_cmd_vel = None
+            return
         try:
             lx = float(linear_x)
             ly = float(linear_y)
@@ -470,43 +515,49 @@ class VelocityGuard:
         final_align = bool(self.latest_session_state.get("final_xy_reached", False))
 
         if not final_align:
+            # 2b. Persistent camera readiness block
+            if not self.camera_ready:
+                self.is_gate_open = False
+                self.latest_cmd_vel = None
+                return False, self.camera_readiness_reason or "CAMERA_NOT_READY"
+
             # 3. Observation validation: must have at least one valid observation from start
             if self.valid_obs_count == 0 or self.last_valid_observation is None or self.last_passenger_seen_mono_time <= 0.0:
                 self.is_gate_open = False
+                self.latest_cmd_vel = None
                 return False, "NO_VALID_OBSERVATION"
 
             # 4. Observation freshness (<= 0.40s)
-            obs_fresh = self.latest_session_state.get("obs_fresh", False)
+            obs_fresh = self.latest_session_state.get("obs_fresh") is True
             obs_age = now_mono - self.last_passenger_seen_mono_time
             if obs_age > self.limits.passenger_timeout_sec or not obs_fresh:
-                # Stale observation closes the gate!
                 self.is_gate_open = False
+                self.latest_cmd_vel = None
                 return False, "OBSERVATION_AGE_EXCEEDED" if obs_age > self.limits.passenger_timeout_sec else "OBSERVATION_STALE"
 
-        if not final_align:
             # 5. Lateral shoulder position validity check (never use stale e or e=0 fallback!)
-            if self.latest_session_state.get("position_valid", True) is False or self.latest_position_invalid:
+            if self.latest_session_state.get("position_valid") is not True or self.latest_position_invalid:
                 self.is_gate_open = False
                 self.latest_cmd_vel = None
                 return False, "INVALID_LATERAL_POSITION"
 
             # 6. Depth validity check (verified torso depth required!)
-            depth_proven = self.latest_session_state.get("depth_proven", False)
-            if not depth_proven or self.latest_depth_invalid:
+            if self.latest_session_state.get("depth_proven") is not True or self.latest_depth_invalid:
                 self.is_gate_open = False
                 self.latest_cmd_vel = None
                 return False, "DEGRADED_UNVERIFIED_DEPTH"
 
-            if not self.last_valid_observation.get("depth_valid", False):
+            if self.last_valid_observation.get("depth_valid") is not True:
                 self.is_gate_open = False
                 self.latest_cmd_vel = None
                 return False, "DEGRADED_UNVERIFIED_DEPTH"
 
-        # Stale/invalid recovery handling: if gate was closed, reopening requires a fresh command
+        # Stale/invalid recovery handling: if gate was closed, open now and require a fresh post-recovery cmd_vel
         if not self.is_gate_open:
             self.is_gate_open = True
             self.motion_gate_opened_mono_time = now_mono
             self.latest_cmd_vel = None
+            return False, "NO_CMD_VEL"
 
         # 6. Nav2 cmd_vel existence and arrival ordering
         if self.latest_cmd_vel is None:

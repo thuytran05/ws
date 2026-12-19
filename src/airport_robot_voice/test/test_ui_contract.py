@@ -8,6 +8,9 @@ import rclpy
 from ament_index_python.packages import get_package_share_directory
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
+from rclpy.parameter import Parameter
+
+PLACES_SIM_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config', 'places_sim.json')
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
@@ -32,8 +35,11 @@ def _spin_until(executor, predicate, timeout=5.0):
 
 
 def test_ui_catalog_idempotency_busy_guard_and_nlu_correlation(ros_ctx):
-    nav_node = NavCommandNode()
-    intent_node = IntentNode()
+    nav_node = NavCommandNode(parameter_overrides=[
+        Parameter('places_file', value=PLACES_SIM_PATH),
+        Parameter('admin_write_enabled', value=False),
+    ])
+    intent_node = IntentNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     client = Node('ui_test_client')
 
     qos_tl = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)

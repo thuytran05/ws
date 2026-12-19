@@ -34,6 +34,7 @@ def _lock_passenger(manager: PassengerLockManager, track_id: int = 1, near_edge:
         "torso_depth_m": depth_m,
         "depth_valid": True,
         "center_offset_x_norm": 0.85 if near_edge else 0.0,
+        "position_valid": True,
         "near_edge": near_edge,
         "keypoints": [[180.0, 150.0, 0.9]] * 17,
     }

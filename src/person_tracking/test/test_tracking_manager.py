@@ -62,6 +62,7 @@ def _create_mock_candidate(
         "torso_depth_m": depth_m,
         "depth_valid": depth_valid,
         "center_offset_x_norm": 0.0,
+        "position_valid": True,
         "near_edge": False,
         "keypoints": kps,
     }

@@ -18,7 +18,11 @@ import time
 import pytest
 
 import rclpy
+import os
 from rclpy.node import Node
+from rclpy.parameter import Parameter
+
+PLACES_SIM_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config', 'places_sim.json')
 from rclpy.action import ActionServer, GoalResponse, CancelResponse
 from nav2_msgs.action import ComputePathToPose, NavigateToPose
 from nav_msgs.msg import Path
@@ -149,7 +153,7 @@ def test_planner_chooses_shorter_path_when_first_candidate_is_longer(ros_context
     Xác nhận planner nhận cả 2 yêu cầu và đích cuối cùng được chọn là toilet_2.
     """
     mock_server = MockPlannerAndNavServer('test_p1_planner', 'test_p1_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_action_name = 'test_p1_planner'
     nav_node.nav_action_name = 'test_p1_nav'
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p1_planner')
@@ -186,7 +190,7 @@ def test_planner_chooses_second_candidate_when_first_candidate_is_unreachable(ro
     Xác nhận đích chọn toilet_2.
     """
     mock_server = MockPlannerAndNavServer('test_p2_planner', 'test_p2_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_action_name = 'test_p2_planner'
     nav_node.nav_action_name = 'test_p2_nav'
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p2_planner')
@@ -222,7 +226,7 @@ def test_planner_all_candidates_unreachable(ros_context):
     Xác nhận: Hệ thống báo FAILED NO_VALID_PATH và đưa trạng thái về IDLE.
     """
     mock_server = MockPlannerAndNavServer('test_p3_planner', 'test_p3_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_action_name = 'test_p3_planner'
     nav_node.nav_action_name = 'test_p3_nav'
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p3_planner')
@@ -264,7 +268,7 @@ def test_cancel_during_planner_resolving(ros_context):
     Xác nhận tiến trình chọn đường bị hủy ngay lập tức và trạng thái về IDLE.
     """
     mock_server = MockPlannerAndNavServer('test_p4_planner', 'test_p4_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p4_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p4_nav')
 
@@ -293,7 +297,7 @@ def test_planner_candidate_timeout_and_late_result_discarded(ros_context):
     Xác nhận: Hệ thống bỏ qua ứng viên 1, chọn toilet_2, và kết quả muộn của ứng viên 1 bị loại bỏ.
     """
     mock_server = MockPlannerAndNavServer('test_p5_planner', 'test_p5_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_timeout = 0.2  # Timeout ngắn để test nhanh
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p5_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p5_nav')
@@ -328,7 +332,7 @@ def test_planner_cancel_and_new_resolution_late_callback(ros_context):
     Callback cũ về muộn không được ghi vào phiên mới và không làm sai lệch current_idx.
     """
     mock_server = MockPlannerAndNavServer('test_p6_planner', 'test_p6_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p6_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p6_nav')
 
@@ -365,7 +369,7 @@ def test_replace_from_specific_target_to_category(ros_context):
     Xác nhận: Hệ thống chạy cùng logic chọn đường của planner để tìm toilet gần nhất.
     """
     mock_server = MockPlannerAndNavServer('test_p7_planner', 'test_p7_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p7_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p7_nav')
 
@@ -402,7 +406,7 @@ def test_planner_server_unavailable_reports_unavailability(ros_context):
     không tự tuyên bố đã chọn điểm gần nhất, không tự ý gửi goal Nav2, về IDLE và phát feedback PLANNER_UNAVAILABLE.
     """
     # Dùng action name không có server nào lắng nghe
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_action_name = 'nonexistent_planner_action'
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'nonexistent_planner_action')
 
@@ -463,7 +467,7 @@ def test_rviz_confirmed_plan_and_markers_match_winning_toilet_before_tts(ros_con
     from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 
     mock_server = MockPlannerAndNavServer('test_p9_planner', 'test_p9_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p9_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p9_nav')
 
@@ -480,8 +484,11 @@ def test_rviz_confirmed_plan_and_markers_match_winning_toilet_before_tts(ros_con
     def exec_with_plan_pub(gh):
         res = orig_exec(gh)
         if res.error_code == 0 and res.path.poses:
-            res.path.poses[-1].pose.position.x = float(gh.request.goal.pose.position.x)
-            res.path.poses[-1].pose.position.y = float(gh.request.goal.pose.position.y)
+            goal_p = PoseStamped()
+            goal_p.header = res.path.header
+            goal_p.pose.position.x = float(gh.request.goal.pose.position.x)
+            goal_p.pose.position.y = float(gh.request.goal.pose.position.y)
+            res.path.poses.append(goal_p)
             plan_pub.publish(res.path)
         return res
     mock_server._planner_server.register_execute_callback(exec_with_plan_pub)
@@ -609,7 +616,7 @@ def test_chosen_toilet_becomes_unavailable_before_dispatch(ros_context):
     (sau khi TTS hoàn thành), hệ thống phải báo lỗi rõ ràng, không gửi goal Nav2 và về IDLE.
     """
     mock_server = MockPlannerAndNavServer('test_p10_planner', 'test_p10_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p10_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p10_nav')
 
@@ -670,7 +677,7 @@ def test_pause_resume_and_cancel_during_toilet_resolving_and_announcing(ros_cont
     cho yêu cầu nhà vệ sinh; kiểm tra handle_status_request không báo 'None'.
     """
     mock_server = MockPlannerAndNavServer('test_p11_planner', 'test_p11_nav')
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p11_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p11_nav')
 
@@ -749,7 +756,7 @@ def test_late_joining_subscriber_sees_cleared_visuals_and_invalid_state_after_te
 
     mock_server._nav_server.register_execute_callback(hold_exec_nav)
 
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p12_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p12_nav')
 
@@ -852,7 +859,7 @@ def test_preview_path_cleared_when_navigating_starts_and_uniform_for_direct_targ
 
     mock_server._nav_server.register_execute_callback(hold_exec_nav)
 
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p13_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p13_nav')
 
@@ -999,7 +1006,7 @@ def test_toilet_to_gate_a3_and_gate_a3_to_toilet_transitions(ros_context):
 
     mock_server._nav_server.register_execute_callback(exec_nav_track)
 
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p14_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p14_nav')
 
@@ -1125,7 +1132,7 @@ def test_aborted_terminal_and_no_valid_path_reset_visuals(ros_context):
 
     mock_server._nav_server.register_execute_callback(abort_exec_nav)
 
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.planner_client = rclpy.action.ActionClient(nav_node, ComputePathToPose, 'test_p15_planner')
     nav_node.nav_client = rclpy.action.ActionClient(nav_node, NavigateToPose, 'test_p15_nav')
 

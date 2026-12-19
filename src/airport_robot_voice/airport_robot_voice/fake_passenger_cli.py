@@ -302,6 +302,7 @@ class FakePassengerController(Node):
                 'depth_valid': True,
                 'depth_proven': True,
                 'center_offset_x_norm': float(offset_x_norm),
+                'position_valid': True,
                 'near_edge': abs(offset_x_norm) > 0.70,
                 'bearing_optical_rad': float(bearing_rad),
                 'keypoints': [[cx, 200.0, 0.9]] * 17,

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unit tests kiểm tra tính hợp lệ của cơ sở dữ liệu places.json và intents.json.
+Unit tests kiểm tra tính hợp lệ của danh mục mô phỏng (places_sim.json), danh mục bản đồ thật (places.json - 22_10_c7) và intents.json.
 """
 
 import json
@@ -10,6 +10,17 @@ import pytest
 
 @pytest.fixture(scope="module")
 def places_data():
+    """Danh mục địa điểm mô phỏng (places_sim.json) dùng cho test đa cổng/đa toilet và dịch vụ offline."""
+    cur_dir = os.path.dirname(os.path.abspath(__file__))
+    pkg_dir = os.path.dirname(cur_dir)
+    places_file = os.path.join(pkg_dir, 'config', 'places_sim.json')
+    with open(places_file, 'r', encoding='utf-8') as f:
+        return json.load(f)
+
+
+@pytest.fixture(scope="module")
+def real_places_data():
+    """Danh mục địa điểm vận hành bản đồ thật 22_10_c7 (places.json)."""
     cur_dir = os.path.dirname(os.path.abspath(__file__))
     pkg_dir = os.path.dirname(cur_dir)
     places_file = os.path.join(pkg_dir, 'config', 'places.json')
@@ -95,3 +106,26 @@ class TestIntentsSchema:
 
         assert 'replace_target' in intents
         assert intents['replace_target']['action'] == 'replace'
+
+
+class TestRealMapPlacesSchema:
+    def test_real_map_22_10_c7_catalog_schema(self, real_places_data):
+        assert real_places_data.get('map_id') == '22_10_c7'
+        places = real_places_data['places']
+        for pid in ['info_desk', 'checkin', 'gate_b1', 'gate_b2', 'gate_b3', 'toilet_1']:
+            assert pid in places, f"Thiếu địa điểm {pid} trong places.json (22_10_c7)"
+            assert places[pid]['enabled'] is True
+            assert places[pid]['frame_id'] == 'map'
+            assert isinstance(places[pid]['x'], (int, float))
+            assert isinstance(places[pid]['y'], (int, float))
+            assert isinstance(places[pid]['yaw'], (int, float))
+
+    def test_real_map_no_duplicate_aliases(self, real_places_data):
+        alias_to_place = {}
+        for key, p in real_places_data['places'].items():
+            for a in [key, p.get('name', '')] + p.get('aliases', []):
+                a_clean = str(a).lower().strip()
+                if a_clean:
+                    if a_clean in alias_to_place and alias_to_place[a_clean] != key:
+                        pytest.fail(f"Alias '{a_clean}' bị trùng giữa {alias_to_place[a_clean]} và {key}")
+                    alias_to_place[a_clean] = key

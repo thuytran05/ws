@@ -129,6 +129,7 @@ class FakeWorldObserver(Node):
             'depth_valid': True,
             'depth_proven': True,
             'center_offset_x_norm': 0.0,
+            'position_valid': True,
             'near_edge': False,
             'keypoints': [[320.0, 200.0, 0.9]] * 17,
         }

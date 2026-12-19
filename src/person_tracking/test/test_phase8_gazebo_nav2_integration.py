@@ -200,6 +200,7 @@ class MockObservationPublisher(Node):
                     "torso_depth_m": dist_m,
                     "depth_valid": depth_valid,
                     "center_offset_x_norm": offset_x,
+                    "position_valid": True,
                     "near_edge": near_edge,
                     "confidence": 0.95,
                     "bbox_xyxy": [100, 100, 200, 300],
@@ -311,6 +312,7 @@ def test_phase8_t09_normal_escort_pass_through():
             "person_track_id": 1,
             "person_distance_m": 1.5,
             "depth_proven": True,
+            "position_valid": True,
             "obs_fresh": True,
             "source_session_id": "src-sim-1",
         }, now_mono=time.monotonic())
@@ -336,6 +338,7 @@ def test_phase8_t09_normal_escort_pass_through():
                 "person_track_id": 1,
                 "person_distance_m": 1.5,
                 "depth_proven": True,
+                "position_valid": True,
                 "obs_fresh": True,
                 "source_session_id": "src-sim-1",
             }, now_mono=time.monotonic())
@@ -367,11 +370,11 @@ def test_phase8_t10_distance_scaling_and_hysteresis_stop():
     # Start NAVIGATING at 2.0m
     guard.update_session_state({
         "schema_version": "1.0", "session_id": "s1", "state": "NAVIGATING", "locked": True,
-        "person_track_id": 1, "person_distance_m": 2.0, "depth_proven": True, "obs_fresh": True
+        "person_track_id": 1, "person_distance_m": 2.0, "depth_proven": True, "obs_fresh": True, "position_valid": True
     }, now_mono=t)
     guard.update_observation({
         "schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1",
-        "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.0, "depth_valid": True, "center_offset_x_norm": 0.0}]
+        "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.0, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]
     }, now_mono=t)
     guard.update_cmd_vel(0.40, 0.0, 0.10, now_mono=t + 0.01)
 
@@ -380,15 +383,15 @@ def test_phase8_t10_distance_scaling_and_hysteresis_stop():
     assert pytest.approx(vx, 0.01) == 0.40
 
     # 2. At 2.25m: linear scale 0.50 -> vx = 0.20
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 2.25, "depth_proven": True, "obs_fresh": True}, now_mono=t + 0.05)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 50_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.25, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=t + 0.05)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 2.25, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t + 0.05)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 50_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.25, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=t + 0.05)
     guard.update_cmd_vel(0.40, 0.0, 0.10, now_mono=t + 0.06)
     vx, _, _, _ = guard.process_velocity(now_mono=t + 0.07)
     assert pytest.approx(vx, 0.01) == 0.20
 
     # 3. At 2.6m: exceeds 2.5m stop threshold -> complete stop (vx=0, wz=0, NO yawing!)
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 2.6, "depth_proven": True, "obs_fresh": True}, now_mono=t + 0.10)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 100_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.6, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=t + 0.10)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 2.6, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t + 0.10)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 100_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.6, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=t + 0.10)
     guard.update_cmd_vel(0.40, 0.0, 0.20, now_mono=t + 0.11)
     vx, vy, wz, reason = guard.process_velocity(now_mono=t + 0.12)
     assert vx == 0.0
@@ -400,8 +403,8 @@ def test_phase8_t11_close_passenger_safety():
     """T11: Passenger < 1.2m maintains Nav2 speed, never accelerates beyond input, never reverses."""
     guard = VelocityGuard()
     t = 100.0
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 0.9, "depth_proven": True, "obs_fresh": True}, now_mono=t)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 0.9, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=t)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 0.9, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 0.9, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=t)
     guard.update_cmd_vel(0.25, 0.0, 0.0, now_mono=t + 0.01)
 
     vx, _, _, _ = guard.process_velocity(now_mono=t + 0.02)
@@ -419,23 +422,23 @@ def test_phase8_t12_rear_camera_yaw_trimming_and_conflict():
     """
     guard = VelocityGuard()
     t = 100.0
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.6, "depth_proven": True, "obs_fresh": True}, now_mono=t)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.6, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t)
 
     # 1. Target on right (offset = +0.40) -> CW trim (wz < 0)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.40}]}, now_mono=t)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.40, "position_valid": True}]}, now_mono=t)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=t + 0.01)
     _, _, wz, _ = guard.process_velocity(now_mono=t + 0.02)
     assert wz < 0.0  # CW
 
     # 2. Target on left (offset = -0.40) -> CCW trim (wz > 0)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 50_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": -0.40}]}, now_mono=t + 0.05)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 50_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": -0.40, "position_valid": True}]}, now_mono=t + 0.05)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=t + 0.06)
     _, _, wz_left, _ = guard.process_velocity(now_mono=t + 0.07)
     assert wz_left > 0.0  # CCW
 
     # 3. Conflict resolution at right edge (offset = +0.80, near_edge=True)
     # Nav2 commands turning CCW (angular_z = +0.20) away from target -> conflict stop!
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 100_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.80, "near_edge": True}]}, now_mono=t + 0.10)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 100_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.80, "position_valid": True, "near_edge": True}]}, now_mono=t + 0.10)
     guard.update_cmd_vel(0.30, 0.0, 0.20, now_mono=t + 0.11)
     vx, _, wz_conflict, reason = guard.process_velocity(now_mono=t + 0.12)
     assert vx == 0.0
@@ -451,8 +454,8 @@ def test_phase8_t14_t15_loss_grace_and_abort_with_mock_voice_cancel():
     t = 100.0
 
     # 1. Normal active motion
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True}, now_mono=t)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=t)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=t)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=t + 0.01)
     vx, _, _, _ = guard.process_velocity(now_mono=t + 0.02)
     assert vx == 0.30
@@ -465,7 +468,7 @@ def test_phase8_t14_t15_loss_grace_and_abort_with_mock_voice_cancel():
 
     # 3. Prolonged loss at t + 1.25s (> 1.20s abort): Guard clamps to zero
     # Keep session heartbeat fresh so observation timeout is isolated
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True}, now_mono=t + 1.20)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t + 1.20)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=t + 1.24)
     vx, _, _, reason = guard.process_velocity(now_mono=t + 1.25)
     assert vx == 0.0
@@ -479,7 +482,7 @@ def test_phase8_t16_voice_unresponsive_independent_zero():
 
     # FSM state switches to WAITING_FOR_PASSENGER or ABORTING
     guard.update_session_state({"session_id": "s1", "state": "ABORTING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": False}, now_mono=t)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=t)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=t)
 
     # Nav2 continues sending non-zero velocity commands
     for i in range(5):
@@ -511,7 +514,7 @@ def test_phase8_t23_collision_monitor_priority_over_guard():
         scan_pub.publish_scan(min_range=5.0)
         guard.guard.update_session_state({
             "schema_version": "1.0", "session_id": "s1", "state": "NAVIGATING", "locked": True,
-            "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True,
+            "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True,
             "source_session_id": "src-sim-1",
         }, now_mono=time.monotonic())
 
@@ -524,7 +527,7 @@ def test_phase8_t23_collision_monitor_priority_over_guard():
             sec += 1
             guard.guard.update_session_state({
                 "schema_version": "1.0", "session_id": "s1", "state": "NAVIGATING", "locked": True,
-                "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True,
+                "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True,
                 "source_session_id": "src-sim-1",
             }, now_mono=time.monotonic())
             obs_pub.publish_obs(track_id=1, dist_m=1.5, offset_x=0.0, depth_valid=True, stamp_sec=sec)
@@ -544,7 +547,7 @@ def test_phase8_t23_collision_monitor_priority_over_guard():
             sec += 1
             guard.guard.update_session_state({
                 "schema_version": "1.0", "session_id": "s1", "state": "NAVIGATING", "locked": True,
-                "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True,
+                "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True,
                 "source_session_id": "src-sim-1",
             }, now_mono=time.monotonic())
             obs_pub.publish_obs(track_id=1, dist_m=1.5, offset_x=0.0, depth_valid=True, stamp_sec=sec)
@@ -581,8 +584,8 @@ def test_phase8_t22_guard_process_termination_watchdog():
         all_nodes = [guard, watchdog, cm, listener]
 
         # Put into NAVIGATING
-        guard.guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True}, now_mono=time.monotonic())
-        guard.guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "s1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=time.monotonic())
+        guard.guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=time.monotonic())
+        guard.guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "s1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=time.monotonic())
 
         cmd = Twist()
         cmd.linear.x = 0.30
@@ -617,8 +620,8 @@ def test_phase8_t33_clock_pause_monotonic_watchdog():
     """
     guard = VelocityGuard()
     mono_t = 100.0
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True}, now_mono=mono_t)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "s1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=mono_t)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=mono_t)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "s1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=mono_t)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=mono_t + 0.01)
 
     # Moving at t + 0.05
@@ -635,8 +638,8 @@ def test_phase8_t35_mecanum_lateral_stability():
     """T35: Mecanum robot does not drift laterally: linear.y is strictly 0.0 across all outputs."""
     guard = VelocityGuard()
     t = 100.0
-    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True}, now_mono=t)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "s1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0}]}, now_mono=t)
+    guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.5, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "s1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.5, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=t)
 
     # Nav2 requests lateral velocity linear.y = 0.25 m/s
     guard.update_cmd_vel(linear_x=0.30, linear_y=0.25, angular_z=0.0, now_mono=t + 0.01)

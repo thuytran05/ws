@@ -2,6 +2,7 @@
 # Phase 9 Escort Tracking Integration Test Suite for airport_robot_voice
 
 import json
+import os
 import time
 import uuid
 import threading
@@ -12,7 +13,10 @@ from rclpy.node import Node
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.action import ActionServer, ActionClient, GoalResponse, CancelResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
+
+PLACES_SIM_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config', 'places_sim.json')
 
 from nav2_msgs.action import NavigateToPose
 from action_msgs.msg import GoalStatus
@@ -100,7 +104,7 @@ class Phase9TestHarness:
     def __init__(self, action_name, enable_escort=True):
         self.action_name = action_name
         self.server = ControllableNavServer(action_name)
-        self.nav_node = NavCommandNode()
+        self.nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
         self.nav_node.enable_escort = enable_escort
         self.nav_node.nav_action_name = action_name
         self.nav_node.nav_client = ActionClient(
@@ -169,7 +173,8 @@ class Phase9TestHarness:
 
     def send_session_state(self, session_id="sess-001", locked=True, state="LOCKED_WAIT_DESTINATION",
                            obs_fresh=True, reason_code="HAND_RAISE_HELD_NEAREST", age_offset=0.0,
-                           sequence_num=None, custom_stamp=None, update_mono=True):
+                           sequence_num=None, custom_stamp=None, update_mono=True,
+                           depth_proven=True, position_valid=True):
         now = self.nav_node.get_clock().now().to_msg()
         if sequence_num is None:
             self._session_seq += 1
@@ -196,8 +201,9 @@ class Phase9TestHarness:
             "state": state,
             "locked": locked,
             "person_track_id": 3,
-            "person_distance_m": 1.45,
-            "depth_proven": True,
+            "person_distance_m": 1.45 if depth_proven else None,
+            "depth_proven": depth_proven,
+            "position_valid": position_valid,
             "confidence": 0.95,
             "reason_code": reason_code,
             "source_session_id": "src-01"

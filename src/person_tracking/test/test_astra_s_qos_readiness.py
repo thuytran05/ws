@@ -72,6 +72,7 @@ def test_camera_readiness_gate_blocks_lock_and_velocity_guard():
             "depth_valid": True,
             "torso_depth_m": 1.5,
             "center_offset_x_norm": 0.0,
+            "position_valid": True,
         }],
     }, now_mono=t + 0.05)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=t + 0.06)

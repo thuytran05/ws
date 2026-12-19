@@ -106,6 +106,7 @@ class RosRuntimeTestDriver(Node):
             "torso_depth_m": dist_m,
             "depth_valid": True,
             "center_offset_x_norm": 0.0,
+            "position_valid": True,
             "near_edge": False,
             "keypoints": [[320.0, 200.0, 0.9]] * 17,
         }

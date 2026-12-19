@@ -228,7 +228,7 @@ class TestSttNodeOfflineProcessing:
 
             # Kiểm tra tiếp qua NLU
             share = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config')
-            nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places.json'))
+            nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places_sim.json'))
             nlu_res = nlu.process(combined_text)
             assert nlu_res.get('intent') == 'thanks'
             stt.destroy_node()
@@ -635,7 +635,7 @@ class TestFasterWhisperNodeIntegration:
                 stt.wav_loop()
                 assert len(published) == 1
                 share = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config')
-                nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places.json'))
+                nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places_sim.json'))
                 r = nlu.process(published[0])
                 assert r['intent'] == 'ask_time'
         finally:
@@ -646,7 +646,7 @@ class TestFasterWhisperNodeIntegration:
     def test_nlu_accepts_faster_whisper_target_and_cancel_variants(self):
         """Xác minh các câu đích của Faster-Whisper (kể cả 'A ba', dấu câu) và lệnh hủy giữ nguyên ngữ nghĩa."""
         share = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config')
-        nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places.json'))
+        nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places_sim.json'))
 
         r_time = nlu.process('Mấy giờ rồi đấy?')
         assert r_time['intent'] == 'ask_time'
@@ -897,7 +897,7 @@ class TestStandardizedDefaultsAndAntiEcho:
     def test_nlu_all_required_keywords_and_gate_variants(self):
         """Kiểm tra đủ bộ từ khóa: A3, A4, B2, nhà vệ sinh, dừng lại, đi tiếp, đổi đích, hủy chuyến."""
         share = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config')
-        nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places.json'))
+        nlu = NluEngine(os.path.join(share, 'intents.json'), os.path.join(share, 'places_sim.json'))
 
         cases = [
             ('Dẫn tôi đến cổng A3', 'navigate', 'gate_a3', 'gate'),

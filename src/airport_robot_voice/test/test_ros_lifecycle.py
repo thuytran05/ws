@@ -11,7 +11,11 @@ import time
 import pytest
 
 import rclpy
+import os
 from rclpy.node import Node
+from rclpy.parameter import Parameter
+
+PLACES_SIM_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config', 'places_sim.json')
 from rclpy.action import ActionServer, ActionClient, GoalResponse, CancelResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
@@ -94,7 +98,7 @@ class NavTestHarness:
     def __init__(self, action_name):
         self.action_name = action_name
         self.server = ControllableNavServer(action_name)
-        self.nav_node = NavCommandNode()
+        self.nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
         self.nav_node.nav_action_name = action_name
         self.nav_node.nav_client = ActionClient(
             self.nav_node, NavigateToPose, action_name, callback_group=self.server.cbg)
@@ -129,7 +133,7 @@ class NavTestHarness:
             return orig_fb(event, status, message)
         self.nav_node.publish_feedback = mock_fb
 
-        self.intent_node = IntentNode()
+        self.intent_node = IntentNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
         self.intent_node.nav_timeout = 10.0
         self.text_pub = self.server.create_publisher(String, '/voice/text', 10)
 
@@ -1170,10 +1174,10 @@ def test_heartbeat_with_sim_time_and_no_clock(ros_context):
     - Phân luồng câu hỏi dẫn đường sang action 'navigate' chính xác thay vì fallback trả lời offline.
     """
     from rclpy.parameter import Parameter
-    nav_node = NavCommandNode()
+    nav_node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     nav_node.set_parameters([Parameter('use_sim_time', Parameter.Type.BOOL, True)])
 
-    intent_node = IntentNode()
+    intent_node = IntentNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     intent_node.set_parameters([Parameter('use_sim_time', Parameter.Type.BOOL, True)])
     intent_node.nav_timeout = 3.0
 
@@ -1322,7 +1326,7 @@ def test_delayed_cancel_terminal_result_statuses(ros_context):
     - Khôi phục (Recovery): Lệnh hủy trong IDLE xóa sạch attempt chưa giải quyết và đưa hệ thống về trạng thái sẵn sàng.
     - Cô lập attempt cũ trong cùng mission: Callback của attempt cũ (att_old != att_current) không thay đổi mission, không đổi đích, không kích hoạt pending replace.
     """
-    node = NavCommandNode()
+    node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     try:
         class MockFuture:
             def __init__(self, status=None, exc=None):
@@ -1453,7 +1457,7 @@ def test_unconfirmed_attempts_multi_cancel_and_gate(ros_context):
     - Thử gửi goal mới, resume, replace: đều bị chặn, số attempt chưa xác minh không đổi.
     - Số goal thực sự gửi tới Nav2 không tăng.
     """
-    node = NavCommandNode()
+    node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     try:
         class MockGoalHandle:
             def __init__(self, accepted=True):
@@ -1554,7 +1558,7 @@ def test_cancel_acceptance_rejection_and_multi_attempt_terminal(ros_context):
     - Khi có 2 attempt cùng chưa xác minh: 1 cái terminal CANCELED nhưng cái kia chưa xong -> gate VẪN ĐÓNG.
       Chỉ mở gate khi TẤT CẢ attempt đều đã confirm.
     """
-    node = NavCommandNode()
+    node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     try:
         spoken = []
         node.say = lambda t, s=None, m=None: spoken.append(t)
@@ -1652,7 +1656,7 @@ def test_old_attempt_reject_callback_same_mission_does_not_affect_current_attemp
     - att_2 vẫn tiếp tục NAVIGATING, không bị đổi sang IDLE, không gọi pending replace nhầm.
     - Số attempt chưa xác minh giảm cho att_1, att_2 vẫn chưa xác minh cho tới khi hoàn tất.
     """
-    node = NavCommandNode()
+    node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     try:
         spoken = []
         node.say = lambda t, s=None, m=None: spoken.append(t)
@@ -1727,7 +1731,7 @@ def test_confirmed_terminal_attempt_not_reverted_by_late_unknown_or_repeated_can
     không được làm attempt trở lại chưa xác minh.
     Kiểm tra cả các callback lặp do người dùng gửi "hủy chuyến" nhiều lần.
     """
-    node = NavCommandNode()
+    node = NavCommandNode(parameter_overrides=[Parameter('places_file', value=PLACES_SIM_PATH)])
     try:
         spoken = []
         node.say = lambda t, s=None, m=None: spoken.append(t)

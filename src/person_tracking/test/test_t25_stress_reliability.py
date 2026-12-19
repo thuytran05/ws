@@ -64,6 +64,7 @@ def _make_candidate(
         "torso_depth_m": depth_m,
         "depth_valid": depth_valid,
         "center_offset_x_norm": center_offset_x_norm,
+        "position_valid": True,
         "near_edge": near_edge,
         "keypoints": kps,
     }
@@ -92,6 +93,7 @@ def _make_session_state(
         "person_track_id": track_id,
         "person_distance_m": dist_m,
         "depth_proven": True,
+        "position_valid": True,
         "confidence": 0.95,
         "reason_code": "NORMAL",
         "source_session_id": source_session_id,

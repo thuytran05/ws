@@ -30,6 +30,7 @@ from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CameraInfo
 from std_msgs.msg import String
+from std_srvs.srv import Trigger
 from tf2_ros import StaticTransformBroadcaster
 
 from person_tracking.debug_visualization import DebugOverlayContext, DebugVisualizer
@@ -957,12 +958,23 @@ def test_nav2_localization_gate_waits_for_tf_then_starts_with_retry():
         # First attempt returns False (transient failure), second returns True
         res.success = len(calls) >= 2
         return res
+    is_active_name = "/test_lifecycle_mgr_gate/is_active"
+    def _is_active_cb(req, res):
+        res.success = len(calls) >= 2
+        res.message = "active" if res.success else "inactive"
+        return res
     srv_node.create_service(ManageLifecycleNodes, srv_name, _cb)
+    srv_node.create_service(Trigger, is_active_name, _is_active_cb)
 
-    gate_node = Nav2LocalizationGateNode()
-    gate_node.service_name = srv_name
-    gate_node.cli = gate_node.create_client(ManageLifecycleNodes, srv_name)
-    gate_node.retry_interval_sec = 0.15
+    gate_node = Nav2LocalizationGateNode(
+        parameter_overrides=[
+            Parameter("lifecycle_manager_service", value=srv_name),
+            Parameter("is_active_service", value=is_active_name),
+            Parameter("poll_period_sec", value=0.1),
+            Parameter("retry_interval_sec", value=0.15),
+            Parameter("required_consecutive_tf_checks", value=2),
+        ]
+    )
 
     tf_node = rclpy.create_node("mock_amcl_tf_pub")
     broadcaster = StaticTransformBroadcaster(tf_node)

@@ -19,7 +19,8 @@ def engine():
     cfg_dir = os.path.join(pkg_dir, 'config')
 
     intents_file = os.path.join(cfg_dir, 'intents.json')
-    places_file = os.path.join(cfg_dir, 'places.json')
+    # Bộ test NLU mô phỏng dùng danh mục places_sim.json (bản đồ thật 22_10_c7 được test riêng ở test_places_22_10_c7.py)
+    places_file = os.path.join(cfg_dir, 'places_sim.json')
     return NluEngine(intents_file, places_file)
 
 

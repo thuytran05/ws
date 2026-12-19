@@ -59,6 +59,7 @@ def _make_navigating_session(
         "person_track_id": track_id,
         "person_distance_m": dist_m,
         "depth_proven": depth_proven,
+        "position_valid": True,
         "obs_fresh": obs_fresh,
         "source_session_id": source_session_id,
         "goal_attempt_id": goal_attempt_id,
@@ -90,6 +91,7 @@ def _make_observation(
                 "torso_depth_m": depth_m,
                 "depth_valid": depth_valid,
                 "center_offset_x_norm": offset_x_norm,
+                "position_valid": True,
                 "near_edge": near_edge,
             }
         ],

@@ -31,8 +31,8 @@ from airport_robot_voice.nlu import NluEngine
 
 
 class IntentNode(Node):
-    def __init__(self):
-        super().__init__('intent_node')
+    def __init__(self, **kwargs):
+        super().__init__('intent_node', **kwargs)
 
         # Tìm thư mục config chuẩn qua ament_index_python
         try:

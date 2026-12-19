@@ -180,6 +180,7 @@ def test_node_pipeline_far_to_depth_loss_to_recovery_and_rgb_loss():
             "torso_depth_m": 2.25,
             "depth_valid": True,
             "center_offset_x_norm": 0.0,
+            "position_valid": True,
             "near_edge": False,
         }
         for _ in range(4):
@@ -214,11 +215,12 @@ def test_node_pipeline_far_to_depth_loss_to_recovery_and_rgb_loss():
             send_cmd(0.30, 0.0)
             time.sleep(0.06)
 
-        # Must NEVER speed up to 0.30 m/s, must stop (0.0), and session must remain NAVIGATING
+        # Must NEVER speed up to 0.30 m/s, must stop (0.0), and after >0.40s prolonged depth loss
+        # transitions cleanly to WAITING_FOR_PASSENGER (does not stay NAVIGATING indefinitely, does not abort before 1.20s)
         assert max(vx for vx, _ in guarded_cmds) < 0.22
         assert guarded_cmds[-1][0] == pytest.approx(0.0, abs=1e-6)
-        assert guard_reasons[-1] in ("DEGRADED_UNVERIFIED_DEPTH", "OBSERVATION_AGE_EXCEEDED")
-        assert sessions[-1]["state"] == "NAVIGATING"
+        assert guard_reasons[-1] in ("DEGRADED_UNVERIFIED_DEPTH", "OBSERVATION_AGE_EXCEEDED", "GATE_CLOSED_WAITING_FOR_PASSENGER")
+        assert sessions[-1]["state"] == "WAITING_FOR_PASSENGER"
         assert sessions[-1]["depth_proven"] is False
         assert sessions[-1]["person_distance_m"] is None
 

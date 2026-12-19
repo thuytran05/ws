@@ -312,11 +312,12 @@ def test_near_edge_geometry_cases_f3_and_fsm_safety():
     mgr.locked_source_session_id = "src1"
     mgr.current_source_session_id = "src1"
     mgr.last_locked_passenger_seen_mono_time = 1.0
+    mgr.last_valid_control_obs_mono_time = 1.0
     # Return to center clears last_locked_passenger_near_edge
     mgr.process_observation({
         "stamp": {"sec": 1, "nanosec": 0},
         "source_session_id": "src1",
-        "candidates": [{"track_id": 3, "is_confirmed": True, "is_ambiguous": False, "near_edge": False, "confidence": 0.9, "depth_valid": True, "torso_depth_m": 1.5}],
+        "candidates": [{"track_id": 3, "is_confirmed": True, "is_ambiguous": False, "near_edge": False, "confidence": 0.9, "depth_valid": True, "torso_depth_m": 1.5, "position_valid": True, "center_offset_x_norm": 0.0}],
         "lost_track_ids": [],
     }, current_time_sec=1.0)
     assert mgr.last_locked_passenger_near_edge is False
@@ -324,7 +325,7 @@ def test_near_edge_geometry_cases_f3_and_fsm_safety():
     mgr.process_observation({
         "stamp": {"sec": 1, "nanosec": 100_000_000},
         "source_session_id": "src1",
-        "candidates": [{"track_id": 3, "is_confirmed": True, "is_ambiguous": False, "near_edge": True, "confidence": 0.9, "depth_valid": True, "torso_depth_m": 1.5}],
+        "candidates": [{"track_id": 3, "is_confirmed": True, "is_ambiguous": False, "near_edge": True, "confidence": 0.9, "depth_valid": True, "torso_depth_m": 1.5, "position_valid": True, "center_offset_x_norm": 0.80}],
         "lost_track_ids": [],
     }, current_time_sec=1.1)
     assert mgr.last_locked_passenger_near_edge is True

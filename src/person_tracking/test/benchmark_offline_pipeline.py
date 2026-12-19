@@ -67,6 +67,7 @@ def serialize_observation(obs: MultiPersonObservation) -> str:
             "torso_depth_m": p.torso_depth_m,
             "depth_valid": p.depth_valid,
             "center_offset_x_norm": p.center_offset_x_norm,
+            "position_valid": p.position_valid,
             "near_edge": p.near_edge,
             "keypoints": p.keypoints,
             "bearing_optical_rad": getattr(p, 'bearing_optical_rad', None),

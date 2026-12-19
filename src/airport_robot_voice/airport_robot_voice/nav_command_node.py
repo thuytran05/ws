@@ -87,8 +87,8 @@ class GoalAttemptRecord:
 
 
 class NavCommandNode(Node):
-    def __init__(self):
-        super().__init__('nav_command_node')
+    def __init__(self, **kwargs):
+        super().__init__('nav_command_node', **kwargs)
 
         share = os.path.join(os.path.dirname(__file__), '..', 'config')
         try:
@@ -1844,6 +1844,22 @@ class NavCommandNode(Node):
         if not obs_fresh:
             return False, "OBSERVATION_STALE", "Mục tiêu bị mất dấu trước khi khởi hành, vui lòng giơ tay nhận diện lại."
 
+        depth_proven = self._latest_session_state.get('depth_proven') is True
+        person_dist = self._latest_session_state.get('person_distance_m')
+        dist_ok = (
+            depth_proven
+            and person_dist is not None
+            and not isinstance(person_dist, bool)
+            and isinstance(person_dist, (int, float))
+            and math.isfinite(person_dist)
+            and float(person_dist) > 0.0
+        )
+        if not dist_ok:
+            return False, "DEPTH_NOT_PROVEN", "Chưa đo được khoảng cách hợp lệ tới hành khách, vui lòng đứng rõ trước camera."
+
+        if self._latest_session_state.get('position_valid') is not True:
+            return False, "POSITION_INVALID", "Chưa xác định được vị trí khung xương hợp lệ của hành khách, vui lòng đứng rõ trước camera."
+
         if self.has_unresolved_goals() or self._unconfirmed_terminal:
             return False, "UNRESOLVED_GOALS_PENDING", "Chưa xác nhận được chuyến đi cũ đã kết thúc."
 
@@ -1879,6 +1895,19 @@ class NavCommandNode(Node):
         if not bool(self._latest_session_state.get('locked', False)):
             return False
         if not bool(self._latest_session_state.get('obs_fresh', False)):
+            return False
+        if self._latest_session_state.get('depth_proven') is not True:
+            return False
+        person_dist = self._latest_session_state.get('person_distance_m')
+        if (
+            person_dist is None
+            or isinstance(person_dist, bool)
+            or not isinstance(person_dist, (int, float))
+            or not math.isfinite(person_dist)
+            or float(person_dist) <= 0.0
+        ):
+            return False
+        if self._latest_session_state.get('position_valid') is not True:
             return False
         state = str(self._latest_session_state.get('state', '')).upper()
         if state in ('ABORTING', 'FAULT', 'IDLE', 'WAITING_FOR_PASSENGER'):

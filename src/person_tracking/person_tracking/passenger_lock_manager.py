@@ -107,6 +107,7 @@ class PassengerLockManager:
         # 2) last_locked_passenger_seen_mono_time: when the LOCKED passenger was specifically seen
         self.last_locked_passenger_stamp: Dict[str, int] = {"sec": 0, "nanosec": 0}
         self.last_locked_passenger_seen_mono_time: float = 0.0
+        self.last_valid_control_obs_mono_time: float = 0.0
         self.last_locked_passenger_near_edge: bool = False
 
         # Source session tracking for isolating replay/switch
@@ -132,6 +133,7 @@ class PassengerLockManager:
         self.locked_confidence = 0.0
         self.reason_code = reason
         self.last_locked_passenger_seen_mono_time = 0.0
+        self.last_valid_control_obs_mono_time = 0.0
         self.last_locked_passenger_stamp = {"sec": 0, "nanosec": 0}
         self.last_locked_passenger_near_edge = False
         self.bound_mission_id = None
@@ -143,33 +145,31 @@ class PassengerLockManager:
 
     @staticmethod
     def _has_valid_distance(cand: dict) -> bool:
-        """Return True iff candidate has valid, proven, finite positive torso depth."""
-        if not cand.get("depth_valid", False):
+        """Return True iff candidate explicitly proves valid, finite positive torso depth."""
+        if cand.get("depth_valid") is not True:
             return False
         depth = cand.get("torso_depth_m")
         return (
             depth is not None
-            and isinstance(depth, (int, float))
             and not isinstance(depth, bool)
+            and isinstance(depth, (int, float))
             and math.isfinite(depth)
-            and depth > 0.0
+            and float(depth) > 0.0
         )
 
     @staticmethod
     def _has_valid_position(cand: dict) -> bool:
-        """Return True iff candidate lateral position (shoulder offset) is valid."""
-        if cand.get("position_valid") is False:
+        """Return True iff candidate explicitly proves valid lateral offset in [-1.0, 1.0]."""
+        if cand.get("position_valid") is not True:
             return False
-        if "center_offset_x_norm" in cand:
-            off = cand.get("center_offset_x_norm")
-            if (
-                off is None
-                or isinstance(off, bool)
-                or not isinstance(off, (int, float))
-                or not math.isfinite(off)
-            ):
-                return False
-        return True
+        off = cand.get("center_offset_x_norm")
+        return (
+            off is not None
+            and not isinstance(off, bool)
+            and isinstance(off, (int, float))
+            and math.isfinite(off)
+            and -1.0 <= float(off) <= 1.0
+        )
 
     def is_hand_raised(self, keypoints: List[List[float]]) -> bool:
         """Check if left or right wrist is vertically higher than corresponding shoulder."""
@@ -197,10 +197,7 @@ class PassengerLockManager:
         return left_raised or right_raised
 
     def is_observation_fresh(self, current_time_sec: float) -> bool:
-        """Check if observation is fresh (< 0.40s).
-        
-        If locked, both observation stream and locked passenger must be fresh!
-        """
+        """Check if observation stream and locked passenger visibility are fresh (<= 0.40s)."""
         if self.last_observation_mono_time <= 0.0:
             return False
         stream_age = current_time_sec - self.last_observation_mono_time
@@ -214,8 +211,20 @@ class PassengerLockManager:
                 return False
         return True
 
+    def is_control_observation_fresh(self, current_time_sec: float) -> bool:
+        """Return True iff locked passenger has fresh, valid lateral position and torso depth."""
+        if not self.is_observation_fresh(current_time_sec):
+            return False
+        if not self.locked:
+            return False
+        if not self.locked_position_valid or not self.locked_depth_proven or self.locked_distance_m is None:
+            return False
+        if self.last_valid_control_obs_mono_time <= 0.0:
+            return False
+        return (current_time_sec - self.last_valid_control_obs_mono_time) <= self.visibility_stop_sec
+
     def _update_watchdog(self, current_time_sec: float):
-        """Evaluate timeouts and trigger FSM transitions according to project thresholds."""
+        """Evaluate timeouts for visibility AND valid control data according to project thresholds."""
         if not self.locked:
             return
 
@@ -235,19 +244,34 @@ class PassengerLockManager:
                 self.reason_code = "OBSERVATION_STALE_WAIT"
                 return
 
-        # Check locked passenger unseen duration
+        # Distinguish raw RGB track visibility from valid control data (position + depth)
         if self.last_locked_passenger_seen_mono_time > 0.0:
             unseen_sec = current_time_sec - self.last_locked_passenger_seen_mono_time
         else:
             unseen_sec = 999.0
 
+        if self.last_valid_control_obs_mono_time > 0.0:
+            control_invalid_sec = current_time_sec - self.last_valid_control_obs_mono_time
+        else:
+            control_invalid_sec = 999.0
+
         if self.state == TrackingState.NAVIGATING:
             if unseen_sec >= self.visibility_abort_sec:
                 self.state = TrackingState.ABORTING
                 self.reason_code = "VISIBILITY_TIMEOUT_ABORT"
+            elif control_invalid_sec >= self.visibility_abort_sec:
+                self.state = TrackingState.ABORTING
+                self.reason_code = "CONTROL_DATA_TIMEOUT_ABORT"
             elif unseen_sec >= self.visibility_stop_sec:
                 self.state = TrackingState.WAITING_FOR_PASSENGER
                 self.reason_code = "VISIBILITY_TIMEOUT_STOP"
+            elif control_invalid_sec >= self.visibility_stop_sec:
+                self.state = TrackingState.WAITING_FOR_PASSENGER
+                self.reason_code = (
+                    "LOCKED_POSITION_INVALID_WAIT"
+                    if not self.locked_position_valid
+                    else "LOCKED_DEPTH_INVALID_WAIT"
+                )
             elif unseen_sec >= self.grace_period_sec:
                 self.reason_code = "LOCKED_TARGET_TEMPORARILY_UNSEEN"
             elif unseen_sec > 0.05:
@@ -257,12 +281,25 @@ class PassengerLockManager:
             if unseen_sec >= self.visibility_abort_sec:
                 self.state = TrackingState.ABORTING
                 self.reason_code = "VISIBILITY_TIMEOUT_ABORT"
+            elif control_invalid_sec >= self.visibility_abort_sec:
+                self.state = TrackingState.ABORTING
+                self.reason_code = "CONTROL_DATA_TIMEOUT_ABORT"
+            elif unseen_sec >= self.visibility_stop_sec:
+                self.reason_code = "VISIBILITY_TIMEOUT_STOP"
+            elif not self.locked_position_valid:
+                self.reason_code = "LOCKED_POSITION_INVALID_WAIT"
+            elif not self.locked_depth_proven:
+                self.reason_code = "LOCKED_DEPTH_INVALID_WAIT"
             else:
                 self.reason_code = "VISIBILITY_TIMEOUT_STOP"
 
         elif self.state == TrackingState.LOCKED_WAIT_DESTINATION:
             if unseen_sec >= self.visibility_stop_sec:
                 self.reason_code = "PASSENGER_TEMPORARILY_UNSEEN"
+            elif not self.locked_position_valid:
+                self.reason_code = "LOCKED_POSITION_INVALID"
+            elif not self.locked_depth_proven:
+                self.reason_code = "LOCKED_DEPTH_INVALID"
 
     def process_observation(self, obs_payload: dict, current_time_sec: Optional[float] = None) -> SessionStateSnapshot:
         """Process an incoming /tracking/observation payload and update session state."""
@@ -343,17 +380,23 @@ class PassengerLockManager:
                     self.reset_session(reason="SOURCE_RESET_DISCONNECT")
                     return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
 
-            # Invariant A.1: Check lost passenger deadline using previous seen time BEFORE accepting returning frame
+            # Invariant A.1: Check both RGB visibility AND control-data deadlines BEFORE accepting returning frame
             if not (self.state == TrackingState.NAVIGATING and self.final_xy_reached) and self.state in (TrackingState.NAVIGATING, TrackingState.WAITING_FOR_PASSENGER):
                 time_since_last_seen = current_time_sec - self.last_locked_passenger_seen_mono_time if self.last_locked_passenger_seen_mono_time > 0.0 else 999.0
                 if time_since_last_seen >= self.visibility_abort_sec:
                     self.state = TrackingState.ABORTING
                     self.reason_code = "VISIBILITY_TIMEOUT_ABORT"
                     return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
+                time_since_valid_ctrl = current_time_sec - self.last_valid_control_obs_mono_time if self.last_valid_control_obs_mono_time > 0.0 else 999.0
+                if time_since_valid_ctrl >= self.visibility_abort_sec:
+                    self.state = TrackingState.ABORTING
+                    self.reason_code = "CONTROL_DATA_TIMEOUT_ABORT"
+                    return self._make_snapshot(stamp_sec, stamp_nanosec, current_time_sec)
 
-            # Search for locked candidate in valid, fresh frame
+            # Search for locked candidate in valid, fresh frame (and camera ready)
             matched_cand = None
-            if has_valid_stamp and not is_old_frame:
+            camera_ready = obs_payload.get("camera_ready", True) is not False
+            if has_valid_stamp and not is_old_frame and camera_ready:
                 for cand in candidates:
                     if cand.get("track_id") == self.locked_track_id:
                         if not cand.get("is_ambiguous", False) and cand.get("is_confirmed", True):
@@ -361,32 +404,40 @@ class PassengerLockManager:
                         break
 
             if matched_cand is not None and not is_zero_stamp:
-                # Update observation of locked passenger (stamp 0/0 cannot extend passenger freshness)
+                # Track ID seen on RGB (raw visibility)
                 self.last_locked_passenger_seen_mono_time = current_time_sec
                 self.last_locked_passenger_stamp = {"sec": stamp_sec, "nanosec": stamp_nanosec}
                 self.locked_confidence = matched_cand.get("confidence", 0.0)
                 self.last_locked_passenger_near_edge = bool(matched_cand.get("near_edge", False))
 
-                if self._has_valid_distance(matched_cand):
+                has_valid_dist = self._has_valid_distance(matched_cand)
+                if has_valid_dist:
                     self.locked_distance_m = float(matched_cand.get("torso_depth_m"))
                     self.locked_depth_proven = True
                 else:
                     self.locked_distance_m = None
                     self.locked_depth_proven = False
 
-                self.locked_position_valid = self._has_valid_position(matched_cand)
+                has_valid_pos = self._has_valid_position(matched_cand)
+                self.locked_position_valid = has_valid_pos
+                control_obs_valid = has_valid_dist and has_valid_pos
 
-                if self.state == TrackingState.WAITING_FOR_PASSENGER:
-                    # Resumed: matching passenger returned before visibility_abort_sec
-                    self.state = TrackingState.NAVIGATING
-                    self.reason_code = "PASSENGER_RETURNED_RESUMED"
-                elif self.state in (TrackingState.NAVIGATING, TrackingState.LOCKED_WAIT_DESTINATION):
-                    if not self.locked_position_valid:
-                        self.reason_code = "LOCKED_POSITION_INVALID"
-                    elif not self.locked_depth_proven:
-                        self.reason_code = "LOCKED_DEPTH_INVALID"
-                    else:
+                if control_obs_valid:
+                    self.last_valid_control_obs_mono_time = current_time_sec
+                    if self.state == TrackingState.WAITING_FOR_PASSENGER:
+                        # Only resume to NAVIGATING when matching passenger has valid position AND depth
+                        self.state = TrackingState.NAVIGATING
+                        self.reason_code = "PASSENGER_RETURNED_RESUMED"
+                    elif self.state in (TrackingState.NAVIGATING, TrackingState.LOCKED_WAIT_DESTINATION):
                         self.reason_code = "LOCKED_TRACKING_ACTIVE"
+                else:
+                    # Track ID still present, but control data is invalid: do NOT extend valid control time
+                    # and do NOT resume WAITING_FOR_PASSENGER -> NAVIGATING!
+                    if not (self.state == TrackingState.NAVIGATING and self.final_xy_reached):
+                        if not has_valid_pos:
+                            self.reason_code = "LOCKED_POSITION_INVALID"
+                        else:
+                            self.reason_code = "LOCKED_DEPTH_INVALID"
             else:
                 if self.state == TrackingState.NAVIGATING and self.final_xy_reached:
                     self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
@@ -565,6 +616,8 @@ class PassengerLockManager:
             self.locked_distance_m = None
             self.locked_depth_proven = False
         self.locked_position_valid = self._has_valid_position(cand)
+        if self.locked_depth_proven and self.locked_position_valid:
+            self.last_valid_control_obs_mono_time = current_time_sec
 
         self.reason_code = reason
 
@@ -588,7 +641,11 @@ class PassengerLockManager:
             return False, "MISSING_GOAL_IDENTIFIERS"
         if self.unconfirmed_terminal:
             return False, "UNCONFIRMED_TERMINAL_BLOCK"
-        if not self.is_observation_fresh(current_time_sec):
+        if not self.locked_position_valid:
+            return False, "LOCKED_POSITION_INVALID"
+        if not self.locked_depth_proven or self.locked_distance_m is None:
+            return False, "LOCKED_DEPTH_INVALID"
+        if not self.is_control_observation_fresh(current_time_sec):
             return False, "OBSERVATION_NOT_FRESH"
 
         self.bound_mission_id = mission_id
@@ -648,12 +705,15 @@ class PassengerLockManager:
             g_id = status_payload.get("goal_attempt_id")
             if (
                 self.state == TrackingState.NAVIGATING
+                and self.locked
+                and self.is_control_observation_fresh(current_time_sec)
                 and (not self.bound_mission_id or m_id == self.bound_mission_id)
                 and (not self.bound_goal_attempt_id or g_id == self.bound_goal_attempt_id)
             ):
                 self.final_xy_reached = True
                 self.reason_code = "FINAL_YAW_ALIGN_EXEMPT"
                 return True, "FINAL_XY_REACHED_EXEMPT"
+            return False, "FINAL_XY_EXEMPT_REJECTED_INVALID_SESSION"
         return True, f"STATUS_UPDATE_{nav_event or status}"
 
     def _make_snapshot(

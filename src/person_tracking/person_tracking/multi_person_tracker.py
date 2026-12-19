@@ -474,6 +474,28 @@ class MultiPersonTracker:
         else:
             raw_pts = np.array([ls, rs, lh, rh], dtype=np.float32)
 
+        # Strict quadrilateral geometry validation: min edge lengths, no self-intersection, strictly convex
+        min_edge_px = 4.0
+        for idx in range(4):
+            p_a = raw_pts[idx]
+            p_b = raw_pts[(idx + 1) % 4]
+            if float(math.hypot(float(p_b[0] - p_a[0]), float(p_b[1] - p_a[1]))) < min_edge_px:
+                return None, "DEGENERATE_TORSO_EDGE"
+
+        cross_signs = []
+        for idx in range(4):
+            p0 = raw_pts[idx]
+            p1 = raw_pts[(idx + 1) % 4]
+            p2 = raw_pts[(idx + 2) % 4]
+            e1x, e1y = float(p1[0] - p0[0]), float(p1[1] - p0[1])
+            e2x, e2y = float(p2[0] - p1[0]), float(p2[1] - p1[1])
+            cross_z = e1x * e2y - e1y * e2x
+            if abs(cross_z) < 1e-2:
+                return None, "COLLINEAR_TORSO_POLYGON"
+            cross_signs.append(1 if cross_z > 0.0 else -1)
+        if not (all(s > 0 for s in cross_signs) or all(s < 0 for s in cross_signs)):
+            return None, "NON_CONVEX_OR_SELF_INTERSECTING_TORSO"
+
         shrink = max(0.0, min(0.5, float(getattr(self, "torso_shrink_ratio", 0.20))))
         centroid = np.mean(raw_pts, axis=0)
         shrunk = centroid + (1.0 - shrink) * (raw_pts - centroid)

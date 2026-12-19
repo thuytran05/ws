@@ -152,6 +152,7 @@ def _make_obs_msg(track_id: int, hand_up: bool, stamp_sec: int, stamp_nsec: int,
         "torso_depth_m": 1.6,
         "depth_valid": True,
         "center_offset_x_norm": 0.0,
+        "position_valid": True,
         "near_edge": False,
         "keypoints": kps,
     }

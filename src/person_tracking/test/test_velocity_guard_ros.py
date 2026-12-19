@@ -66,6 +66,7 @@ class MockTrackingPublisher(Node):
             "person_track_id": 1,
             "person_distance_m": dist_m,
             "depth_proven": depth_proven,
+            "position_valid": True,
             "confidence": 0.95,
             "reason_code": f"STATE_{state}",
         }
@@ -84,6 +85,7 @@ class MockTrackingPublisher(Node):
                     "torso_depth_m": dist_m,
                     "depth_valid": depth_valid,
                     "center_offset_x_norm": offset_x,
+                    "position_valid": True,
                     "near_edge": False,
                 }
             ],

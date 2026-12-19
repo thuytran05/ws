@@ -470,6 +470,7 @@ class CorridorBenchmarkNode(Node):
                 "depth_valid": True,
                 "depth_proven": True,
                 "center_offset_x_norm": float(offset_norm),
+                "position_valid": True,
                 "near_edge": near_edge,
                 "bearing_optical_rad": math.radians(bearing_deg),
                 "keypoints": [[cx_px, 200.0, 0.9]] * 17,
