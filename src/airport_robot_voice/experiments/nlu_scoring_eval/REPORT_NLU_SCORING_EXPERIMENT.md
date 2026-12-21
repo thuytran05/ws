@@ -37,7 +37,8 @@ Hai lỗi hệ thống nổi bật ở cấu hình hiện tại:
 - **Tập chính (`dataset_voice_23intents.json`, dùng `places_sim.json`):** `364` câu tiếng Việt duy nhất, phủ đủ **23/23 ý định**:
   - Tập lựa chọn tham số **`dev`**: `254` câu (`227` nhánh `scoring`, `27` nhánh `rule_based`; `156` câu hợp lệ + `98` câu OOS/dễ nhầm).
   - Tập đánh giá độc lập **`test`**: `110` câu (`97` nhánh `scoring`, `13` nhánh `rule_based`; `68` câu hợp lệ + `42` câu OOS/dễ nhầm).
-- **Tập bản đồ thật (`dataset_real_22_10_c7.json`, dùng `places.json` — 6 địa điểm `22_10_c7`):** `80` câu (`68` `scoring`, `12` `rule_based`; `64` câu hợp lệ cho `gate_b1/b2/b3`, `restroom`, `waiting_lounge`, `info_desk`, điều khiển chuyến, đọc mã cổng tiếng Việt + `16` câu OOS/dễ nhầm).
+- **Tập kiểm tra chức năng bản đồ `22_10_c7` (`dataset_real_22_10_c7.json`, dùng `places.json` — 6 địa điểm: `info_desk`, `checkin`, `gate_b1`, `gate_b2`, `gate_b3`, `toilet_1`):** `80` câu văn bản tự xây dựng (`68` `scoring`, `12` `rule_based`; **lưu ý:** có **`19` câu trùng sau chuẩn hóa** với `dataset_voice_23intents.json` — `11` câu trùng `dev`, `8` câu trùng `test` — nên **không coi là tập độc lập** và **không phải tập dữ liệu giọng nói thực tế**).
+- **Tập đánh giá độc lập mới (`dataset_independent_v2.json`, dùng `places.json` — `22_10_c7`):** `120` câu văn bản tự xây dựng theo `7` họ câu, đã kiểm chứng **`0` câu trùng sau chuẩn hóa** với cả `dataset_voice_23intents.json` (`364` câu) lẫn `dataset_real_22_10_c7.json` (`80` câu); chỉ chạy đánh giá một lần duy nhất trên `NluEngine` sản phẩm sau khi hoàn tất chỉnh sửa (không dùng để dò tham số).
 - **Tập Faster-Whisper đã lưu:** `4` câu thực tế từ `faster_whisper_verification.log:L487-L490`.
 - **Không gian khảo sát (chỉ chọn tham số trên `dev`):**
   - Giai đoạn 1 (`160` cấu hình): 4 họ công thức **A** ($S_{\text{base}}$), **B** ($\max(S_{\text{base}}, B) + \alpha L$, $B \in \{60,70,80,90\}$, $\alpha \in \{0,3,5,10\}$), **C** ($S_{\text{base}} + \alpha L$, $\alpha \in \{5,10,15,20\}$), **D** ($S_{\text{base}} + \alpha \max(0, L-1)$, $\alpha \in \{5,10,15,20\}$) $\times$ `10` ngưỡng (`25, 30, 35, 40, 45, 50, 55, 60, 70, 80`), giữ `priority=True, margin=10`.
@@ -181,8 +182,9 @@ Biểu đồ tổng hợp được lưu tại `plot_scoring_survey.png`; bảng 
 
 ### 6.4. Phân tích nguyên nhân gốc của các ca sai (đặc biệt `R68` và nhóm `75.49%`)
 
-- **Nguyên nhân chung do trọng số OOV mặc định `1.0` trong `_score_one()`:**
-  - `R68` / `V228` (`"Chính sách hoàn vé máy bay thế nào"`): từ nội dung `['chinh', 'sach', 'hoan', 've', 'may', 'bay']`. Ba từ ngoài từ điển (`chinh`, `sach`, `hoan`) nhận trọng số mặc định `1.0` (tổng `3.0`), trong khi ba từ `ve` (`3.0794`), `may` (`3.0794`), `bay` (`2.3863`) trùng từ vựng `ask_checkin` (tổng `8.5451`) $\Rightarrow S_{\text{base}} = 8.5451 / 11.5451 = 74.02\%$. Ngoài ra, `ask_checkin` có `default_target = "checkin"` nhưng NLU chưa kiểm tra `checkin` có nằm trong `places.json` (`22_10_c7`) hay không nên vẫn phát `action='navigate', target='checkin'` (tạo ra `wm = 1` trên tập 80 câu bản đồ thật).
+- **Nguyên nhân chung do trọng số OOV mặc định `1.0` trong `_score_one()` (đã đính chính kiểm tra tồn tại `checkin`):**
+  - `R68` / `V228` (`"Chính sách hoàn vé máy bay thế nào"`): từ nội dung `['chinh', 'sach', 'hoan', 've', 'may', 'bay']`. Ba từ ngoài từ điển (`chinh`, `sach`, `hoan`) nhận trọng số mặc định `1.0` (tổng `3.0`), trong khi ba từ `ve` (`3.0794`), `may` (`3.0794`), `bay` (`2.3863`) trùng từ vựng `ask_checkin` (tổng `8.5451`) $\Rightarrow S_{\text{base}} = 8.5451 / 11.5451 = 74.02\%$.
+  - **Đính chính quan trọng (`CONFIRMED` từ `places.json:23-41` và `nlu.py:660-661, 681`):** Danh mục thực tế `places.json` (`22_10_c7`) **CÓ tồn tại** địa điểm `checkin` (`quầy làm thủ tục`, $x=79.325, y=31.425$), và `nlu.py` **CÓ kiểm tra** `exists = intent['place'] in self.places` (nếu địa điểm không tồn tại sẽ trả `place_not_found`, `action=None`). Do đó ở `C(15, 70)`, `R68` phát sinh `action='navigate', target='checkin'` (`wm = 1`) thuần túy vì $74.02 \ge 70.0$ và `checkin` thực sự có trong `places.json`; dưới cấu hình chốt **`C(20, 80)`**, $74.02 < 80.0$ nên `R68` bị chặn thành `unknown` (`wm = 0`).
   - `V256` (`"Nghiêm túc quá vậy bạn ơi"`): sau lọc stopwords chỉ còn `['nghiêm', 'tuc']`; từ `'tuc'` (`3.0794`, từ `"tiếp tục"`/`"thủ tục"`) chia cho `3.0794 + 1.0` tạo ra $S_{\text{base}} = 75.49\%$.
   - **Nhóm 7 câu cổng bị rớt ở `C(20, 80)` (`R11`, `V028`, `V029`, `V031`, `V181`, `V184`, `V191`):** Vì mã cổng `b3`, `a4`, `b9`, `a10`, `99` hoặc chữ đọc `bê`, `bôn`, `mươi`, `lăm` không nằm trong câu mẫu của `intents.json` nên nhận trọng số mặc định `1.0`, kéo điểm về đúng `75.49%` (`3.0794 / 4.0794`) hoặc `76.65%` (`6.5643 / 8.5643`) — nằm ngay giữa hai ngưỡng `70` và `80`!
 
@@ -201,3 +203,41 @@ Biểu đồ tổng hợp được lưu tại `plot_scoring_survey.png`; bảng 
 ### 6.6. Kỷ luật tách tập `dev` / `test`
 - Mọi bước quét và xếp hạng 160 cấu hình Stage 1 và 30 cấu hình Stage 2 chỉ sử dụng tập `dev` (`254` câu). Tập `test` (`110` câu) và tập `real_22_10_c7` (`80` câu) chỉ dùng để đối chứng đánh giá độc lập.
 - Nếu người dùng chỉ chọn giữa hai cấu hình đã cố định (`C(15,70)` vs `C(20,80)` kèm bật/tắt `priority`), không cần tạo lại dữ liệu. Ngược lại, nếu tiếp tục sửa thuật toán/từ vựng/quy tắc (ví dụ xử lý trọng số OOV hoặc kiểm tra `default_target` trên `places.json`) dựa trên phân tích lỗi đã công bố, **bắt buộc xây dựng một tập kiểm tra độc lập mới (`test_v2`)** để đánh giá khách quan.
+
+
+---
+
+## 7. Kết quả Áp dụng Chính thức vào `NluEngine` Sản phẩm (`C(20, 80)`, Loại bỏ `priority`) và Đánh giá trên Tập Độc lập Mới `dataset_independent_v2.json`
+
+- **Cấu hình chính thức đã áp dụng vào `nlu.py` và `intents.json`:**
+  - Công thức: $S_{\text{new}} = S_{\text{base}} + 20L$ (`L = 0` nếu không khớp `boost_keywords`).
+  - Ngưỡng chấp nhận: `threshold = 80.0`.
+  - Loại bỏ hoàn toàn `priority` và `priority_margin` khỏi `nlu.py` và `intents.json`.
+  - **Quy tắc phá hòa tất định khi điểm bằng nhau tuyệt đối** (sai số $\le 10^{-9}$): ưu tiên chỉ số khai báo nhỏ hơn trong `intents.json` (`sorted(..., key=lambda item: (-round(score, 9), idx))`), không sử dụng `priority` dưới tên khác và không hỏi xác nhận chỉ vì hai ý định có điểm gần nhau.
+- **Các bản sửa nguyên nhân gốc đi kèm (giữ nguyên $\alpha=20$, ngưỡng $80$):**
+  1. **Sửa lỗi `STOPWORDS` trong `nlu.py`:** Loại `'lam'`, `'ơn'` (vốn bị tách nhầm từ cụm lịch sự `"làm ơn"`) và `'chưa'` khỏi danh sách stopwords đơn từ; bổ sung đại từ/từ xưng hô thuần túy `'chúng'`, `'ta'`, `'robot'` vào `STOPWORDS` để câu hỏi trạng thái (`"Chúng ta đã tới chưa bạn?"`, `"Đang đi đâu đấy robot?"`) tuyệt đối không thể nhận nhầm thành `resume_robot`.
+  2. **Chuẩn hóa mã cổng về token slot `_gate_` (`delexicalize_gate_codes()`):** Mở rộng mã cổng dạng đọc nói và quy đổi mã cổng số dương (`[a-d][1-9]\d?`, `cổng [1-9]\d?`) về token `_gate_` trong `_build_vocab()` và `match_intent()` để các cổng thực tế không nằm trong câu mẫu (như `B3`, `A4`, `bê một`, `số 15`) không bị phạt trọng số OOV `1.0`.
+  3. **Bổ sung cụm đối xứng trong `intents.json`:** Thêm `"đưa tôi tới"` (đã là câu mẫu số 2 của `guide_me`), `"bàn thông tin"` (alias có sẵn của `info_desk` trong `places.json`), `"đang đi đâu đấy/vậy/thế"` (đối xứng với câu mẫu `ask_status`).
+  4. **Giữ nhánh quy tắc đổi đích thiếu dấu (`is_replace_prefix`):** Khi câu chứa tiền tố đổi đích rõ ràng và trích xuất đúng 1 điểm đến (`len(targets) == 1`), vẫn nhận `replace_target` kể cả khi Faster-Whisper mất dấu phụ (`"doi sang cong b2"`).
+
+### 7.1. Đánh giá trực tiếp bằng `NluEngine` sản phẩm (`eval_production_nlu_and_v2.py`)
+
+| Tập dữ liệu (phân loại bằng chứng) | Số câu | Exact Match | Valid Exact | Action Acc | Target Acc | OOS Rej | FAR_OOS | `wm` | `wi` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `dev` (`places_sim.json`, văn bản offline — tập chọn) | 254 | 97.24% | 96.15% | 98.82% | 96.49% | 98.98% | 0.00% | 1 (`V040`) | 0 |
+| `test` (`places_sim.json`, văn bản offline — đối chứng) | 110 | 97.27% | 98.53% | 100.00% | 100.00% | 95.24% | 0.00% | 0 | 0 |
+| `real_80` (`places.json` `22_10_c7`, văn bản chức năng — có 19 câu trùng `dev/test`) | 80 | 98.75% | 98.44% | 100.00% | 100.00% | 100.00% | 0.00% | 0 | 0 |
+| **`independent_v2` (`places.json` `22_10_c7`, văn bản độc lập mới — `0` câu trùng, chạy 1 lần)** | **120** | **94.17%** | **92.71%** | **95.00%** | **86.05%** | **100.00%** | **0.00%** | **0** | **0** |
+| Mẫu Faster-Whisper đã lưu (`faster_whisper_verification.log`) | 4 | 100.00% (`4/4`) | 100.00% (`1/1`) | 100.00% | — | 100.00% (`3/3`) | 0.00% | 0 | 0 |
+
+> **Cảnh báo diễn giải:** `FAR_OOS = 0.00%` chỉ có nghĩa là không có câu ngoài phạm vi nào trong các tập văn bản kiểm tra hiện tại phát sinh hành động giả — **không đồng nghĩa với nhận dạng đúng 100% hay robot tuyệt đối an toàn** (trên tập độc lập `independent_v2`, vẫn có `7/96` câu hợp lệ bị từ chối thành `unknown` do mang thêm từ bổ ngữ chưa có trong từ điển như `"ngay bây giờ"`, `"nằm ở lối nào"`, `"đi hướng nào"`; và trên thực tế còn chịu nhiễu nhận dạng giọng nói micro thật).
+
+### 7.2. Bảng 23 ý định cập nhật cho `"Dẫn tôi đến cổng B1"` trên `places.json` (`22_10_c7`) bằng `NluEngine` sản phẩm
+
+- **Đầu vào:** `"Dẫn tôi đến cổng B1"` $\rightarrow$ chuẩn hóa: `"dân tôi đên công b1"` $\rightarrow$ slot cổng: `"dân tôi đên công _gate_"` $\rightarrow$ từ nội dung: `['dân', 'công', '_gate_']`.
+- **DF / IDF ($N = 23$):** `'dân'` ($df=5, \text{IDF}=2.386294$), `'công'` ($df=2, \text{IDF}=3.079442$), `'_gate_'` ($df=2, \text{IDF}=3.079442$); tổng $W_{\text{total}} = 8.545178$.
+- **Điểm 23 ý định:**
+  - `guide_me` (`action='navigate'`): khớp `['dân', 'công', '_gate_']`, $S_{\text{base}} = 100.00$, khớp boost `"dân tôi đên"` ($L=3$) $\Rightarrow$ **`160.00`** (đạt ngưỡng `80.0` $\rightarrow$ `navigate`, `target='gate_b1'`).
+  - `ask_gate_location` (`navigate`): khớp `['công', '_gate_']`, $S_{\text{base}} = 72.07, L = 0 \Rightarrow 72.07$.
+  - `capability` (`help`), `ask_checkin` (`navigate`), `cancel_robot` (`cancel`), `ask_status` (`status`): khớp `['dân']`, $S_{\text{base}} = 27.93, L = 0 \Rightarrow 27.93$.
+  - 17 ý định còn lại: `0.00`.

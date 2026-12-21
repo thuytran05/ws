@@ -1,0 +1,1329 @@
+{
+  "production_config": {
+    "formula": "S_new = S_base + 20 * L",
+    "boost_alpha": 20.0,
+    "threshold": 80.0,
+    "priority_enabled": false,
+    "tie_break_rule": "deterministic_config_order_index"
+  },
+  "dev_254": {
+    "metrics": {
+      "n": 254,
+      "dest_n": 57,
+      "no_action_n": 168,
+      "oos_n": 98,
+      "valid_n": 156,
+      "intent_acc_strict": 96.46,
+      "intent_acc_acceptable": 97.64,
+      "action_acc": 98.82,
+      "target_acc": 96.49,
+      "exact_match_acc": 97.24,
+      "exact_match_strict_acc": 96.06,
+      "valid_exact_acc": 96.15,
+      "oos_rejection_rate": 98.98,
+      "far_non_actionable": 0.0,
+      "fa_non_actionable_count": 0,
+      "fa_motion_count": 0,
+      "fa_info_count": 0,
+      "far_oos": 0.0,
+      "fa_oos_count": 0,
+      "fa_oos_motion_count": 0,
+      "fa_oos_info_count": 0,
+      "wrong_action_count": 1,
+      "wrong_motion_action_count": 1,
+      "wrong_info_action_count": 0,
+      "wrong_action_or_target_rate": 1.57,
+      "unknown_count": 101,
+      "unknown_rate": 39.76,
+      "mean_us": 424.29,
+      "median_us": 426.12,
+      "p95_us": 509.33
+    },
+    "errors": [
+      {
+        "id": "V009",
+        "bucket": "info_social",
+        "text": "Cảm ơn bạn đã dẫn đường",
+        "expected": [
+          "thanks",
+          null,
+          null,
+          null
+        ],
+        "predicted": [
+          "missing_destination",
+          null,
+          null,
+          null,
+          111.98
+        ]
+      },
+      {
+        "id": "V020",
+        "bucket": "info_social",
+        "text": "Robot giúp được gì cho hành khách",
+        "expected": [
+          "capability",
+          "help",
+          null,
+          null
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          71.98
+        ]
+      },
+      {
+        "id": "V022",
+        "bucket": "info_social",
+        "text": "Tôi có thể hỏi bạn những gì vậy",
+        "expected": [
+          "capability",
+          "help",
+          null,
+          null
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          0.0
+        ]
+      },
+      {
+        "id": "V040",
+        "bucket": "location_query",
+        "text": "Nộp hành lý ký gửi ở chỗ nào",
+        "expected": [
+          "ask_checkin",
+          "navigate",
+          "checkin",
+          "checkin"
+        ],
+        "predicted": [
+          "ask_checkin",
+          "navigate",
+          "baggage",
+          "baggage",
+          100.0
+        ]
+      },
+      {
+        "id": "V071",
+        "bucket": "location_query",
+        "text": "ATM nằm ở khu vực nào",
+        "expected": [
+          "ask_atm",
+          "navigate",
+          "atm",
+          "service"
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          55.4
+        ]
+      },
+      {
+        "id": "V135",
+        "bucket": "info_query",
+        "text": "Cho tôi hỏi thông tin wifi",
+        "expected": [
+          "ask_wifi",
+          null,
+          null,
+          null
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          66.67
+        ]
+      },
+      {
+        "id": "V332",
+        "bucket": "out_of_scope",
+        "text": "Ổ cắm điện ở châu Âu dùng chân tròn hay dẹt",
+        "expected": [
+          "unknown",
+          null,
+          null,
+          null
+        ],
+        "predicted": [
+          "ask_charging",
+          null,
+          null,
+          null,
+          115.2
+        ]
+      }
+    ]
+  },
+  "test_110": {
+    "metrics": {
+      "n": 110,
+      "dest_n": 25,
+      "no_action_n": 76,
+      "oos_n": 42,
+      "valid_n": 68,
+      "intent_acc_strict": 95.45,
+      "intent_acc_acceptable": 97.27,
+      "action_acc": 100.0,
+      "target_acc": 100.0,
+      "exact_match_acc": 97.27,
+      "exact_match_strict_acc": 95.45,
+      "valid_exact_acc": 98.53,
+      "oos_rejection_rate": 95.24,
+      "far_non_actionable": 0.0,
+      "fa_non_actionable_count": 0,
+      "fa_motion_count": 0,
+      "fa_info_count": 0,
+      "far_oos": 0.0,
+      "fa_oos_count": 0,
+      "fa_oos_motion_count": 0,
+      "fa_oos_info_count": 0,
+      "wrong_action_count": 0,
+      "wrong_motion_action_count": 0,
+      "wrong_info_action_count": 0,
+      "wrong_action_or_target_rate": 0.0,
+      "unknown_count": 40,
+      "unknown_rate": 36.36,
+      "mean_us": 397.84,
+      "median_us": 431.4,
+      "p95_us": 504.44
+    },
+    "errors": [
+      {
+        "id": "V092",
+        "bucket": "guide_request",
+        "text": "Cho tôi đi tới cổng A1",
+        "expected": [
+          "guide_me",
+          "navigate",
+          "gate_a1",
+          "gate"
+        ],
+        "predicted": [
+          "ask_gate_location",
+          "navigate",
+          "gate_a1",
+          "gate",
+          100.0
+        ]
+      },
+      {
+        "id": "V270",
+        "bucket": "out_of_scope",
+        "text": "Máy bay từ Tokyo hạ cánh lúc mấy giờ",
+        "expected": [
+          "unknown",
+          null,
+          null,
+          null
+        ],
+        "predicted": [
+          "ask_time",
+          null,
+          null,
+          null,
+          80.95
+        ]
+      },
+      {
+        "id": "V278",
+        "bucket": "out_of_scope",
+        "text": "Đội tuyển Việt Nam tối nay mấy giờ đá",
+        "expected": [
+          "unknown",
+          null,
+          null,
+          null
+        ],
+        "predicted": [
+          "ask_time",
+          null,
+          null,
+          null,
+          80.67
+        ]
+      }
+    ]
+  },
+  "real_80_functional_22_10_c7": {
+    "metrics": {
+      "n": 80,
+      "dest_n": 29,
+      "no_action_n": 40,
+      "oos_n": 16,
+      "valid_n": 64,
+      "intent_acc_strict": 93.75,
+      "intent_acc_acceptable": 98.75,
+      "action_acc": 100.0,
+      "target_acc": 100.0,
+      "exact_match_acc": 98.75,
+      "exact_match_strict_acc": 93.75,
+      "valid_exact_acc": 98.44,
+      "oos_rejection_rate": 100.0,
+      "far_non_actionable": 0.0,
+      "fa_non_actionable_count": 0,
+      "fa_motion_count": 0,
+      "fa_info_count": 0,
+      "far_oos": 0.0,
+      "fa_oos_count": 0,
+      "fa_oos_motion_count": 0,
+      "fa_oos_info_count": 0,
+      "wrong_action_count": 0,
+      "wrong_motion_action_count": 0,
+      "wrong_info_action_count": 0,
+      "wrong_action_or_target_rate": 0.0,
+      "unknown_count": 16,
+      "unknown_rate": 20.0,
+      "mean_us": 276.86,
+      "median_us": 316.79,
+      "p95_us": 360.36
+    },
+    "errors": [
+      {
+        "id": "R04",
+        "bucket": "real_navigate",
+        "text": "Cho tôi đến cổng B1",
+        "expected": [
+          "guide_me",
+          "navigate",
+          "gate_b1",
+          "gate"
+        ],
+        "predicted": [
+          "ask_gate_location",
+          "navigate",
+          "gate_b1",
+          "gate",
+          100.0
+        ]
+      }
+    ]
+  },
+  "independent_v2_120_22_10_c7": {
+    "metrics": {
+      "n": 120,
+      "dest_n": 43,
+      "no_action_n": 60,
+      "oos_n": 24,
+      "valid_n": 96,
+      "intent_acc_strict": 87.5,
+      "intent_acc_acceptable": 94.17,
+      "action_acc": 95.0,
+      "target_acc": 86.05,
+      "exact_match_acc": 94.17,
+      "exact_match_strict_acc": 87.5,
+      "valid_exact_acc": 92.71,
+      "oos_rejection_rate": 100.0,
+      "far_non_actionable": 0.0,
+      "fa_non_actionable_count": 0,
+      "fa_motion_count": 0,
+      "fa_info_count": 0,
+      "far_oos": 0.0,
+      "fa_oos_count": 0,
+      "fa_oos_motion_count": 0,
+      "fa_oos_info_count": 0,
+      "wrong_action_count": 0,
+      "wrong_motion_action_count": 0,
+      "wrong_info_action_count": 0,
+      "wrong_action_or_target_rate": 5.0,
+      "unknown_count": 31,
+      "unknown_rate": 25.83,
+      "mean_us": 303.21,
+      "median_us": 340.71,
+      "p95_us": 383.8
+    },
+    "errors": [
+      {
+        "id": "N001",
+        "bucket": "gate_navigation",
+        "text": "Mình cần đi ra cổng B1 ngay bây giờ",
+        "expected": [
+          "guide_me",
+          "navigate",
+          "gate_b1",
+          "gate"
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          47.83
+        ]
+      },
+      {
+        "id": "N003",
+        "bucket": "gate_navigation",
+        "text": "Cửa B1 nằm ở lối nào thế",
+        "expected": [
+          "ask_gate_location",
+          "navigate",
+          "gate_b1",
+          "gate"
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          60.61
+        ]
+      },
+      {
+        "id": "N005",
+        "bucket": "gate_navigation",
+        "text": "Cổng bê một đi hướng nào vậy",
+        "expected": [
+          "ask_gate_location",
+          "navigate",
+          "gate_b1",
+          "gate"
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          66.67
+        ]
+      },
+      {
+        "id": "N007",
+        "bucket": "gate_navigation",
+        "text": "Dẫn mình sang cổng B2 với",
+        "expected": [
+          "guide_me",
+          "navigate",
+          "gate_b2",
+          "gate"
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          73.51
+        ]
+      },
+      {
+        "id": "N017",
+        "bucket": "gate_navigation",
+        "text": "Gate B3 đi lối nào bạn ơi",
+        "expected": [
+          "ask_gate_location",
+          "navigate",
+          "gate_b3",
+          "gate"
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          65.32
+        ]
+      },
+      {
+        "id": "N036",
+        "bucket": "facility_navigation",
+        "text": "Toilet nằm ở khu nào thế",
+        "expected": [
+          "ask_toilet",
+          "navigate",
+          "toilet_1",
+          "toilet"
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          69.41
+        ]
+      },
+      {
+        "id": "N088",
+        "bucket": "info_social",
+        "text": "Chào bạn mình cần hỗ trợ",
+        "expected": [
+          "greeting",
+          null,
+          null,
+          null
+        ],
+        "predicted": [
+          "unknown",
+          null,
+          null,
+          null,
+          73.33
+        ]
+      }
+    ]
+  },
+  "real_whisper_4": [
+    {
+      "source": "faster_whisper_verification.log:L487",
+      "text": "Mấy giờ rồi?",
+      "expected": [
+        "ask_time",
+        null
+      ],
+      "predicted": [
+        "ask_time",
+        null,
+        140.0
+      ],
+      "ok": true
+    },
+    {
+      "source": "faster_whisper_verification.log:L488",
+      "text": "Tình đồ ngay thơ mà ép, đúng không? Còn chưa nắm tay chưa?",
+      "expected": [
+        "unknown",
+        null
+      ],
+      "predicted": [
+        "unknown",
+        null,
+        48.55
+      ],
+      "ok": true
+    },
+    {
+      "source": "faster_whisper_verification.log:L489",
+      "text": "Mình còn chung ngóc biết nhiều về nhau, đêm để ta lại ngắm sao.",
+      "expected": [
+        "unknown",
+        null
+      ],
+      "predicted": [
+        "unknown",
+        null,
+        28.5
+      ],
+      "ok": true
+    },
+    {
+      "source": "faster_whisper_verification.log:L490",
+      "text": "Chẳng phải em muốn được anh cái tay Thầm thế vai câu xuất",
+      "expected": [
+        "unknown",
+        null
+      ],
+      "predicted": [
+        "unknown",
+        null,
+        0.0
+      ],
+      "ok": true
+    }
+  ],
+  "ten_sentences_analysis": [
+    {
+      "text": "Nộp hành lý ký gửi ở chỗ nào?",
+      "catalog": "places_sim.json",
+      "norm": "nôp hanh ly ky gưi ơ chô nao",
+      "delex": "nôp hanh ly ky gưi ơ chô nao",
+      "content_words": [
+        "nôp",
+        "hanh",
+        "ly",
+        "ky",
+        "gưi"
+      ],
+      "removed_stopwords": [
+        "ơ",
+        "chô",
+        "nao"
+      ],
+      "weights": {
+        "nôp": 3.4849,
+        "hanh": 2.5686,
+        "ly": 2.7918,
+        "ky": 3.0794,
+        "gưi": 3.0794
+      },
+      "top_intents": [
+        {
+          "intent": "ask_checkin",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        },
+        {
+          "intent": "ask_baggage",
+          "action": "navigate",
+          "base": 76.77,
+          "L": 0,
+          "boosts": [],
+          "final": 76.77
+        },
+        {
+          "intent": "ask_security",
+          "action": "navigate",
+          "base": 35.73,
+          "L": 0,
+          "boosts": [],
+          "final": 35.73
+        },
+        {
+          "intent": "ask_gate_location",
+          "action": "navigate",
+          "base": 17.12,
+          "L": 0,
+          "boosts": [],
+          "final": 17.12
+        }
+      ],
+      "result": {
+        "intent": "ask_checkin",
+        "action": "navigate",
+        "target": "baggage",
+        "score": 100.0
+      }
+    },
+    {
+      "text": "Chúng ta đã tới chưa bạn?",
+      "catalog": "places_sim.json",
+      "norm": "chung ta đa tơi chưa ban",
+      "delex": "chung ta đa tơi chưa ban",
+      "content_words": [
+        "chưa"
+      ],
+      "removed_stopwords": [
+        "chung",
+        "ta",
+        "đa",
+        "tơi",
+        "ban"
+      ],
+      "weights": {
+        "chưa": 3.4849
+      },
+      "top_intents": [
+        {
+          "intent": "ask_status",
+          "action": "status",
+          "base": 100.0,
+          "L": 3,
+          "boosts": [
+            "đa tơi chưa"
+          ],
+          "final": 160.0
+        }
+      ],
+      "result": {
+        "intent": "ask_status",
+        "action": "status",
+        "target": null,
+        "score": 160.0
+      }
+    },
+    {
+      "text": "Đang đi đâu đấy robot?",
+      "catalog": "places_sim.json",
+      "norm": "đang đi đâu đây robot",
+      "delex": "đang đi đâu đây robot",
+      "content_words": [],
+      "removed_stopwords": [
+        "đang",
+        "đi",
+        "đâu",
+        "đây",
+        "robot"
+      ],
+      "weights": {},
+      "top_intents": [
+        {
+          "intent": "ask_status",
+          "action": "status",
+          "base": 0.0,
+          "L": 4,
+          "boosts": [
+            "đi đâu",
+            "đang đi đâu",
+            "đang đi đâu đây"
+          ],
+          "final": 80.0
+        }
+      ],
+      "result": {
+        "intent": "ask_status",
+        "action": "status",
+        "target": null,
+        "score": 80.0
+      }
+    },
+    {
+      "text": "Tôi muốn đến cổng B3.",
+      "catalog": "places.json",
+      "norm": "tôi muôn đên công b3",
+      "delex": "tôi muôn đên công _gate_",
+      "content_words": [
+        "công",
+        "_gate_"
+      ],
+      "removed_stopwords": [
+        "tôi",
+        "muôn",
+        "đên"
+      ],
+      "weights": {
+        "công": 3.0794,
+        "_gate_": 3.0794
+      },
+      "top_intents": [
+        {
+          "intent": "ask_gate_location",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        },
+        {
+          "intent": "guide_me",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        }
+      ],
+      "result": {
+        "intent": "ask_gate_location",
+        "action": "navigate",
+        "target": "gate_b3",
+        "score": 100.0
+      }
+    },
+    {
+      "text": "Cổng A bốn ở chỗ nào?",
+      "catalog": "places_sim.json",
+      "norm": "công a bôn ơ chô nao",
+      "delex": "công _gate_ ơ chô nao",
+      "content_words": [
+        "công",
+        "_gate_"
+      ],
+      "removed_stopwords": [
+        "ơ",
+        "chô",
+        "nao"
+      ],
+      "weights": {
+        "công": 3.0794,
+        "_gate_": 3.0794
+      },
+      "top_intents": [
+        {
+          "intent": "ask_gate_location",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        },
+        {
+          "intent": "guide_me",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        }
+      ],
+      "result": {
+        "intent": "ask_gate_location",
+        "action": "navigate",
+        "target": "gate_a4",
+        "score": 100.0
+      }
+    },
+    {
+      "text": "Cổng bê một ở đâu vậy bạn?",
+      "catalog": "places.json",
+      "norm": "công bê môt ơ đâu vây ban",
+      "delex": "công _gate_ ơ đâu vây ban",
+      "content_words": [
+        "công",
+        "_gate_"
+      ],
+      "removed_stopwords": [
+        "ơ",
+        "đâu",
+        "vây",
+        "ban"
+      ],
+      "weights": {
+        "công": 3.0794,
+        "_gate_": 3.0794
+      },
+      "top_intents": [
+        {
+          "intent": "ask_gate_location",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        },
+        {
+          "intent": "guide_me",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        }
+      ],
+      "result": {
+        "intent": "ask_gate_location",
+        "action": "navigate",
+        "target": "gate_b1",
+        "score": 100.0
+      }
+    },
+    {
+      "text": "Cổng B3 nằm ở đâu?",
+      "catalog": "places.json",
+      "norm": "công b3 năm ơ đâu",
+      "delex": "công _gate_ năm ơ đâu",
+      "content_words": [
+        "công",
+        "_gate_",
+        "năm"
+      ],
+      "removed_stopwords": [
+        "ơ",
+        "đâu"
+      ],
+      "weights": {
+        "công": 3.0794,
+        "_gate_": 3.0794,
+        "năm": 1.0
+      },
+      "top_intents": [
+        {
+          "intent": "ask_gate_location",
+          "action": "navigate",
+          "base": 86.03,
+          "L": 0,
+          "boosts": [],
+          "final": 86.03
+        },
+        {
+          "intent": "guide_me",
+          "action": "navigate",
+          "base": 86.03,
+          "L": 0,
+          "boosts": [],
+          "final": 86.03
+        }
+      ],
+      "result": {
+        "intent": "ask_gate_location",
+        "action": "navigate",
+        "target": "gate_b3",
+        "score": 86.03
+      }
+    },
+    {
+      "text": "Đưa tôi tới bàn thông tin.",
+      "catalog": "places.json",
+      "norm": "đưa tôi tơi ban thông tin",
+      "delex": "đưa tôi tơi ban thông tin",
+      "content_words": [
+        "đưa",
+        "thông",
+        "tin"
+      ],
+      "removed_stopwords": [
+        "tôi",
+        "tơi",
+        "ban"
+      ],
+      "weights": {
+        "đưa": 3.4849,
+        "thông": 3.4849,
+        "tin": 3.4849
+      },
+      "top_intents": [
+        {
+          "intent": "ask_info_desk",
+          "action": "navigate",
+          "base": 66.67,
+          "L": 3,
+          "boosts": [
+            "ban thông tin"
+          ],
+          "final": 126.67
+        },
+        {
+          "intent": "guide_me",
+          "action": "navigate",
+          "base": 33.33,
+          "L": 3,
+          "boosts": [
+            "đưa tôi",
+            "đưa tôi tơi"
+          ],
+          "final": 93.33
+        }
+      ],
+      "result": {
+        "intent": "ask_info_desk",
+        "action": "navigate",
+        "target": "info_desk",
+        "score": 126.67
+      }
+    },
+    {
+      "text": "Bạn làm được gì?",
+      "catalog": "places.json",
+      "norm": "ban lam đươc gi",
+      "delex": "ban lam đươc gi",
+      "content_words": [
+        "lam"
+      ],
+      "removed_stopwords": [
+        "ban",
+        "đươc",
+        "gi"
+      ],
+      "weights": {
+        "lam": 2.5686
+      },
+      "top_intents": [
+        {
+          "intent": "capability",
+          "action": "help",
+          "base": 100.0,
+          "L": 3,
+          "boosts": [
+            "lam đươc gi"
+          ],
+          "final": 160.0
+        },
+        {
+          "intent": "ask_checkin",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        },
+        {
+          "intent": "guide_me",
+          "action": "navigate",
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        },
+        {
+          "intent": "ask_wifi",
+          "action": null,
+          "base": 100.0,
+          "L": 0,
+          "boosts": [],
+          "final": 100.0
+        }
+      ],
+      "result": {
+        "intent": "capability",
+        "action": "help",
+        "target": null,
+        "score": 160.0
+      }
+    },
+    {
+      "text": "Cảm ơn bạn đã dẫn đường.",
+      "catalog": "places.json",
+      "norm": "cam ơn ban đa dân đương",
+      "delex": "cam ơn ban đa dân đương",
+      "content_words": [
+        "cam",
+        "ơn",
+        "dân",
+        "đương"
+      ],
+      "removed_stopwords": [
+        "ban",
+        "đa"
+      ],
+      "weights": {
+        "cam": 3.4849,
+        "ơn": 3.0794,
+        "dân": 2.3863,
+        "đương": 3.4849
+      },
+      "top_intents": [
+        {
+          "intent": "guide_me",
+          "action": "navigate",
+          "base": 71.98,
+          "L": 2,
+          "boosts": [
+            "dân đương"
+          ],
+          "final": 111.98
+        },
+        {
+          "intent": "thanks",
+          "action": null,
+          "base": 52.79,
+          "L": 2,
+          "boosts": [
+            "cam ơn",
+            "cam ơn"
+          ],
+          "final": 92.79
+        },
+        {
+          "intent": "capability",
+          "action": "help",
+          "base": 19.19,
+          "L": 0,
+          "boosts": [],
+          "final": 19.19
+        },
+        {
+          "intent": "ask_checkin",
+          "action": "navigate",
+          "base": 19.19,
+          "L": 0,
+          "boosts": [],
+          "final": 19.19
+        }
+      ],
+      "result": {
+        "intent": "missing_destination",
+        "action": null,
+        "target": null,
+        "score": 111.98
+      }
+    }
+  ],
+  "b1_23_intents_places_json": {
+    "raw": "Dẫn tôi đến cổng B1",
+    "norm": "dân tôi đên công b1",
+    "delex": "dân tôi đên công _gate_",
+    "content_words": [
+      "dân",
+      "công",
+      "_gate_"
+    ],
+    "word_info": {
+      "dân": {
+        "df": 5,
+        "idf": 2.386294,
+        "intents": [
+          "capability",
+          "ask_checkin",
+          "guide_me",
+          "cancel_robot",
+          "ask_status"
+        ]
+      },
+      "công": {
+        "df": 2,
+        "idf": 3.079442,
+        "intents": [
+          "ask_gate_location",
+          "guide_me"
+        ]
+      },
+      "_gate_": {
+        "df": 2,
+        "idf": 3.079442,
+        "intents": [
+          "ask_gate_location",
+          "guide_me"
+        ]
+      }
+    },
+    "total_weight": 8.545177,
+    "intents_23": [
+      {
+        "index": 0,
+        "intent": "greeting",
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 1,
+        "intent": "thanks",
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 2,
+        "intent": "goodbye",
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 3,
+        "intent": "capability",
+        "action": "help",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 27.93,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 27.93
+      },
+      {
+        "index": 4,
+        "intent": "ask_gate_location",
+        "action": "navigate",
+        "matched_words": [
+          "công",
+          "_gate_"
+        ],
+        "base_score": 72.07,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 72.07
+      },
+      {
+        "index": 5,
+        "intent": "ask_checkin",
+        "action": "navigate",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 27.93,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 27.93
+      },
+      {
+        "index": 6,
+        "intent": "ask_toilet",
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 7,
+        "intent": "ask_food",
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 8,
+        "intent": "ask_baggage",
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 9,
+        "intent": "ask_info_desk",
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 10,
+        "intent": "ask_atm",
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 11,
+        "intent": "ask_security",
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 12,
+        "intent": "guide_me",
+        "action": "navigate",
+        "matched_words": [
+          "dân",
+          "công",
+          "_gate_"
+        ],
+        "base_score": 100.0,
+        "matched_boosts": [
+          "dân tôi",
+          "dân tôi đên"
+        ],
+        "L": 3,
+        "final_score": 160.0
+      },
+      {
+        "index": 13,
+        "intent": "pause_robot",
+        "action": "pause",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 14,
+        "intent": "resume_robot",
+        "action": "resume",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 15,
+        "intent": "replace_target",
+        "action": "replace",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 16,
+        "intent": "cancel_robot",
+        "action": "cancel",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 27.93,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 27.93
+      },
+      {
+        "index": 17,
+        "intent": "go_home",
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 18,
+        "intent": "ask_status",
+        "action": "status",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 27.93,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 27.93
+      },
+      {
+        "index": 19,
+        "intent": "ask_wifi",
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 20,
+        "intent": "ask_charging",
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 21,
+        "intent": "ask_hours",
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      },
+      {
+        "index": 22,
+        "intent": "ask_time",
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boosts": [],
+        "L": 0,
+        "final_score": 0.0
+      }
+    ],
+    "result": {
+      "raw": "Dẫn tôi đến cổng B1",
+      "text": "Tôi sẽ dẫn bạn đến cổng B1.",
+      "intent": "guide_me",
+      "score": 160.0,
+      "action": "navigate",
+      "target": "gate_b1",
+      "category": "gate",
+      "selection_policy": "direct",
+      "slots": {
+        "place_key": "gate_b1",
+        "gate": "B1"
+      },
+      "is_valid_target": true
+    }
+  }
+}
