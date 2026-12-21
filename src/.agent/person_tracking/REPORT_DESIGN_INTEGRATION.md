@@ -591,3 +591,52 @@ Chạy cùng tập 76 câu kiểm thử trên cả 3 danh mục riêng biệt (`
 ### 15.15. Trạng thái kiểm thử phần cứng
 
 - **Kiểm thử phần cứng thật (robot thật, camera Astra thật, phát lệnh chuyển động):** **`NOT RUN`** (chỉ thực hiện unit/integration/stress test trong container ROS 2 Jazzy trên `ROS_DOMAIN_ID=42`).
+
+---
+
+## 16. Hoàn thiện cơ chế xử lý phủ định cho 5 nhóm lệnh hành động (nền commit `819d7e2`) (`CONFIRMED`)
+
+### 16.1. Tóm tắt thay đổi
+
+- **Commit nền:** `819d7e21b0519f36301d0a6569b44ff1b6b0019e` (`fix(voice): xử lý hồi quy NLU và khôi phục fixture kiểm thử`).
+- **Tệp chỉnh sửa:** `src/airport_robot_voice/airport_robot_voice/nlu.py` và `src/airport_robot_voice/test/test_nlu.py` (không thay đổi phương pháp chuẩn hóa thống nhất `clean()`, bộ từ vựng `_vocab`, công thức IDF, công thức tính điểm/boost, ngưỡng `35.0`, khoảng ưu tiên `10.0` và 23 ý định trong `intents.json`).
+
+### 16.2. Quy tắc xử lý phủ định & ngữ nghĩa `action=None`
+
+`check_negation(raw)` hoạt động trên `norm = clean(raw)` theo 6 mức ưu tiên chặt chẽ (không chặn máy móc mọi câu chứa `"không"`):
+
+1. **`negated_cancel`** (xét **trước** `cancel`): bắt `"đừng/không/chớ/không muốn/không cần hủy [chuyến/nhiệm vụ/đi]"` để câu như `"Đừng hủy chuyến."` không bị regex `huy chuyên` kích hoạt thành lệnh hủy.
+2. **`negated_replace`** (xét **trước** `cancel`): bắt `"đừng/không/chớ/không muốn/không cần đổi/chuyển/thay đổi [sang/điểm đến/đích/hướng/lộ trình/nữa]"` để `"Đừng đổi sang cổng B2."`, `"Không đổi sang cổng B2."`, `"Thôi không đổi nữa"` không kích hoạt `replace` hoặc `cancel`.
+3. **`negated_resume`**: bắt `"đừng/không/chớ/không muốn/không cần tiếp tục / đi tiếp"`.
+4. **`negated_pause`**: bắt `"không/đừng/chớ/không muốn/không cần dừng [lại] / đứng lại / tạm dừng / pause / chờ / đợi"` (gồm cả biến thể thiếu dấu `"khong dung lai"`), đồng thời giữ tách biệt `"dưng"` với `"đưng"` và `"cho"` với `"chơ"`.
+5. **`cancel` hợp lệ**: giữ nguyên các lệnh hủy hợp lệ (`"không cần nữa"`, `"không đi nữa"`, `"thôi không đi"`, `"hủy chuyến"`, `"hủy nhiệm vụ"`, `"không cần dẫn"`, `"không cần"` ngoại trừ `"không cần đến/tới/về..."`).
+6. **`negated_nav`**: bắt phủ định dẫn đường (`"không muốn đến/đi/tới..."`, `"đừng/không đến/tới/về trạm sạc..."`, `"đừng/không/chớ dẫn/đưa/chỉ đường/đi tới/đi đến/đi theo"`) và các cụm dừng/ngừng dẫn đường mơ hồ (`"dừng/ngừng/thôi dẫn/đưa/chỉ đường..."` như `"Dừng dẫn tôi đến cổng A3."`).
+
+- **Ý nghĩa của `action=None`:** Mọi nhánh `negated_*` trả về `action=None`, `is_valid_target=False` cùng phản hồi yêu cầu hành khách xác nhận lại. **`action=None` nghĩa là không phát yêu cầu hành động mới tới bộ điều phối nhiệm vụ, KHÔNG đồng nghĩa với việc dừng hay hủy nhiệm vụ đang thực hiện** — robot giữ nguyên trạng thái vận hành hiện tại cho đến khi hành khách xác nhận lệnh rõ ràng.
+
+### 16.3. Kết quả đối chứng BEFORE (`819d7e2`) vs AFTER
+
+| Câu kiểm tra | BEFORE (`819d7e2`) | AFTER |
+|---|---|---|
+| `"Đừng đổi sang cổng B2."` | `replace_target` / `replace` (`gate_b2`) | `negated_replace` / `None` (yêu cầu xác nhận) |
+| `"Không đổi sang cổng B2."` | `replace_target` / `replace` (`gate_b2`) | `negated_replace` / `None` (yêu cầu xác nhận) |
+| `"Đừng hủy chuyến."` | `cancel_robot` / `cancel` | `negated_cancel` / `None` (yêu cầu xác nhận) |
+| `"Đừng tiếp tục."` | `resume_robot` / `resume` | `negated_resume` / `None` (yêu cầu xác nhận) |
+| `"Không muốn đến cổng A3."` | `guide_me` / `navigate` (`gate_a3`) | `negated_nav` / `None` (yêu cầu xác nhận) |
+| `"Dừng dẫn tôi đến cổng A3."` | `guide_me` / `navigate` (`gate_a3`) | `negated_nav` / `None` (yêu cầu xác nhận) |
+
+- **Đối chứng mở rộng & khẳng định:** Đã bổ sung `test_five_action_negations_and_affirmative_counterparts` trong `src/airport_robot_voice/test/test_nlu.py` kiểm tra đủ 6 câu trên, 29 câu phủ định mở rộng ở cả 5 nhóm hành động và 24 câu khẳng định/câu hỏi chứa `"không"` (`"Không cần nữa"`, `"Hủy chuyến"`, `"Đổi sang cổng B2"`, `"Dừng lại"`, `"Đi tiếp"`, `"Dẫn tôi đến cổng A3"`, `"Có wifi không"`, `"Có chỗ nào bán đồ ăn không"`, ...). Xác minh **0 false positive** trên toàn bộ câu ví dụ của 23 ý định trong `intents.json`.
+
+### 16.4. Kết quả build, kiểm thử (`ROS_DOMAIN_ID=42`) & phạm vi / giới hạn
+
+- **Build:** `colcon build --packages-select airport_robot_voice --symlink-install` $\rightarrow$ **`PASS`** (`1.04s`).
+- **Kết quả kiểm thử 2 package đã chạy:**
+  - `src/airport_robot_voice/test`: **`152 PASS, 0 FAIL, 0 SKIP`** (`66.82s`, tăng `+1` test mới so với `151`).
+  - `src/person_tracking/test` (non-stress): **`185 PASS, 0 FAIL, 0 SKIP`** (`25.93s`).
+  - `src/person_tracking/test/test_t25_ros_runtime_stress.py`: **`6 PASS, 0 FAIL, 0 SKIP`** (`33.74s`).
+  - **Tổng 2 package (`airport_robot_voice` + `person_tracking`):** **`343 PASS, 0 FAIL, 0 SKIP`**.
+- **Phạm vi chưa chạy (`NOT RUN`):** Các package khác trong `ws` (`linorobot2`, `teleop_pkg`, `ros2_astra_camera`, `sllidar_ros2`) và **kiểm thử phần cứng thật** đều ở trạng thái **`NOT RUN`**.
+- **Giới hạn của cơ chế nhận biết phủ định dựa trên mẫu câu:**
+  1. Dựa trên quy tắc/biểu thức chính quy cục bộ quanh cụm từ phủ định và động từ hành động nên không phân tích cú pháp đầy đủ cho phủ định tách xa động từ (ví dụ nhiều mệnh đề xen giữa), phủ định kép hoặc cách nói khẩu ngữ/ẩn dụ ngoài bộ mẫu đã định nghĩa.
+  2. Các câu chứa hàm ý phủ định nhưng không dùng từ khóa trong tập mẫu vẫn phụ thuộc vào điểm ngưỡng `35.0` và có thể cần hành khách nói lại rõ ràng.
+  3. Cặp đồng dạng sau bỏ dấu thanh `"chờ"` / `"chớ"` $\rightarrow$ `"chơ"` trước động từ hành động tiếp tục được xử lý thận trọng theo nhánh phủ định (`action=None`, yêu cầu xác nhận).
