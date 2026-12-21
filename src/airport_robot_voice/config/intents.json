@@ -1,7 +1,6 @@
 {
   "_comment": "Cấu hình ý định (intents) cho robot hỗ trợ sân bay offline. Không sử dụng LLM.",
-  "threshold": 35.0,
-  "priority_margin": 10.0,
+  "threshold": 80.0,
   "fallback_response": "Xin lỗi, tôi chưa hiểu ý bạn. Bạn có thể nhờ tôi dẫn tới cổng ra máy bay, quầy làm thủ tục, nhà vệ sinh, hoặc hỏi thông tin sân bay.",
   "intents": [
     {
@@ -28,8 +27,7 @@
       "responses": [
         "Xin chào! Tôi là robot hỗ trợ hành khách. Tôi có thể giúp gì cho bạn?"
       ],
-      "action": null,
-      "priority": 1
+      "action": null
     },
     {
       "name": "thanks",
@@ -53,8 +51,7 @@
       "responses": [
         "Rất vui được giúp bạn. Chúc bạn có chuyến bay tốt lành!"
       ],
-      "action": null,
-      "priority": 1
+      "action": null
     },
     {
       "name": "goodbye",
@@ -80,8 +77,7 @@
       "responses": [
         "Tạm biệt bạn, chúc bạn có chuyến đi thượng lộ bình an!"
       ],
-      "action": null,
-      "priority": 1
+      "action": null
     },
     {
       "name": "capability",
@@ -107,8 +103,7 @@
       "responses": [
         "Tôi có thể dẫn đường tới các cổng ra máy bay, quầy làm thủ tục, nhà vệ sinh, khu ăn uống, hoặc giải đáp thông tin Wi-Fi và tiện ích sân bay."
       ],
-      "action": "help",
-      "priority": 1
+      "action": "help"
     },
     {
       "name": "ask_gate_location",
@@ -143,8 +138,7 @@
       "responses": [
         "Tôi sẽ dẫn bạn đến {place_name}."
       ],
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "ask_checkin",
@@ -173,8 +167,7 @@
         "Tôi sẽ dẫn bạn đến quầy làm thủ tục."
       ],
       "place": "checkin",
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "ask_toilet",
@@ -204,8 +197,7 @@
         "Tôi sẽ tìm đường tới nhà vệ sinh phù hợp nhất cho bạn."
       ],
       "category": "toilet",
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "ask_food",
@@ -235,8 +227,7 @@
         "Tôi sẽ dẫn bạn đến khu ăn uống."
       ],
       "place": "food_court",
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "ask_baggage",
@@ -261,8 +252,7 @@
         "Tôi sẽ dẫn bạn đến khu vực băng chuyền hành lý."
       ],
       "place": "baggage",
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "ask_info_desk",
@@ -280,14 +270,14 @@
         "quầy thông tin",
         "quầy hỗ trợ",
         "gặp nhân viên",
-        "information desk"
+        "information desk",
+        "bàn thông tin"
       ],
       "responses": [
         "Tôi sẽ dẫn bạn đến quầy thông tin."
       ],
       "place": "info_desk",
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "ask_atm",
@@ -311,8 +301,7 @@
         "Tôi sẽ dẫn bạn đến khu vực cây ATM và quầy đổi tiền."
       ],
       "place": "atm",
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "ask_security",
@@ -335,8 +324,7 @@
         "Tôi sẽ dẫn bạn đến cửa kiểm tra an ninh."
       ],
       "place": "security",
-      "action": "navigate",
-      "priority": 2
+      "action": "navigate"
     },
     {
       "name": "guide_me",
@@ -366,9 +354,9 @@
         "dẫn tôi đến",
         "dẫn tôi đi",
         "đưa tôi đến",
-        "cho tôi tới"
+        "cho tôi tới",
+        "đưa tôi tới"
       ],
-      "priority": 3,
       "responses": [
         "Tôi sẽ dẫn bạn đến {place_name}."
       ],
@@ -398,7 +386,6 @@
         "khoan đã",
         "chờ đã"
       ],
-      "priority": 3,
       "responses": [
         "Tôi đã tạm dừng. Bạn bảo đi tiếp khi sẵn sàng nhé."
       ],
@@ -421,7 +408,6 @@
         "đi tiếp đi",
         "đi tiếp nào"
       ],
-      "priority": 3,
       "responses": [
         "Chúng ta tiếp tục di chuyển."
       ],
@@ -459,7 +445,6 @@
         "thay đổi điểm đến",
         "thay đổi đích"
       ],
-      "priority": 2,
       "responses": [
         "Đã đổi lộ trình, tôi sẽ dẫn bạn đến {place_name}."
       ],
@@ -484,7 +469,6 @@
         "hủy nhiệm vụ",
         "hủy"
       ],
-      "priority": 3,
       "responses": [
         "Tôi đã hủy chuyến đi hiện tại."
       ],
@@ -506,7 +490,6 @@
         "quay về trạm",
         "về chỗ cũ"
       ],
-      "priority": 3,
       "responses": [
         "Tôi sẽ quay về trạm sạc."
       ],
@@ -531,9 +514,11 @@
         "còn bao xa",
         "đã tới chưa",
         "sắp tới chưa",
-        "trạng thái"
+        "trạng thái",
+        "đang đi đâu đấy",
+        "đang đi đâu vậy",
+        "đang đi đâu thế"
       ],
-      "priority": 3,
       "responses": [
         "Tôi đang kiểm tra trạng thái di chuyển."
       ],
@@ -559,8 +544,7 @@
       "responses": [
         "Sân bay có Wi-Fi miễn phí tên là Airport-Free-WiFi, kết nối không cần mật khẩu."
       ],
-      "action": null,
-      "priority": 1
+      "action": null
     },
     {
       "name": "ask_charging",
@@ -580,8 +564,7 @@
       "responses": [
         "Các điểm sạc điện thoại miễn phí được bố trí tại quầy thông tin và gần các cổng chờ A, B."
       ],
-      "action": null,
-      "priority": 1
+      "action": null
     },
     {
       "name": "ask_hours",
@@ -601,8 +584,7 @@
       "responses": [
         "Các dịch vụ hành khách tại nhà ga mở cửa liên tục 24/7."
       ],
-      "action": null,
-      "priority": 1
+      "action": null
     },
     {
       "name": "ask_time",
@@ -622,8 +604,7 @@
       "responses": [
         "Bây giờ là {time}."
       ],
-      "action": null,
-      "priority": 1
+      "action": null
     }
   ]
 }

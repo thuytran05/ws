@@ -166,13 +166,25 @@ def expand_spoken_codes(text: str) -> str:
 
 
 _STOPWORDS_RAW = """
-ơi anh chị em à ạ nhé nhỉ ha hả cho hỏi là gì có không được chưa
-bạn tôi mình này đó kia thế nào đâu ở vậy giúp làm ơn xin một chút
+ơi anh chị em à ạ nhé nhỉ ha hả cho hỏi là gì có không được
+bạn tôi mình chúng ta robot này đó kia thế nào đâu ở vậy giúp xin một chút
 đây thì và hay hoặc đến từ của với về các những rất quá ấy như nếu
 sẽ đã đang rồi muốn cần nên phải luôn chỉ cũng cả mọi tất cả tớ
 nha nè vâng dạ ừ trước sau ra vào lên xuống đi tới nơi chỗ cứ
 """
 STOPWORDS = set(clean(w) for w in _STOPWORDS_RAW.split())
+
+_RE_GATE_SLOT = re.compile(r'\b(công|cưa|gate)\s+(?:[a-d][1-9]\d?|[1-9]\d?)\b')
+_RE_BARE_GATE_SLOT = re.compile(r'\b[a-d][1-9]\d?\b')
+
+
+def delexicalize_gate_codes(text: str) -> str:
+    """Chuyển các mã cổng cụ thể (đã mở rộng dạng đọc nói) về token khung _gate_
+    để việc chấm điểm ý định không phụ thuộc vào việc mã cổng đó có nằm trong câu mẫu hay không."""
+    expanded = expand_spoken_codes(text)
+    expanded = _RE_GATE_SLOT.sub(r'\1 _gate_', expanded)
+    expanded = _RE_BARE_GATE_SLOT.sub('_gate_', expanded)
+    return expanded
 
 
 def tokenize(text: str):
@@ -181,6 +193,10 @@ def tokenize(text: str):
 
 def content_words(text: str):
     return [w for w in tokenize(text) if w not in STOPWORDS]
+
+
+def intent_content_words(text: str):
+    return [w for w in delexicalize_gate_codes(text).split() if w and w not in STOPWORDS]
 
 
 class NluEngine:
@@ -194,8 +210,8 @@ class NluEngine:
         self.categories = self.places_data.get('categories', {})
         self.services = self.places_data.get('services', {})
 
-        self.threshold = float(self.cfg.get('threshold', 35.0))
-        self.priority_margin = float(self.cfg.get('priority_margin', 15.0))
+        self.threshold = float(self.cfg.get('threshold', 80.0))
+        self.boost_alpha = float(self.cfg.get('boost_alpha', 20.0))
         self.fallback = self.cfg.get('fallback_response',
                                      'Xin lỗi, tôi chưa hiểu ý bạn. Bạn có thể hỏi về cổng máy bay, quầy thủ tục hoặc nhà vệ sinh.')
 
@@ -219,9 +235,9 @@ class NluEngine:
         for it in intents:
             vocab = set()
             for ex in it['examples']:
-                vocab.update(content_words(ex))
+                vocab.update(intent_content_words(ex))
             for kw in it.get('boost_keywords', []):
-                vocab.update(content_words(kw))
+                vocab.update(intent_content_words(kw))
             it['_vocab'] = vocab
             it['_boost_norm'] = [clean(k) for k in it.get('boost_keywords', [])]
 
@@ -268,26 +284,22 @@ class NluEngine:
         matched_boost = [kw for kw in boost if kw and re.search(r'\b' + re.escape(kw) + r'\b', norm_query)]
         if matched_boost:
             max_boost_len = max(len(kw.split()) for kw in matched_boost)
-            base = max(base, 90.0) + (max_boost_len * 5.0)
+            return base + (max_boost_len * self.boost_alpha)
         return base
 
     def match_intent(self, raw: str):
         norm = clean(raw)
-        words = content_words(raw)
+        words = intent_content_words(raw)
 
-        scored = [(it, self.score_intent(words, norm, it))
-                  for it in self.cfg['intents']]
-        passed = [(it, s) for it, s in scored if s >= self.threshold]
-        pool = passed if passed else scored
-
-        pool_sorted = sorted(pool, key=lambda p: p[1], reverse=True)
-        best, best_score = pool_sorted[0]
-
-        close = [(it, s) for it, s in pool_sorted
-                 if best_score - s <= self.priority_margin]
-        if len(close) > 1:
-            best, best_score = max(close, key=lambda p: (int(p[0].get('priority', 1)), p[1]))
-
+        # Chấm điểm toàn bộ 23 ý định; chọn điểm cao nhất.
+        # Quy tắc phá hòa tất định khi điểm bằng nhau tuyệt đối (sai số <= 1e-9):
+        # ưu tiên chỉ số khai báo nhỏ hơn trong intents.json (không dùng priority).
+        scored = [
+            (idx, it, self.score_intent(words, norm, it))
+            for idx, it in enumerate(self.cfg['intents'])
+        ]
+        scored.sort(key=lambda item: (-round(item[2], 9), item[0]))
+        _, best, best_score = scored[0]
         return best, best_score
 
     # ------------------------------------------------------------------
@@ -574,6 +586,22 @@ class NluEngine:
         # 4. So khớp intent
         intent, score = self.match_intent(raw)
 
+        # Phát hiện tiền tố đổi đích (replace prefix) trên chuỗi chuẩn hóa thống nhất,
+        # cho phép dung sai thiếu dấu chữ cái phụ trong cụm nhiều từ (VD 'doi sang', 'chuyen sang')
+        # khi đã trích xuất rõ đúng một đích hợp lệ hoặc chưa tồn tại.
+        norm = clean(raw)
+        is_replace_prefix = bool(re.search(
+            r'\b([đd][ôo]i\s+sang|[đd][ôo]i\s+[đd]i[êe]m\s+[đd][êe]n|chuy[êe]n\s+sang|'
+            r'[đd][ôo]i\s+[đd]ich|[đd][ôo]i\s+h(?:ươ|uơ|ưo|uo)ng|[đd][ôo]i\s+l[ôo]\s+trinh|'
+            r'thay\s+[đd][ôo]i\s+[đd]i[êe]m\s+[đd][êe]n)\b',
+            norm,
+        ))
+        if is_replace_prefix and len(targets) == 1 and (intent is None or score < self.threshold):
+            replace_it = next((it for it in self.cfg['intents'] if it.get('name') == 'replace_target'), None)
+            if replace_it is not None:
+                intent = replace_it
+                score = max(score, self.threshold)
+
         # 5. Phân loại theo kết quả intent & target
         if intent is None or score < self.threshold:
             return {
@@ -625,16 +653,6 @@ class NluEngine:
                 'is_valid_target': False
             }
 
-        # Phát hiện tiền tố đổi đích (replace prefix) trên chuỗi chuẩn hóa thống nhất,
-        # cho phép dung sai thiếu dấu chữ cái phụ trong cụm nhiều từ (VD 'doi sang', 'chuyen sang')
-        # để yêu cầu đổi đích không bị giáng thành lệnh navigate thường khi nhận dạng thiếu dấu.
-        norm = clean(raw)
-        is_replace_prefix = bool(re.search(
-            r'\b([đd][ôo]i\s+sang|[đd][ôo]i\s+[đd]i[êe]m\s+[đd][êe]n|chuy[êe]n\s+sang|'
-            r'[đd][ôo]i\s+[đd]ich|[đd][ôo]i\s+h(?:ươ|uơ|ưo|uo)ng|[đd][ôo]i\s+l[ôo]\s+trinh|'
-            r'thay\s+[đd][ôo]i\s+[đd]i[êe]m\s+[đd][êe]n)\b',
-            norm,
-        ))
         if is_replace_prefix and action == 'navigate':
             action = 'replace'
             intent_name = 'replace_target'

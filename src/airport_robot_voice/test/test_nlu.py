@@ -193,13 +193,20 @@ class TestUnicodeAndNoDiacritics:
         assert r['target'] == 'gate_a3'
 
     def test_no_diacritics_input(self, engine):
-        r = engine.process("dan toi den cong a3")
+        # Sau chuẩn hóa bỏ 5 dấu thanh và giữ chữ cái tiếng Việt (â, ă, ê, ô, ơ, ư, đ)
+        r = engine.process("dân tôi đên công a3")
         assert r['action'] == 'navigate'
         assert r['target'] == 'gate_a3'
 
+        # Từ mượn quốc tế không dấu vẫn khớp chính xác với ngưỡng 80
         r2 = engine.process("toilet o dau")
         assert r2['action'] == 'navigate'
         assert r2['category'] == 'toilet'
+
+        # Văn bản ASCII thuần thiếu cả chữ cái phụ (â/ê/ô/đ) không vượt ngưỡng 80 vì không duy trì bộ từ vựng ASCII riêng
+        r_ascii = engine.process("dan toi den cong a3")
+        assert r_ascii['intent'] == 'unknown'
+        assert r_ascii['action'] is None
 
 
 class TestNluReplaceDestination:
@@ -446,8 +453,44 @@ class TestUnifiedNluBusinessAndRegressions:
         r = engine.process(raw)
         assert r['raw'] == "Dẫn tôi đến cổng A3!"
         assert r['intent'] == 'guide_me'
-        assert r['score'] == pytest.approx(115.0)
+        assert r['score'] == pytest.approx(160.0)
         assert content_words(raw) == ['dân', 'công', 'a3']
+        assert engine.threshold == pytest.approx(80.0)
+        assert engine.boost_alpha == pytest.approx(20.0)
+        assert not hasattr(engine, 'priority_margin')
+        assert all('priority' not in it for it in engine.cfg['intents'])
+
+    def test_status_queries_never_trigger_resume_and_gate_delex(self, engine):
+        # Câu hỏi trạng thái chuyến đi tuyệt đối không được nhận thành lệnh resume
+        for q in [
+            "Chúng ta đã tới chưa bạn?",
+            "Đang đi đâu đấy robot?",
+            "Bạn đang dẫn tôi đi đâu đấy?",
+            "Sắp tới chưa?",
+            "Còn bao xa nữa?",
+        ]:
+            r = engine.process(q)
+            assert r['action'] != 'resume', f"Status query '{q}' must NEVER trigger resume, got {r}"
+            assert r['action'] == 'status', f"Expected status for '{q}', got {r}"
+
+        # Các biến thể cổng không nằm trong câu mẫu intents.json vẫn đạt ngưỡng 80 nhờ chuẩn hóa slot _gate_
+        for q, expected_target in [
+            ("Tôi muốn đến cổng B3.", "gate_b3"),
+            ("Cổng B3 nằm ở đâu?", "gate_b3"),
+            ("Cổng bê một ở đâu vậy bạn?", "gate_b1"),
+            ("Đưa tôi tới bàn thông tin.", "info_desk"),
+        ]:
+            cur_dir = os.path.dirname(os.path.abspath(__file__))
+            cfg_dir = os.path.join(os.path.dirname(cur_dir), 'config')
+            real_engine = NluEngine(os.path.join(cfg_dir, 'intents.json'), os.path.join(cfg_dir, 'places.json'))
+            r = real_engine.process(q)
+            assert r['action'] == 'navigate', f"Expected navigate for '{q}', got {r}"
+            assert r['target'] == expected_target, f"Expected {expected_target} for '{q}', got {r}"
+
+        # Bạn làm được gì -> help
+        r_help = engine.process("Bạn làm được gì?")
+        assert r_help['intent'] == 'capability'
+        assert r_help['action'] == 'help'
 
     def test_real_catalog_22_10_c7_isolated(self):
         cur_dir = os.path.dirname(os.path.abspath(__file__))
