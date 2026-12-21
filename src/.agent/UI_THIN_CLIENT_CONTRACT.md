@@ -129,7 +129,7 @@ Mọi yêu cầu bắt buộc có `client_request_id` (chuỗi duy nhất phía 
 
 ### 5.4 Tạm dừng / Tiếp tục (`pause` / `resume`)
 - Ở chế độ `enable_escort: false`: `pause` và `resume` hoạt động bình thường.
-- Ở chế độ `enable_escort: true`: `pause` và `resume` **không được hỗ trợ** (vì hủy goal trên Nav2 sẽ kết thúc phiên hộ tống hiện tại); nếu gửi sẽ bị từ chối với `event="REJECTED"`, `status="PAUSE_UNSUPPORTED_IN_ESCORT"` / `"RESUME_UNSUPPORTED_IN_ESCORT"`. Danh sách hành động khả dụng được công bố động trong `supported_actions` của `/voice/ui_status`.
+- Ở chế độ `enable_escort: true`: `pause` và `resume` được hỗ trợ đầy đủ (`supported_actions` bao gồm `pause`, `resume`). Lệnh `pause` chuyển nhiệm vụ sang `PAUSED` mà vẫn giữ phiên khóa hành khách, đóng motion gate về vận tốc 0 và không tự chạy lại khi hành khách quay lại; lệnh `resume` chỉ được chấp nhận khi phiên khóa, quan sát, khoảng cách, FOV, Velocity Guard và Velocity Watchdog đều hợp lệ (nếu không thỏa, bị từ chối với `event="REJECTED"`, `status="ESCORT_RESUME_<REASON>"` và giữ nguyên `PAUSED`). Danh sách hành động khả dụng được công bố động trong `supported_actions` của `/voice/ui_status`.
 
 ---
 

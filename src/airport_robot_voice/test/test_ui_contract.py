@@ -111,7 +111,7 @@ def test_ui_catalog_idempotency_busy_guard_and_nlu_correlation(ros_ctx):
         )
         assert nav_node._current_target_key == 'gate_a3'
 
-        # 4. Escort mode rejects pause cleanly
+        # 4. Escort mode supports active pause and gates resume safely
         nav_node.enable_escort = True
         pub_req.publish(String(data=json.dumps({
             'client_request_id': 'c-pause-escort',
@@ -121,12 +121,32 @@ def test_ui_catalog_idempotency_busy_guard_and_nlu_correlation(ros_ctx):
             ex,
             lambda: any(
                 f.get('client_request_id') == 'c-pause-escort'
-                and f.get('event') == 'REJECTED'
-                and f.get('status') == 'PAUSE_UNSUPPORTED_IN_ESCORT'
+                and f.get('event') == 'PAUSED'
+                and f.get('status') == 'OK'
                 for f in feedbacks
             ),
             timeout=3.0,
         )
+        assert nav_node.state == MissionState.PAUSED
+        assert 'pause' in ui_statuses[-1]['supported_actions']
+        assert 'resume' in ui_statuses[-1]['supported_actions']
+
+        # Resume without a valid locked escort session must be rejected and stay PAUSED
+        pub_req.publish(String(data=json.dumps({
+            'client_request_id': 'c-resume-escort-no-sess',
+            'type': 'resume',
+        })))
+        assert _spin_until(
+            ex,
+            lambda: any(
+                f.get('client_request_id') == 'c-resume-escort-no-sess'
+                and f.get('event') == 'REJECTED'
+                and str(f.get('status', '')).startswith('ESCORT_RESUME_')
+                for f in feedbacks
+            ),
+            timeout=3.0,
+        )
+        assert nav_node.state == MissionState.PAUSED
     finally:
         ex.remove_node(client)
         ex.remove_node(intent_node)

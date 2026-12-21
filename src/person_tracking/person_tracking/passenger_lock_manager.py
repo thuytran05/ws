@@ -26,6 +26,7 @@ class TrackingState(str, Enum):
     IDLE = "IDLE"
     LOCKED_WAIT_DESTINATION = "LOCKED_WAIT_DESTINATION"
     NAVIGATING = "NAVIGATING"
+    PAUSED = "PAUSED"
     WAITING_FOR_PASSENGER = "WAITING_FOR_PASSENGER"
     ABORTING = "ABORTING"
     ARRIVED = "ARRIVED"
@@ -60,6 +61,11 @@ class SessionStateSnapshot:
     nav2_uuid: Optional[str] = None
     final_xy_reached: bool = False
     position_valid: bool = True
+    user_paused: bool = False
+    auto_stop_active: bool = False
+    auto_stop_reason: str = ""
+    near_edge: bool = False
+    camera_ready: bool = True
 
 
 class PassengerLockManager:
@@ -121,6 +127,7 @@ class PassengerLockManager:
         self.bound_goal_attempt_id: Optional[str] = None
         self.bound_nav2_uuid: Optional[str] = None
         self.final_xy_reached: bool = False
+        self.user_paused: bool = False
 
     def reset_session(self, reason: str = "SESSION_RESET"):
         """Reset lock and return to IDLE state."""
@@ -142,6 +149,7 @@ class PassengerLockManager:
         self.bound_goal_attempt_id = None
         self.bound_nav2_uuid = None
         self.final_xy_reached = False
+        self.user_paused = False
         self.camera_ready = True
         self.camera_readiness_reason = ""
         self.gesture_state.clear()
@@ -300,6 +308,22 @@ class PassengerLockManager:
             else:
                 self.reason_code = "VISIBILITY_TIMEOUT_STOP"
 
+        elif self.state == TrackingState.PAUSED:
+            # Active user pause: NEVER auto-transition to NAVIGATING and NEVER override user_paused.
+            # Keep monitoring camera/stream/passenger condition so auto_stop_active reflects coexistence.
+            if not self.camera_ready:
+                self.reason_code = self.camera_readiness_reason or "CAMERA_NOT_READY"
+            elif self.last_observation_mono_time > 0.0 and (current_time_sec - self.last_observation_mono_time) >= self.visibility_stop_sec:
+                self.reason_code = "USER_PAUSED_OBSERVATION_STALE"
+            elif unseen_sec >= self.visibility_stop_sec:
+                self.reason_code = "USER_PAUSED_PASSENGER_UNSEEN"
+            elif not self.locked_position_valid:
+                self.reason_code = "USER_PAUSED_POSITION_INVALID"
+            elif not self.locked_depth_proven:
+                self.reason_code = "USER_PAUSED_DEPTH_INVALID"
+            else:
+                self.reason_code = "USER_PAUSED"
+
         elif self.state == TrackingState.LOCKED_WAIT_DESTINATION:
             if not self.camera_ready:
                 self.reason_code = self.camera_readiness_reason or "CAMERA_NOT_READY"
@@ -455,10 +479,13 @@ class PassengerLockManager:
                     self.camera_ready = True
                     self.camera_readiness_reason = ""
                     self.last_valid_control_obs_mono_time = current_time_sec
-                    if self.state == TrackingState.WAITING_FOR_PASSENGER:
-                        # Only resume to NAVIGATING when matching passenger has valid position AND depth
+                    if self.state == TrackingState.WAITING_FOR_PASSENGER and not self.user_paused:
+                        # Only auto-resume to NAVIGATING from automatic stop when NOT actively user-paused
                         self.state = TrackingState.NAVIGATING
                         self.reason_code = "PASSENGER_RETURNED_RESUMED"
+                    elif self.state == TrackingState.PAUSED:
+                        # Active user pause: stay strictly PAUSED even when passenger returns/recovers
+                        self.reason_code = "USER_PAUSED"
                     elif self.state in (TrackingState.NAVIGATING, TrackingState.LOCKED_WAIT_DESTINATION):
                         self.reason_code = "LOCKED_TRACKING_ACTIVE"
                 else:
@@ -665,7 +692,7 @@ class PassengerLockManager:
         if current_time_sec is None:
             current_time_sec = time.monotonic()
 
-        if self.state != TrackingState.LOCKED_WAIT_DESTINATION:
+        if self.state not in (TrackingState.LOCKED_WAIT_DESTINATION, TrackingState.PAUSED):
             return False, f"INVALID_STATE_{self.state.value}"
         if not self.session_id or self.session_id != session_id:
             return False, "SESSION_ID_MISMATCH"
@@ -682,12 +709,14 @@ class PassengerLockManager:
         if not self.is_control_observation_fresh(current_time_sec):
             return False, "OBSERVATION_NOT_FRESH"
 
+        was_paused = (self.state == TrackingState.PAUSED)
+        self.user_paused = False
         self.bound_mission_id = mission_id
         self.bound_goal_attempt_id = goal_attempt_id
         self.bound_nav2_uuid = nav2_uuid
         self.final_xy_reached = False
         self.state = TrackingState.NAVIGATING
-        self.reason_code = "DESTINATION_ACCEPTED_START"
+        self.reason_code = "USER_RESUMED_NAVIGATING" if was_paused else "DESTINATION_ACCEPTED_START"
         return True, "OK"
 
     def on_voice_nav_status(self, status_payload: dict, current_time_sec: Optional[float] = None) -> Tuple[bool, str]:
@@ -734,6 +763,22 @@ class PassengerLockManager:
             else:
                 return False, f"TERMINAL_INVALID_STATUS_{status}"
 
+        if not is_terminal and (nav_event == "ESCORT_PAUSED" or status == "PAUSED"):
+            if self.state in (TrackingState.ABORTING, TrackingState.FAULT, TrackingState.IDLE):
+                return False, f"PAUSE_REJECTED_IN_{self.state.value}"
+            m_id = status_payload.get("mission_id")
+            if self.bound_mission_id and m_id and m_id != self.bound_mission_id:
+                return False, "MISMATCHED_MISSION_ID"
+            self.user_paused = True
+            self.state = TrackingState.PAUSED
+            self.final_xy_reached = False
+            self.bound_goal_attempt_id = None
+            self.bound_nav2_uuid = None
+            if m_id and not self.bound_mission_id:
+                self.bound_mission_id = m_id
+            self.reason_code = "USER_PAUSED"
+            return True, "USER_PAUSED"
+
         if not is_terminal and bool(status_payload.get("final_xy_reached", False)):
             m_id = status_payload.get("mission_id")
             g_id = status_payload.get("goal_attempt_id")
@@ -750,6 +795,24 @@ class PassengerLockManager:
             return False, "FINAL_XY_EXEMPT_REJECTED_INVALID_SESSION"
         return True, f"STATUS_UPDATE_{nav_event or status}"
 
+    def _compute_auto_stop_status(self, current_time_sec: float) -> Tuple[bool, str]:
+        """Determine whether any automatic safety stop condition is currently active."""
+        if not self.locked:
+            return False, ""
+        if not self.camera_ready:
+            return True, self.camera_readiness_reason or "CAMERA_NOT_READY"
+        if self.last_observation_mono_time > 0.0 and (current_time_sec - self.last_observation_mono_time) >= self.visibility_stop_sec:
+            return True, "OBSERVATION_STALE"
+        if self.last_locked_passenger_seen_mono_time <= 0.0 or (current_time_sec - self.last_locked_passenger_seen_mono_time) >= self.visibility_stop_sec:
+            return True, "PASSENGER_UNSEEN"
+        if not self.locked_position_valid:
+            return True, "LOCKED_POSITION_INVALID"
+        if not self.locked_depth_proven or self.locked_distance_m is None:
+            return True, "LOCKED_DEPTH_INVALID"
+        if self.state == TrackingState.WAITING_FOR_PASSENGER:
+            return True, self.reason_code or "WAITING_FOR_PASSENGER"
+        return False, ""
+
     def _make_snapshot(
         self,
         stamp_sec: int,
@@ -760,6 +823,7 @@ class PassengerLockManager:
             current_time_sec = time.monotonic()
 
         fresh = self.is_observation_fresh(current_time_sec)
+        auto_stop_active, auto_stop_reason = self._compute_auto_stop_status(current_time_sec)
         reason = self.reason_code
 
         if not fresh and self.locked:
@@ -787,6 +851,11 @@ class PassengerLockManager:
             nav2_uuid=self.bound_nav2_uuid,
             final_xy_reached=self.final_xy_reached,
             position_valid=(self.locked_position_valid if self.locked else False),
+            user_paused=(self.user_paused if self.locked else False),
+            auto_stop_active=auto_stop_active,
+            auto_stop_reason=auto_stop_reason,
+            near_edge=(self.last_locked_passenger_near_edge if self.locked else False),
+            camera_ready=self.camera_ready,
         )
 
     def to_json_dict(self, snapshot: SessionStateSnapshot) -> dict:
@@ -811,4 +880,9 @@ class PassengerLockManager:
             "nav2_uuid": snapshot.nav2_uuid,
             "final_xy_reached": snapshot.final_xy_reached,
             "position_valid": snapshot.position_valid,
+            "user_paused": snapshot.user_paused,
+            "auto_stop_active": snapshot.auto_stop_active,
+            "auto_stop_reason": snapshot.auto_stop_reason,
+            "near_edge": snapshot.near_edge,
+            "camera_ready": snapshot.camera_ready,
         }

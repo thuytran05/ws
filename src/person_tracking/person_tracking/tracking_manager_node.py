@@ -282,7 +282,7 @@ class TrackingManagerNode(Node):
                 self.unresolved_goal_attempt_id = None
                 self.manager.reason_code = "NO_LOCK"
                 return
-        if m_state == "NAVIGATING" and self.manager.state == TrackingState.LOCKED_WAIT_DESTINATION:
+        if m_state == "NAVIGATING" and self.manager.state in (TrackingState.LOCKED_WAIT_DESTINATION, TrackingState.PAUSED):
             now_mono = time.monotonic()
             sess_id = state_data.get("session_id")
             mission_id = state_data.get("mission_id")

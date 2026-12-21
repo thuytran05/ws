@@ -459,7 +459,7 @@ class VelocityGuard:
         if self.latest_session_state:
             locked = bool(self.latest_session_state.get("locked", False))
             st = str(self.latest_session_state.get("state", "IDLE")).upper()
-            if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "ABORTING", "LOCKED_WAIT_DESTINATION"):
+            if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "PAUSED", "ABORTING", "LOCKED_WAIT_DESTINATION"):
                 self.latest_manual_cmd = None
                 return 0.0, 0.0, 0.0, "MANUAL_BLOCKED_BY_ESCORT_SESSION"
         lx = float(self.latest_manual_cmd["linear_x"])
@@ -522,6 +522,7 @@ class VelocityGuard:
         locked = self.latest_session_state.get("locked", False)
         if not locked or state != "NAVIGATING":
             self.is_gate_open = False
+            self.latest_cmd_vel = None
             return False, f"GATE_CLOSED_{state}"
 
         # 2b. Persistent camera readiness block ALWAYS applies (never bypassed by final_xy_reached)
@@ -596,6 +597,40 @@ class VelocityGuard:
             return False, "CMD_VEL_STALE"
 
         return True, ("MOTION_GATE_FINAL_ALIGN" if final_align else "MOTION_GATE_OPEN")
+
+    def evaluate_resume_readiness(self, now_mono: Optional[float] = None) -> Tuple[bool, str]:
+        """Read-only safety readiness check for resuming from an active user PAUSED state."""
+        if now_mono is None:
+            now_mono = time.monotonic()
+        if self.latest_session_state is None:
+            return False, "NO_SESSION_STATE"
+        if (now_mono - self.last_session_state_mono_time) > self.limits.heartbeat_timeout_sec:
+            return False, "HEARTBEAT_STALE"
+        if not self.latest_session_state.get("locked", False):
+            return False, "NOT_LOCKED"
+        if not self.camera_ready:
+            return False, self.camera_readiness_reason or "CAMERA_NOT_READY"
+        if self.valid_obs_count == 0 or self.last_valid_observation is None or self.last_passenger_seen_mono_time <= 0.0:
+            return False, "NO_VALID_OBSERVATION"
+        if (now_mono - self.last_passenger_seen_mono_time) > self.limits.passenger_timeout_sec:
+            return False, "OBSERVATION_AGE_EXCEEDED"
+        if self.latest_session_state.get("obs_fresh") is not True:
+            return False, "OBSERVATION_STALE"
+        if self.latest_session_state.get("position_valid") is not True or self.latest_position_invalid:
+            return False, "INVALID_LATERAL_POSITION"
+        if self.latest_session_state.get("depth_proven") is not True or self.latest_depth_invalid:
+            return False, "DEGRADED_UNVERIFIED_DEPTH"
+        depth = self.last_valid_observation.get("torso_depth_m")
+        if depth is None or not math.isfinite(float(depth)) or float(depth) <= 0.0:
+            return False, "DEGRADED_UNVERIFIED_DEPTH"
+        if float(depth) > self.limits.resume_dist:
+            return False, "DISTANCE_EXCEEDS_RESUME_LIMIT"
+        offset = self.last_valid_observation.get("center_offset_x_norm")
+        if offset is None or not math.isfinite(float(offset)) or abs(float(offset)) >= self.limits.near_edge_threshold:
+            return False, "PASSENGER_NEAR_FOV_EDGE"
+        if bool(self.last_valid_observation.get("near_edge", False)):
+            return False, "PASSENGER_NEAR_FOV_EDGE"
+        return True, "READY"
 
     def process_velocity(self, now_mono: Optional[float] = None) -> Tuple[float, float, float, str]:
         if now_mono is None:

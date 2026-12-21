@@ -243,9 +243,13 @@ class VelocityGuardNode(Node):
         out_msg.angular.y = 0.0
         out_msg.angular.z = float(wz)
 
+        resume_ready, resume_block_reason = self.guard.evaluate_resume_readiness(now_mono=now_mono)
         self.pub_cmd_guarded.publish(out_msg)
         self.pub_guard_status.publish(String(data=json.dumps({
             'reason_code': reason,
+            'gate_open': bool(self.guard.is_gate_open),
+            'resume_ready': bool(resume_ready),
+            'resume_block_reason': resume_block_reason,
             'compute_ms': round(compute_ms, 4),
             'predicted_max_offset': round(self.guard.last_predicted_max_offset, 3),
             'vx_out': round(float(vx), 3),

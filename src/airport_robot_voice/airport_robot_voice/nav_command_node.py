@@ -112,7 +112,10 @@ class NavCommandNode(Node):
         self.declare_parameter('session_state_topic', '/tracking/session_state')
         self.declare_parameter('safety_request_topic', '/tracking/safety_request')
         self.declare_parameter('nav_status_topic', '/voice/nav_status')
+        self.declare_parameter('guard_status_topic', '/tracking/guard_status')
+        self.declare_parameter('watchdog_status_topic', '/tracking/watchdog_status')
         self.declare_parameter('escort_heartbeat_timeout_sec', 1.0)
+        self.declare_parameter('escort_resume_max_distance_m', 2.2)
         self.declare_parameter('publish_rviz_markers', True)
         self.declare_parameter('map_id', 'turtlebot3_world')
         self.declare_parameter('admin_write_enabled', True)
@@ -157,7 +160,10 @@ class NavCommandNode(Node):
         self.session_state_topic = str(self.get_parameter('session_state_topic').value)
         self.safety_request_topic = str(self.get_parameter('safety_request_topic').value)
         self.nav_status_topic = str(self.get_parameter('nav_status_topic').value)
+        self.guard_status_topic = str(self.get_parameter('guard_status_topic').value)
+        self.watchdog_status_topic = str(self.get_parameter('watchdog_status_topic').value)
         self.escort_heartbeat_timeout = float(self.get_parameter('escort_heartbeat_timeout_sec').value)
+        self.escort_resume_max_distance_m = float(self.get_parameter('escort_resume_max_distance_m').value)
         self.publish_rviz_markers = bool(self.get_parameter('publish_rviz_markers').value)
 
         with open(self._places_path, 'r', encoding='utf-8') as f:
@@ -195,10 +201,17 @@ class NavCommandNode(Node):
         self._latest_odom_mono = 0.0
         self._last_manual_sig = None
 
-        # Quản lý Escort Tracking Session (Phase 9)
+        # Quản lý Escort Tracking Session (Phase 9 & Escort Pause/Resume)
         self._current_session_id = None
         self._latest_session_state = None
         self._last_session_state_mono = None
+        self._latest_guard_status = None
+        self._last_guard_status_mono = None
+        self._latest_watchdog_status = None
+        self._last_watchdog_status_mono = None
+        self._escort_user_paused = False
+        self._pending_pause_req_id = None
+        self._pending_pause_client_req_id = None
         self._seen_abort_requests = set()
         self._last_abort_info = {}
         self._current_abort_request_id = None
@@ -288,6 +301,8 @@ class NavCommandNode(Node):
         self.pub_nav_status = self.create_publisher(String, self.nav_status_topic, qos_transient)
         self.create_subscription(String, self.session_state_topic, self.on_session_state, qos_transient)
         self.create_subscription(String, self.safety_request_topic, self.on_safety_request, qos_safety)
+        self.create_subscription(String, self.guard_status_topic, self.on_guard_status, 10)
+        self.create_subscription(String, self.watchdog_status_topic, self.on_watchdog_status, 10)
 
         self.create_subscription(String, '/voice/intent', self.on_intent, 10)
         self.create_subscription(String, '/voice/ui_request', self.on_ui_request, qos_safety)
@@ -1493,12 +1508,9 @@ class NavCommandNode(Node):
                 'session_id': self._current_session_id,
                 'goal_attempt_id': self._current_goal_attempt_id,
                 'nav2_uuid': nav2_uuid,
+                'user_paused': bool(self._escort_user_paused),
             }
-        supported_actions = (
-            ['navigate_id', 'text_nlu', 'cancel', 'replace_id']
-            if self.enable_escort
-            else ['navigate_id', 'text_nlu', 'cancel', 'pause', 'resume', 'replace_id']
-        )
+        supported_actions = ['navigate_id', 'text_nlu', 'cancel', 'pause', 'resume', 'replace_id']
         payload = {
             'schema_version': '1.0',
             'mission_state': self.state,
@@ -1784,6 +1796,134 @@ class NavCommandNode(Node):
         self._last_session_state_mono = time.monotonic()
         self._sync_manual_state_if_changed()
 
+    def on_guard_status(self, msg: String):
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            return
+        if isinstance(data, dict):
+            self._latest_guard_status = data
+            self._last_guard_status_mono = time.monotonic()
+
+    def on_watchdog_status(self, msg: String):
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            return
+        if isinstance(data, dict):
+            self._latest_watchdog_status = data
+            self._last_watchdog_status_mono = time.monotonic()
+
+    def check_escort_resume_gating(self):
+        """
+        Kiểm tra đầy đủ điều kiện an toàn trước khi cho phép RESUME trong chế độ Escort.
+        Không tự lưu/xếp hàng lệnh resume khi bị từ chối.
+        Trả về (allowed: bool, reason_code: str, user_speech: str).
+        """
+        if not self.enable_escort:
+            return True, "OK", ""
+
+        if self.has_unresolved_goals() or self._unconfirmed_terminal:
+            return False, "UNRESOLVED_GOALS_PENDING", "Chưa xác nhận được chuyến đi cũ đã kết thúc, chưa thể tiếp tục."
+
+        if not self._current_session_id:
+            return False, "NO_BOUND_SESSION", "Phiên dẫn đường hiện không còn hiệu lực, không thể tiếp tục."
+
+        if self._latest_session_state is None or self._last_session_state_mono is None:
+            return False, "NO_HEARTBEAT", "Chưa nhận được tín hiệu từ hệ thống theo dõi hành khách, chưa thể tiếp tục."
+
+        now_mono = time.monotonic()
+        if (now_mono - self._last_session_state_mono) > self.escort_heartbeat_timeout:
+            return False, "HEARTBEAT_EXPIRED", "Mất tín hiệu từ hệ thống theo dõi hành khách, chưa thể tiếp tục."
+
+        now_sec = self.get_clock().now().nanoseconds * 1e-9
+        if now_sec <= 0.0:
+            return False, "CLOCK_UNAVAILABLE", "Chưa xác minh được nguồn clock hệ thống."
+        stamp = self._latest_session_state.get('stamp')
+        if not isinstance(stamp, dict) or 'sec' not in stamp or 'nanosec' not in stamp:
+            return False, "INVALID_STAMP", "Bản tin trạng thái phiên thiếu nhãn thời gian hợp lệ."
+        try:
+            msg_sec = float(stamp['sec']) + float(stamp['nanosec']) * 1e-9
+        except (ValueError, TypeError):
+            return False, "INVALID_STAMP", "Nhãn thời gian trạng thái phiên không hợp lệ."
+        clock_age = now_sec - msg_sec
+        if clock_age > self.escort_heartbeat_timeout:
+            return False, "HEARTBEAT_EXPIRED", "Tín hiệu theo dõi hành khách đã quá hạn, chưa thể tiếp tục."
+        if clock_age < -1.0:
+            return False, "CLOCK_SKEW", "Thời gian bản tin không đồng bộ, chưa thể tiếp tục."
+
+        session_id = self._latest_session_state.get('session_id')
+        if not session_id or session_id != self._current_session_id:
+            return False, "SESSION_MISMATCH", "Phiên hành khách đã thay đổi hoặc hết hiệu lực, vui lòng giơ tay lại."
+
+        if not bool(self._latest_session_state.get('locked', False)):
+            return False, "NOT_LOCKED", "Không còn khóa hành khách, chưa thể tiếp tục dẫn đường."
+
+        t_state = str(self._latest_session_state.get('state', '')).upper()
+        if t_state not in ("PAUSED", "LOCKED_WAIT_DESTINATION"):
+            return False, f"INVALID_TRACKING_STATE_{t_state}", f"Hệ thống theo dõi đang ở trạng thái {t_state}, chưa sẵn sàng tiếp tục."
+
+        if self._latest_session_state.get('camera_ready') is False:
+            return False, "CAMERA_NOT_READY", "Camera theo dõi chưa sẵn sàng, chưa thể tiếp tục."
+
+        if not bool(self._latest_session_state.get('obs_fresh', False)):
+            return False, "OBSERVATION_STALE", "Chưa quan sát thấy hành khách ổn định, vui lòng đứng rõ trước camera rồi nói đi tiếp."
+
+        if self._latest_session_state.get('auto_stop_active') is True:
+            auto_reason = str(self._latest_session_state.get('auto_stop_reason') or 'AUTO_STOP_ACTIVE')
+            return False, f"AUTO_STOP_{auto_reason}", "Điều kiện an toàn hành khách chưa đạt, chưa thể tiếp tục."
+
+        if self._latest_session_state.get('position_valid') is not True:
+            return False, "POSITION_INVALID", "Chưa xác định được vị trí khung xương hợp lệ của hành khách."
+
+        if self._latest_session_state.get('near_edge') is True:
+            return False, "PASSENGER_OUT_OF_SAFE_FOV", "Hành khách đang ở sát rìa vùng quan sát camera, vui lòng đứng vào giữa rồi nói đi tiếp."
+
+        depth_proven = self._latest_session_state.get('depth_proven') is True
+        person_dist = self._latest_session_state.get('person_distance_m')
+        dist_valid = (
+            depth_proven
+            and person_dist is not None
+            and not isinstance(person_dist, bool)
+            and isinstance(person_dist, (int, float))
+            and math.isfinite(person_dist)
+            and float(person_dist) > 0.0
+        )
+        if not dist_valid:
+            return False, "DEPTH_NOT_PROVEN", "Chưa đo được khoảng cách hợp lệ tới hành khách, chưa thể tiếp tục."
+
+        if float(person_dist) > self.escort_resume_max_distance_m:
+            return (
+                False,
+                "PASSENGER_TOO_FAR",
+                f"Hành khách đang đứng quá xa ({float(person_dist):.2f} mét), vui lòng bước lại gần hơn rồi nói đi tiếp.",
+            )
+
+        # Kiểm tra Velocity Guard nếu node Guard đang phát trạng thái
+        if self._latest_guard_status is not None and self._last_guard_status_mono is not None:
+            if (now_mono - self._last_guard_status_mono) > self.escort_heartbeat_timeout:
+                return False, "GUARD_STATUS_STALE", "Mất tín hiệu từ bộ bảo vệ vận tốc, chưa thể tiếp tục."
+            if self._latest_guard_status.get('resume_ready') is False:
+                g_reason = str(self._latest_guard_status.get('resume_block_reason') or self._latest_guard_status.get('reason_code') or 'BLOCKED')
+                return False, f"GUARD_BLOCKED_{g_reason}", "Bộ bảo vệ vận tốc đang chặn chuyển động, chưa thể tiếp tục."
+            g_code = str(self._latest_guard_status.get('reason_code', '')).upper()
+            guard_block_prefixes = (
+                'ESCORT_STOP_', 'CAMERA_', 'OBSERVATION_', 'HEARTBEAT_STALE',
+                'DEGRADED_', 'INVALID_', 'NO_VALID_OBSERVATION', 'NO_SESSION_STATE',
+                'ESCORT_PREDICTIVE_FOV_WAIT', 'ESCORT_PRETURN_WAIT',
+            )
+            if g_code.startswith(guard_block_prefixes):
+                return False, f"GUARD_BLOCKED_{g_code}", "Bộ bảo vệ vận tốc đang chặn chuyển động, chưa thể tiếp tục."
+
+        # Kiểm tra Velocity Watchdog nếu node Watchdog đang phát trạng thái
+        if self._latest_watchdog_status is not None and self._last_watchdog_status_mono is not None:
+            if (now_mono - self._last_watchdog_status_mono) > self.escort_heartbeat_timeout:
+                return False, "WATCHDOG_STATUS_STALE", "Mất tín hiệu từ bộ giám sát vận tốc, chưa thể tiếp tục."
+            if self._latest_watchdog_status.get('tripped') is True or self._latest_watchdog_status.get('active_zeroing') is True:
+                return False, "WATCHDOG_ACTIVE", "Bộ giám sát an toàn vận tốc đang kích hoạt, chưa thể tiếp tục."
+
+        return True, "OK", ""
+
     def check_escort_gating(self):
         """
         Kiểm tra 6 điều kiện an toàn khi bật escort theo INTERFACES.md:
@@ -1907,10 +2047,14 @@ class NavCommandNode(Node):
             or float(person_dist) <= 0.0
         ):
             return False
+        if self._latest_session_state.get('camera_ready') is False:
+            return False
         if self._latest_session_state.get('position_valid') is not True:
             return False
         state = str(self._latest_session_state.get('state', '')).upper()
         if state in ('ABORTING', 'FAULT', 'IDLE', 'WAITING_FOR_PASSENGER'):
+            return False
+        if state == 'PAUSED' and float(person_dist) > self.escort_resume_max_distance_m:
             return False
         return True
 
@@ -2287,6 +2431,9 @@ class NavCommandNode(Node):
         self.state = MissionState.RESOLVING
         self._resolving_active = True
         self._paused_resolution = None
+        self._escort_user_paused = False
+        if self.enable_escort and self._latest_session_state and not self._current_session_id:
+            self._current_session_id = self._latest_session_state.get('session_id')
         self.publish_state()
 
         candidates = self.get_valid_candidates(category)
@@ -2508,6 +2655,9 @@ class NavCommandNode(Node):
         self._current_mission_id = f"mis_{self._session_start_ms}_{self._mission_counter}"
         self._current_request_id = req_id
         self._current_target_key = target_key
+        self._escort_user_paused = False
+        if self.enable_escort and self._latest_session_state:
+            self._current_session_id = self._latest_session_state.get('session_id')
 
         place = self.places[target_key]
         self._current_target_name = place.get('name', target_key)
@@ -2556,20 +2706,32 @@ class NavCommandNode(Node):
         p.pose.orientation.w = qw
         return p
 
-    def send_nav_goal(self):
+    def send_nav_goal(self, is_resume: bool = False):
         if self.enable_escort:
-            allowed, reason, speech = self.check_escort_gating()
-            if not allowed:
-                self.get_logger().warn(f'Chặn dispatch goal Nav2 do không thỏa điều kiện escort: {reason}')
-                if speech:
-                    self.say(speech)
-                self.publish_feedback('REJECTED', f'ESCORT_{reason}', speech)
-                self._clear_target_and_visuals(clear_debug=True)
-                self.state = MissionState.IDLE
-                self._pending_replace_target = None
-                self._pending_replace_category = None
-                self.publish_state()
-                return
+            if is_resume:
+                allowed, reason, speech = self.check_escort_resume_gating()
+                if not allowed:
+                    self.get_logger().warn(f'Chặn dispatch goal resume do không thỏa điều kiện escort: {reason}')
+                    if speech:
+                        self.say(speech)
+                    self.publish_feedback('REJECTED', f'ESCORT_RESUME_{reason}', speech)
+                    self.state = MissionState.PAUSED
+                    self._escort_user_paused = True
+                    self.publish_state()
+                    return
+            else:
+                allowed, reason, speech = self.check_escort_gating()
+                if not allowed:
+                    self.get_logger().warn(f'Chặn dispatch goal Nav2 do không thỏa điều kiện escort: {reason}')
+                    if speech:
+                        self.say(speech)
+                    self.publish_feedback('REJECTED', f'ESCORT_{reason}', speech)
+                    self._clear_target_and_visuals(clear_debug=True)
+                    self.state = MissionState.IDLE
+                    self._pending_replace_target = None
+                    self._pending_replace_category = None
+                    self.publish_state()
+                    return
             self._current_session_id = self._latest_session_state.get('session_id')
 
         if self.has_unresolved_goals():
@@ -2821,9 +2983,18 @@ class NavCommandNode(Node):
 
         # 1. Chỉ giải phóng attempt khi có bằng chứng goal đã kết thúc rõ ràng
         is_terminal_confirmed = (status in (GoalStatus.STATUS_CANCELED, GoalStatus.STATUS_SUCCEEDED, GoalStatus.STATUS_ABORTED))
+        is_escort_pause_delayed = (
+            self.enable_escort
+            and status == GoalStatus.STATUS_CANCELED
+            and mission_id == self._current_mission_id
+            and attempt_id == self._current_goal_attempt_id
+            and self.state == MissionState.PAUSING
+            and not (self._pending_replace_target or self._pending_replace_category)
+            and not self._current_abort_request_id
+        )
         if is_terminal_confirmed:
             self._confirm_attempt_terminal(attempt_id, status)
-            if self.enable_escort and rec.session_id:
+            if self.enable_escort and rec.session_id and not is_escort_pause_delayed:
                 status_map = {
                     GoalStatus.STATUS_CANCELED: "CANCELED",
                     GoalStatus.STATUS_SUCCEEDED: "SUCCEEDED",
@@ -2983,9 +3154,16 @@ class NavCommandNode(Node):
         self.get_logger().info(f'[{attempt_id}] Goal kết thúc terminal với status: {status}')
 
         is_terminal_confirmed = (status in (GoalStatus.STATUS_CANCELED, GoalStatus.STATUS_SUCCEEDED, GoalStatus.STATUS_ABORTED))
+        is_escort_pause_cancel = (
+            self.enable_escort
+            and status == GoalStatus.STATUS_CANCELED
+            and self.state == MissionState.PAUSING
+            and not (self._pending_replace_target or self._pending_replace_category)
+            and not self._current_abort_request_id
+        )
         if is_terminal_confirmed:
             self._confirm_attempt_terminal(attempt_id, status)
-            if self.enable_escort:
+            if self.enable_escort and not is_escort_pause_cancel:
                 status_map = {
                     GoalStatus.STATUS_SUCCEEDED: "SUCCEEDED",
                     GoalStatus.STATUS_CANCELED: "CANCELED",
@@ -3010,6 +3188,7 @@ class NavCommandNode(Node):
                     self._last_cleared_abort_request_id = self._current_abort_request_id
                     self._current_session_id = None
                     self._current_abort_request_id = None
+                    self._escort_user_paused = False
         else:
             self.get_logger().warn(
                 f'[{attempt_id}] Chưa xác minh được terminal result (status={status}). Giữ attempt trong unresolved_attempts.'
@@ -3121,13 +3300,10 @@ class NavCommandNode(Node):
     # Tạm dừng (PAUSE) và Đi tiếp (RESUME)
     # ------------------------------------------------------------------
     def handle_pause_request(self, req_id: str, client_req_id: str = None):
-        if self.enable_escort:
-            speech = 'Tạm dừng không được hỗ trợ ở chế độ hộ tống; vui lòng dùng lệnh hủy chuyến.'
-            self.say(speech)
-            self._publish_feedback_with_req('REJECTED', 'PAUSE_UNSUPPORTED_IN_ESCORT', speech, request_id=req_id, client_request_id=client_req_id)
-            return
         if self.state == MissionState.NAVIGATING:
             self.state = MissionState.PAUSING
+            self._pending_pause_req_id = req_id
+            self._pending_pause_client_req_id = client_req_id
             self.publish_state()
             self.get_logger().info('Đang gửi yêu cầu hủy goal để tạm dừng...')
             if self._active_goal_handle:
@@ -3136,10 +3312,12 @@ class NavCommandNode(Node):
                 fut = self._active_goal_handle.cancel_goal_async()
                 fut.add_done_callback(lambda f: self._on_pause_cancel_response(f, attempt_id))
             else:
-                self._transition_to_paused()
+                self._transition_to_paused(req_id=req_id, client_req_id=client_req_id)
 
         elif self.state == MissionState.STARTING:
             self.state = MissionState.PAUSING
+            self._pending_pause_req_id = req_id
+            self._pending_pause_client_req_id = client_req_id
             self.publish_state()
             if self._current_goal_attempt_id:
                 self._cancelled_attempts.add(self._current_goal_attempt_id)
@@ -3149,7 +3327,7 @@ class NavCommandNode(Node):
             self._cancel_tts_timeout_timer()
             self.cancel_tts(speech_id=self._pending_speech_id, mission_id=self._current_mission_id)
             self._pending_speech_id = None
-            self._transition_to_paused()
+            self._transition_to_paused(req_id=req_id, client_req_id=client_req_id)
 
         elif self.state == MissionState.RESOLVING:
             self._resolving_active = False
@@ -3165,16 +3343,22 @@ class NavCommandNode(Node):
             self._current_target_pose = None
             self._confirmed_path = None
             self._clear_destination_visuals(clear_debug=True)
-            self._transition_to_paused(is_resolving_pause=True)
+            self._transition_to_paused(is_resolving_pause=True, req_id=req_id, client_req_id=client_req_id)
 
         elif self.state == MissionState.PAUSED:
-            self.say('Robot đã đang ở trạng thái tạm dừng.')
+            speech = 'Robot đã đang ở trạng thái tạm dừng.'
+            self.say(speech)
+            self._publish_feedback_with_req('PAUSED', 'ALREADY_PAUSED', speech, request_id=req_id, client_request_id=client_req_id)
 
         elif self.state == MissionState.PAUSING:
-            self.say('Yêu cầu dừng hoặc hủy đang được xử lý, vui lòng chờ.')
+            speech = 'Yêu cầu dừng hoặc hủy đang được xử lý, vui lòng chờ.'
+            self.say(speech)
+            self._publish_feedback_with_req('REJECTED', 'PAUSING_IN_PROGRESS', speech, request_id=req_id, client_request_id=client_req_id)
 
         else:
-            self.say('Hiện không có chuyến đi nào để tạm dừng.')
+            speech = 'Hiện không có chuyến đi nào để tạm dừng.'
+            self.say(speech)
+            self._publish_feedback_with_req('REJECTED', 'NO_ACTIVE_MISSION', speech, request_id=req_id, client_request_id=client_req_id)
 
     def _on_pause_cancel_response(self, future, attempt_id: str):
         self._stop_cancel_timer()
@@ -3213,66 +3397,104 @@ class NavCommandNode(Node):
         self._start_cancel_terminal_timer(attempt_id, purpose=purpose)
         self.get_logger().info(f"[{attempt_id}] Server chấp nhận yêu cầu dừng ({purpose}). Đang chờ robot dừng hẳn...")
 
-    def _transition_to_paused(self, is_resolving_pause: bool = False):
+    def _transition_to_paused(self, is_resolving_pause: bool = False, req_id: str = None, client_req_id: str = None):
+        req_id = req_id or self._pending_pause_req_id
+        client_req_id = client_req_id or self._pending_pause_client_req_id
+        self._pending_pause_req_id = None
+        self._pending_pause_client_req_id = None
         self.state = MissionState.PAUSED
         self._active_goal_handle = None
+        self._final_xy_reached = False
+        self._final_xy_attempt_id = None
+        self._escort_user_paused = bool(self.enable_escort)
+        if self.enable_escort and self._current_session_id:
+            self.publish_nav_status(
+                status="PAUSED",
+                nav_event="ESCORT_PAUSED",
+                is_terminal=False,
+                session_id=self._current_session_id,
+                mission_id=self._current_mission_id,
+                goal_attempt_id=self._current_goal_attempt_id,
+                nav2_uuid=None,
+                destination_id=self._current_target_key,
+                message="Escort mission paused by active user request.",
+            )
         if is_resolving_pause:
             speech = 'Tôi đã tạm dừng việc tìm đường. Bạn bảo đi tiếp khi sẵn sàng nhé.'
         else:
             speech = 'Tôi đã tạm dừng. Bạn bảo đi tiếp khi sẵn sàng nhé.'
         self.say(speech)
-        self.publish_feedback('PAUSED', 'OK', speech)
+        self._publish_feedback_with_req('PAUSED', 'OK', speech, request_id=req_id, client_request_id=client_req_id)
         self.publish_state()
 
     def handle_resume_request(self, req_id: str, client_req_id: str = None):
-        if self.enable_escort:
-            speech = 'Tiếp tục sau tạm dừng không được hỗ trợ ở chế độ hộ tống.'
-            self.say(speech)
-            self._publish_feedback_with_req('REJECTED', 'RESUME_UNSUPPORTED_IN_ESCORT', speech, request_id=req_id, client_request_id=client_req_id)
-            return
         # 1. Resume CHỈ được phép khi không bị unconfirmed terminal
         if self._unconfirmed_terminal:
             speech = 'Chưa xác nhận được chuyến đi cũ đã kết thúc.'
             self.say(speech)
-            self.publish_feedback('REJECTED', 'UNCONFIRMED_TERMINAL_PENDING', speech)
+            self._publish_feedback_with_req('REJECTED', 'UNCONFIRMED_TERMINAL_PENDING', speech, request_id=req_id, client_request_id=client_req_id)
             return
 
         # 2. Phải ở trạng thái PAUSED hoàn tất
         if self.state != MissionState.PAUSED or self._active_goal_handle is not None:
-            self.say('Robot hiện không trong trạng thái tạm dừng hoàn tất.')
+            speech = 'Robot hiện không trong trạng thái tạm dừng hoàn tất.'
+            self.say(speech)
+            self._publish_feedback_with_req('REJECTED', 'NOT_PAUSED', speech, request_id=req_id, client_request_id=client_req_id)
             return
 
         # 3. Không còn unresolved attempts nào khác
         if self.has_unresolved_goals():
             speech = 'Chưa xác nhận được chuyến đi cũ đã kết thúc.'
             self.say(speech)
-            self.publish_feedback('REJECTED', 'UNRESOLVED_GOALS_PENDING', speech)
+            self._publish_feedback_with_req('REJECTED', 'UNRESOLVED_GOALS_PENDING', speech, request_id=req_id, client_request_id=client_req_id)
             return
+
+        # 4. Kiểm tra đầy đủ điều kiện an toàn Escort trước khi tiếp tục
+        if self.enable_escort:
+            allowed, reason, speech = self.check_escort_resume_gating()
+            if not allowed:
+                self.get_logger().warn(f'Từ chối RESUME trong chế độ Escort: {reason}')
+                if speech:
+                    self.say(speech)
+                self._publish_feedback_with_req(
+                    'REJECTED',
+                    f'ESCORT_RESUME_{reason}',
+                    speech,
+                    request_id=req_id,
+                    client_request_id=client_req_id,
+                )
+                self.publish_state()
+                return
 
         # TH1: Tạm dừng khi đang chọn đường bằng planner (RESOLVING)
         if self._paused_resolution:
             res_data = self._paused_resolution
             self._paused_resolution = None
+            self._escort_user_paused = False
             cat_name = self.categories.get(res_data['category'], {}).get('name', res_data['category'])
             speech = f'Chúng ta tiếp tục tìm đường tới {cat_name}.'
             self.say(speech)
-            self.publish_feedback('RESUMED', 'OK', speech)
+            self._publish_feedback_with_req('RESUMED', 'OK', speech, request_id=req_id, client_request_id=client_req_id)
             self.resolve_category_and_start(res_data['category'], res_data['req_id'])
             return
 
         # TH2: Tạm dừng khi đang trên đường tới đích cụ thể
         if not self._current_target_pose:
-            self.say('Không tìm thấy điểm đến để tiếp tục.')
+            speech = 'Không tìm thấy điểm đến để tiếp tục.'
+            self.say(speech)
+            self._publish_feedback_with_req('REJECTED', 'NO_TARGET_TO_RESUME', speech, request_id=req_id, client_request_id=client_req_id)
             self.state = MissionState.IDLE
+            self._escort_user_paused = False
             self.publish_state()
             return
 
+        self._escort_user_paused = False
         speech = 'Chúng ta tiếp tục di chuyển.'
         self.say(speech)
-        self.publish_feedback('RESUMED', 'OK', speech)
+        self._publish_feedback_with_req('RESUMED', 'OK', speech, request_id=req_id, client_request_id=client_req_id)
         self.state = MissionState.STARTING
         self.publish_state()
-        self.send_nav_goal()
+        self.send_nav_goal(is_resume=True)
 
     # ------------------------------------------------------------------
     # Hủy nhiệm vụ (CANCEL)
@@ -3455,6 +3677,9 @@ class NavCommandNode(Node):
         # Dọn dẹp trạng thái về IDLE & xóa đánh dấu RViz
         self._clear_target_and_visuals(clear_debug=True)
         self.state = MissionState.IDLE
+        self._escort_user_paused = False
+        self._pending_pause_req_id = None
+        self._pending_pause_client_req_id = None
         self._current_mission_id = None
         self._current_client_request_id = None
         self._current_goal_attempt_id = None
@@ -3500,6 +3725,17 @@ class NavCommandNode(Node):
 
         # 3. Nếu đang PAUSED: Cập nhật đích mới và GIỮ NGUYÊN trạng thái PAUSED
         if self.state == MissionState.PAUSED:
+            if self.enable_escort:
+                if (
+                    not self._current_session_id
+                    or not self._latest_session_state
+                    or not bool(self._latest_session_state.get('locked', False))
+                    or self._latest_session_state.get('session_id') != self._current_session_id
+                ):
+                    speech = 'Phiên hành khách không còn hiệu lực, không thể đổi điểm đến.'
+                    self.say(speech)
+                    self.publish_feedback('REJECTED', 'ESCORT_SESSION_INVALID', speech)
+                    return
             if valid_key:
                 new_place = self.places[valid_key]
                 new_name = new_place.get('name', valid_key)

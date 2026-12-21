@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Airport Robot Escort Project
 # ROS 2 Node for Velocity Watchdog - Independent Process Active Zeroing
 
+import json
 import signal
 import sys
 import time
@@ -10,6 +11,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.clock import Clock, ClockType
 from geometry_msgs.msg import Twist
+from std_msgs.msg import String
 
 from person_tracking.velocity_watchdog import VelocityWatchdog, WatchdogLimits
 
@@ -57,8 +59,9 @@ class VelocityWatchdogNode(Node):
         # Subscription to upstream Guard
         self.sub_cmd_in = self.create_subscription(Twist, cmd_in_topic, self._on_cmd_vel_in, qos_depth)
 
-        # Publisher to downstream Collision Monitor
+        # Publisher to downstream Collision Monitor & diagnostics
         self.pub_cmd_out = self.create_publisher(Twist, cmd_out_topic, qos_depth)
+        self.pub_watchdog_status = self.create_publisher(String, '/tracking/watchdog_status', qos_depth)
 
         # 20 Hz Monotonic Timer for Active Zeroing
         timer_period = 1.0 / rate_hz if rate_hz > 0 else 0.05
@@ -94,6 +97,14 @@ class VelocityWatchdogNode(Node):
         out_msg.angular.z = float(wz)
 
         self.pub_cmd_out.publish(out_msg)
+        self.pub_watchdog_status.publish(String(data=json.dumps({
+            'reason_code': reason,
+            'tripped': bool(reason.startswith(('TIMEOUT_EXCEEDED', 'INVALID_NUMERIC'))),
+            'active_zeroing': bool(self.watchdog.is_active_zeroing),
+            'has_valid_command': bool(self.watchdog.has_valid_command),
+            'vx_out': round(float(vx), 3),
+            'wz_out': round(float(wz), 3),
+        })))
 
 
 def main(args=None):
