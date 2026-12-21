@@ -752,3 +752,42 @@ Chạy cùng tập 76 câu kiểm thử trên cả 3 danh mục riêng biệt (`
 | **Tổng cộng 2 package (`airport_robot_voice` + `person_tracking`)** | **`343 PASS`** | **`359 PASS`, `0 FAIL`, `0 SKIP`** | **PASS** |
 | Các package khác trong workspace (`linorobot2`, `astra_camera`, `sllidar_ros2`, `teleop_pkg`) | — | Chưa chạy test riêng (đã xác minh prefix overlay) | **NOT RUN** |
 | Kiểm thử phần cứng trên robot thật | — | Không phát lệnh chuyển động tới xe thật | **NOT RUN** |
+
+
+---
+
+## 17. Chốt Cấu hình NLU `C(20, 80)` Không `priority`, Hoàn thiện An toàn Pause Tức thời & Fail-Closed Resume Escort (2026-12-22)
+
+- **Commit nền:** `6ad5c9ee0ca419c76758c08c6998ba36bd4efc6a`
+- **Workspace & Overlay thống nhất:** `/home/ws/build`, `/home/ws/install`, `/home/ws/log` (xác minh `0` thư mục `*_tracking`, build `1.32s`).
+
+### 17.1. Áp dụng chính thức NLU `C(20, 80)` không `priority` và đánh giá trên tập độc lập mới (`CONFIRMED`)
+- Áp dụng trực tiếp vào `src/airport_robot_voice/airport_robot_voice/nlu.py` và `src/airport_robot_voice/config/intents.json`:
+  - Công thức $S_{\text{new}} = S_{\text{base}} + 20L$, ngưỡng `threshold = 80.0`, loại bỏ hoàn toàn `priority` và `priority_margin`, giữ `boost_keywords`, quy tắc phá hòa tất định theo thứ tự khai báo trong `intents.json` khi điểm bằng nhau tuyệt đối ($\le 10^{-9}$).
+  - Sửa nguyên nhân gốc 10 câu kiểm tra: sửa lỗi `STOPWORDS` (bỏ `'lam'`, `'ơn'`, `'chưa'`; thêm `'chúng'`, `'ta'`, `'robot'`), chuẩn hóa slot mã cổng số dương về `_gate_` (`delexicalize_gate_codes()`), bổ sung cụm đối xứng đã có trong mẫu/alias (`đưa tôi tới`, `bàn thông tin`, `đang đi đâu đấy/vậy/thế`), giữ nhánh đổi đích thiếu dấu khi trích xuất rõ đúng 1 đích.
+  - **Đính chính kiểm tra tồn tại `checkin`:** `places.json` (`22_10_c7`) gồm 6 địa điểm thực tế (`info_desk`, `checkin`, `gate_b1`, `gate_b2`, `gate_b3`, `toilet_1`) và `nlu.py:660-661, 681` luôn kiểm tra tồn tại `intent['place'] in self.places`.
+  - **Nhãn `V040` (`"Nộp hành lý ký gửi ở chỗ nào?"`):** Trong `places_sim.json`, alias quá rộng `"hành lý"` của `baggage` (khu nhận hành lý) xung đột với nghiệp vụ *nộp hành lý ký gửi* tại `checkin` (`ask_checkin` đạt `100.0` nhưng bị `extract_all_targets()` gắn `baggage`) — ghi nhận rõ trong phân tích lỗi mà không sửa máy móc tập test.
+  - **Đánh giá 1 lần trên tập độc lập mới `dataset_independent_v2.json` (`120` câu văn bản tự xây dựng trên `places.json`, `0` câu trùng sau chuẩn hóa với `dev/test/real_80`, không dò tham số):** `Exact = 94.17%`, `Valid Exact = 92.71%`, `OOS Rej = 100.00%`, `FAR_OOS = 0.00%`, `wm = 0`, `wi = 0` (`7/96` câu hợp lệ có từ bổ ngữ mới bị từ chối an toàn về `unknown`). Lưu ý: `real_80` (`dataset_real_22_10_c7.json`) là tập kiểm tra chức năng văn bản có `19` câu trùng sau chuẩn hóa với `dev/test` (không phải tập độc lập hay dữ liệu giọng nói thật); `FAR_OOS = 0.00%` không đồng nghĩa nhận dạng đúng `100%` hay an toàn tuyệt đối.
+
+### 17.2. Hoàn thiện an toàn Pause tức thời và Fail-Closed Resume trong Escort (`CONFIRMED`)
+- **Pause chặn vận tốc tức thời (`PAUSING` $\rightarrow$ `PAUSED`):**
+  - Ngay khi `NavCommandNode.handle_pause_request()` tiếp nhận lệnh `pause` ở `NAVIGATING` hoặc `STARTING`, lập tức đặt `_escort_user_paused = True` và phát non-terminal `ESCORT_PAUSING` trên `/voice/nav_status` (không chờ Nav2 phản hồi hủy goal).
+  - `PassengerLockManager` chuyển ngay sang `TrackingState.PAUSING` (`user_paused=True`, ghi nhận `paused_goal_attempt_ids`) $\rightarrow$ `VelocityGuard` lập tức đóng motion gate và ép `(0.0, 0.0, 0.0)` ở 20 Hz qua `VelocityWatchdog`.
+  - Khi Nav2 từ chối hủy goal (`_on_pause_cancel_response`), `cancel_timeout` (`_on_cancel_timeout`) hoặc `terminal_timeout` (`_on_cancel_terminal_timeout`): chế độ Escort giữ fail-closed `PAUSING` + `_unconfirmed_terminal=True` + gate đóng `(0.0, 0.0, 0.0)`, không quay về `NAVIGATING` và không công bố `PAUSED` hoàn tất khi goal cũ chưa kết thúc.
+  - Bản tin `/voice/nav_state` trễ hoặc `NAVIGATION_STARTED` cũ của `goal_attempt_id` đã pause bị từ chối (`STALE_PAUSED_GOAL_ATTEMPT_REJECTED`), không thể xóa `user_paused`.
+- **Resume fail-closed & thống nhất ngưỡng khoảng cách:**
+  - `check_escort_resume_gating()` bắt buộc phải nhận bản tin tươi, đầy đủ trường và đúng kiểu dữ liệu từ cả `/tracking/guard_status` (`resume_ready is True`, `resume_dist_m`) lẫn `/tracking/watchdog_status` (`tripped is False`, `active_zeroing is False`); thiếu, quá hạn, thiếu trường hoặc sai kiểu đều từ chối.
+  - Gỡ bỏ tham số độc lập `escort_resume_max_distance_m` ở `NavCommandNode`, thống nhất một nguồn sự thật duy nhất từ `VelocityGuard` (`limits.resume_dist = 2.2 m`, công bố qua `resume_dist_m`).
+  - Re-check điều kiện ngay trước khi gửi goal và lần nữa khi Nav2 chấp nhận goal (`on_goal_response`); chỉ thông báo `RESUMED / OK` sau khi Nav2 chấp nhận và mọi điều kiện an toàn vẫn thỏa mãn; hỗ trợ đầy đủ pause/resume khi đang `RESOLVING` (tìm đường `ComputePathToPose`).
+
+### 17.3. Kết quả build và kiểm thử cuối cùng (`ROS_DOMAIN_ID=42`, `/home/ws/install` thống nhất)
+
+| Hạng mục | Kết quả |
+|---|---|
+| Build hợp nhất (`colcon build --packages-select person_tracking airport_robot_voice --symlink-install`) | **PASS** (`1.32s`, `0` thư mục `*_tracking`) |
+| `airport_robot_voice` (`pytest -q src/airport_robot_voice/test`) | **`176 PASS, 0 FAIL, 0 SKIP`** (gồm `47` test NLU/`22_10_c7` và `23` test Escort pause/resume với 2 pipeline 4-node ROS 2 thật + `ComputePathToPose`) |
+| `person_tracking` non-stress (`pytest -q src/person_tracking/test --ignore=...stress.py`) | **`185 PASS, 0 FAIL, 0 SKIP`** |
+| `person_tracking` runtime stress (`test_t25_ros_runtime_stress.py`) | **`6 PASS, 0 FAIL, 0 SKIP`** |
+| **Tổng cộng 2 package (`airport_robot_voice` + `person_tracking`)** | **`367 PASS, 0 FAIL, 0 SKIP`** |
+| Mô phỏng Gazebo mới trong lượt này | **NOT RUN** (giữ nguyên bằng chứng các lượt Gazebo trước) |
+| Kiểm thử phần cứng robot thật (Astra S, LiDAR, ESP32-S3, micro/loa thật) | **NOT RUN** (`CHƯA THU THẬP`: WER thực địa, độ trễ pause/resume trên xe chạy thật, sai số depth Astra S theo cự ly thực tế) |
