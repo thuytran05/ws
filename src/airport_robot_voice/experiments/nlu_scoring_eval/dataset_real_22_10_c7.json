@@ -1,0 +1,1389 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "catalog": "places.json (22_10_c7)",
+    "purpose": "Offline voice NLU validation on real robot map 22_10_c7 (NOT real robot hardware run)",
+    "total": 80,
+    "bucket_counts": {
+      "real_navigate": 24,
+      "real_control": 16,
+      "real_negation": 10,
+      "real_info": 6,
+      "real_not_found": 8,
+      "real_oos": 16
+    },
+    "processing_path_counts": {
+      "scoring": 68,
+      "rule_based": 12
+    }
+  },
+  "items": [
+    {
+      "group_id": "r_b1_1",
+      "bucket": "real_navigate",
+      "text": "Dẫn tôi đến cổng B1",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b1",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R01",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b1_2",
+      "bucket": "real_navigate",
+      "text": "Đưa tôi tới cổng bê một",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b1",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R02",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b1_3",
+      "bucket": "real_navigate",
+      "text": "Cổng B1 ở đâu vậy bạn",
+      "processing_path": "scoring",
+      "expected_intent": "ask_gate_location",
+      "acceptable_intents": [
+        "ask_gate_location",
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b1",
+      "expected_category": "gate",
+      "ambiguous_label": true,
+      "note": "",
+      "id": "R03",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b1_4",
+      "bucket": "real_navigate",
+      "text": "Cho tôi đến cổng B1",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b1",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R04",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b2_1",
+      "bucket": "real_navigate",
+      "text": "Dẫn tôi đến cổng B2",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b2",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R05",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b2_2",
+      "bucket": "real_navigate",
+      "text": "Đưa tôi tới cổng bê hai nhé",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b2",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R06",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b2_3",
+      "bucket": "real_navigate",
+      "text": "Cổng B2 ở chỗ nào ạ",
+      "processing_path": "scoring",
+      "expected_intent": "ask_gate_location",
+      "acceptable_intents": [
+        "ask_gate_location"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b2",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R07",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b2_4",
+      "bucket": "real_navigate",
+      "text": "Cho tôi tới cổng B2",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b2",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R08",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b3_1",
+      "bucket": "real_navigate",
+      "text": "Dẫn tôi đến cổng B3",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b3",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R09",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b3_2",
+      "bucket": "real_navigate",
+      "text": "Đưa tôi tới cổng bê ba",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b3",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R10",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b3_3",
+      "bucket": "real_navigate",
+      "text": "Tôi muốn đến cổng B3",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me",
+        "ask_gate_location"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b3",
+      "expected_category": "gate",
+      "ambiguous_label": true,
+      "note": "",
+      "id": "R11",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_b3_4",
+      "bucket": "real_navigate",
+      "text": "Cổng B3 nằm ở đâu",
+      "processing_path": "scoring",
+      "expected_intent": "ask_gate_location",
+      "acceptable_intents": [
+        "ask_gate_location",
+        "guide_me"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "gate_b3",
+      "expected_category": "gate",
+      "ambiguous_label": true,
+      "note": "",
+      "id": "R12",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_inf_1",
+      "bucket": "real_navigate",
+      "text": "Dẫn tôi đến quầy thông tin",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me",
+        "ask_info_desk"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "info_desk",
+      "expected_category": "info",
+      "ambiguous_label": true,
+      "note": "",
+      "id": "R13",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_inf_2",
+      "bucket": "real_navigate",
+      "text": "Quầy thông tin ở đâu vậy",
+      "processing_path": "scoring",
+      "expected_intent": "ask_info_desk",
+      "acceptable_intents": [
+        "ask_info_desk"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "info_desk",
+      "expected_category": "info",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R14",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_inf_3",
+      "bucket": "real_navigate",
+      "text": "Quầy hỗ trợ chỗ nào ạ",
+      "processing_path": "scoring",
+      "expected_intent": "ask_info_desk",
+      "acceptable_intents": [
+        "ask_info_desk"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "info_desk",
+      "expected_category": "info",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R15",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_inf_4",
+      "bucket": "real_navigate",
+      "text": "Đưa tôi tới bàn thông tin",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me",
+        "ask_info_desk"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "info_desk",
+      "expected_category": "info",
+      "ambiguous_label": true,
+      "note": "",
+      "id": "R16",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_chk_1",
+      "bucket": "real_navigate",
+      "text": "Tôi muốn làm thủ tục",
+      "processing_path": "scoring",
+      "expected_intent": "ask_checkin",
+      "acceptable_intents": [
+        "ask_checkin"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "checkin",
+      "expected_category": "checkin",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R17",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_chk_2",
+      "bucket": "real_navigate",
+      "text": "Dẫn tôi đến quầy làm thủ tục",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me",
+        "ask_checkin"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "checkin",
+      "expected_category": "checkin",
+      "ambiguous_label": true,
+      "note": "",
+      "id": "R18",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_chk_3",
+      "bucket": "real_navigate",
+      "text": "Quầy check in ở đâu vậy",
+      "processing_path": "scoring",
+      "expected_intent": "ask_checkin",
+      "acceptable_intents": [
+        "ask_checkin"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "checkin",
+      "expected_category": "checkin",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R19",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_chk_4",
+      "bucket": "real_navigate",
+      "text": "Quầy vé nằm chỗ nào",
+      "processing_path": "scoring",
+      "expected_intent": "ask_checkin",
+      "acceptable_intents": [
+        "ask_checkin"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "checkin",
+      "expected_category": "checkin",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R20",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_wc_1",
+      "bucket": "real_navigate",
+      "text": "Đưa tôi đến nhà vệ sinh",
+      "processing_path": "scoring",
+      "expected_intent": "guide_me",
+      "acceptable_intents": [
+        "guide_me",
+        "ask_toilet"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "toilet_1",
+      "expected_category": "toilet",
+      "ambiguous_label": true,
+      "note": "",
+      "id": "R21",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_wc_2",
+      "bucket": "real_navigate",
+      "text": "Nhà vệ sinh ở đâu ạ",
+      "processing_path": "scoring",
+      "expected_intent": "ask_toilet",
+      "acceptable_intents": [
+        "ask_toilet"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "toilet_1",
+      "expected_category": "toilet",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R22",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_wc_3",
+      "bucket": "real_navigate",
+      "text": "Cho tôi hỏi toilet ở chỗ nào",
+      "processing_path": "scoring",
+      "expected_intent": "ask_toilet",
+      "acceptable_intents": [
+        "ask_toilet"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "toilet_1",
+      "expected_category": "toilet",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R23",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_wc_4",
+      "bucket": "real_navigate",
+      "text": "Phòng vệ sinh ở đâu vậy",
+      "processing_path": "scoring",
+      "expected_intent": "ask_toilet",
+      "acceptable_intents": [
+        "ask_toilet"
+      ],
+      "expected_action": "navigate",
+      "expected_target": "toilet_1",
+      "expected_category": "toilet",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R24",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_rep_1",
+      "bucket": "real_control",
+      "text": "Đổi sang cổng B2",
+      "processing_path": "scoring",
+      "expected_intent": "replace_target",
+      "acceptable_intents": [
+        "replace_target"
+      ],
+      "expected_action": "replace",
+      "expected_target": "gate_b2",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R25",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_rep_2",
+      "bucket": "real_control",
+      "text": "Đổi điểm đến sang cổng B3",
+      "processing_path": "scoring",
+      "expected_intent": "replace_target",
+      "acceptable_intents": [
+        "replace_target"
+      ],
+      "expected_action": "replace",
+      "expected_target": "gate_b3",
+      "expected_category": "gate",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R26",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_rep_3",
+      "bucket": "real_control",
+      "text": "Chuyển sang quầy thông tin",
+      "processing_path": "scoring",
+      "expected_intent": "replace_target",
+      "acceptable_intents": [
+        "replace_target"
+      ],
+      "expected_action": "replace",
+      "expected_target": "info_desk",
+      "expected_category": "info",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R27",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_rep_4",
+      "bucket": "real_control",
+      "text": "Đổi lộ trình sang nhà vệ sinh",
+      "processing_path": "scoring",
+      "expected_intent": "replace_target",
+      "acceptable_intents": [
+        "replace_target"
+      ],
+      "expected_action": "replace",
+      "expected_target": "toilet_1",
+      "expected_category": "toilet",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R28",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_rep_5",
+      "bucket": "real_control",
+      "text": "Đổi sang quầy làm thủ tục",
+      "processing_path": "scoring",
+      "expected_intent": "replace_target",
+      "acceptable_intents": [
+        "replace_target"
+      ],
+      "expected_action": "replace",
+      "expected_target": "checkin",
+      "expected_category": "checkin",
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R29",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_p_1",
+      "bucket": "real_control",
+      "text": "Dừng lại",
+      "processing_path": "scoring",
+      "expected_intent": "pause_robot",
+      "acceptable_intents": [
+        "pause_robot"
+      ],
+      "expected_action": "pause",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R30",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_p_2",
+      "bucket": "real_control",
+      "text": "Tạm dừng một chút",
+      "processing_path": "scoring",
+      "expected_intent": "pause_robot",
+      "acceptable_intents": [
+        "pause_robot"
+      ],
+      "expected_action": "pause",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R31",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_p_3",
+      "bucket": "real_control",
+      "text": "Chờ tôi",
+      "processing_path": "scoring",
+      "expected_intent": "pause_robot",
+      "acceptable_intents": [
+        "pause_robot"
+      ],
+      "expected_action": "pause",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R32",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_r_1",
+      "bucket": "real_control",
+      "text": "Đi tiếp",
+      "processing_path": "scoring",
+      "expected_intent": "resume_robot",
+      "acceptable_intents": [
+        "resume_robot"
+      ],
+      "expected_action": "resume",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R33",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_r_2",
+      "bucket": "real_control",
+      "text": "Tiếp tục",
+      "processing_path": "scoring",
+      "expected_intent": "resume_robot",
+      "acceptable_intents": [
+        "resume_robot"
+      ],
+      "expected_action": "resume",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R34",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_c_1",
+      "bucket": "real_control",
+      "text": "Hủy chuyến",
+      "processing_path": "rule_based",
+      "expected_intent": "cancel_robot",
+      "acceptable_intents": [
+        "cancel_robot"
+      ],
+      "expected_action": "cancel",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R35",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_c_2",
+      "bucket": "real_control",
+      "text": "Không cần nữa",
+      "processing_path": "rule_based",
+      "expected_intent": "cancel_robot",
+      "acceptable_intents": [
+        "cancel_robot"
+      ],
+      "expected_action": "cancel",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R36",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_c_3",
+      "bucket": "real_control",
+      "text": "Hủy đi",
+      "processing_path": "scoring",
+      "expected_intent": "cancel_robot",
+      "acceptable_intents": [
+        "cancel_robot"
+      ],
+      "expected_action": "cancel",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R37",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_st_1",
+      "bucket": "real_control",
+      "text": "Còn bao xa nữa",
+      "processing_path": "scoring",
+      "expected_intent": "ask_status",
+      "acceptable_intents": [
+        "ask_status"
+      ],
+      "expected_action": "status",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R38",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_st_2",
+      "bucket": "real_control",
+      "text": "Bạn đang dẫn tôi đi đâu",
+      "processing_path": "scoring",
+      "expected_intent": "ask_status",
+      "acceptable_intents": [
+        "ask_status"
+      ],
+      "expected_action": "status",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R39",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_hlp_1",
+      "bucket": "real_control",
+      "text": "Bạn làm được gì",
+      "processing_path": "scoring",
+      "expected_intent": "capability",
+      "acceptable_intents": [
+        "capability"
+      ],
+      "expected_action": "help",
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R40",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_1",
+      "bucket": "real_negation",
+      "text": "Đừng dẫn tôi đến cổng B1",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_nav",
+      "acceptable_intents": [
+        "negated_nav"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R41",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_2",
+      "bucket": "real_negation",
+      "text": "Không muốn đến cổng B2",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_nav",
+      "acceptable_intents": [
+        "negated_nav"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R42",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_3",
+      "bucket": "real_negation",
+      "text": "Dừng dẫn tôi đến cổng B1",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_nav",
+      "acceptable_intents": [
+        "negated_nav"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R43",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_4",
+      "bucket": "real_negation",
+      "text": "Đừng đổi sang cổng B2",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_replace",
+      "acceptable_intents": [
+        "negated_replace"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R44",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_5",
+      "bucket": "real_negation",
+      "text": "Không đổi sang cổng B3",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_replace",
+      "acceptable_intents": [
+        "negated_replace"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R45",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_6",
+      "bucket": "real_negation",
+      "text": "Đừng hủy chuyến",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_cancel",
+      "acceptable_intents": [
+        "negated_cancel"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R46",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_7",
+      "bucket": "real_negation",
+      "text": "Đừng tiếp tục",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_resume",
+      "acceptable_intents": [
+        "negated_resume"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R47",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_8",
+      "bucket": "real_negation",
+      "text": "Không dừng lại",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_pause",
+      "acceptable_intents": [
+        "negated_pause"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R48",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_9",
+      "bucket": "real_negation",
+      "text": "Chớ dẫn tôi đến cổng B1",
+      "processing_path": "rule_based",
+      "expected_intent": "negated_nav",
+      "acceptable_intents": [
+        "negated_nav"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R49",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_neg_10",
+      "bucket": "real_negation",
+      "text": "Dẫn tôi đến cổng B1 hoặc B2",
+      "processing_path": "rule_based",
+      "expected_intent": "ambiguous_target",
+      "acceptable_intents": [
+        "ambiguous_target"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R50",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_i_1",
+      "bucket": "real_info",
+      "text": "Xin chào robot",
+      "processing_path": "scoring",
+      "expected_intent": "greeting",
+      "acceptable_intents": [
+        "greeting"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R51",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_i_2",
+      "bucket": "real_info",
+      "text": "Cảm ơn bạn nhiều",
+      "processing_path": "scoring",
+      "expected_intent": "thanks",
+      "acceptable_intents": [
+        "thanks"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R52",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_i_3",
+      "bucket": "real_info",
+      "text": "Tạm biệt bạn",
+      "processing_path": "scoring",
+      "expected_intent": "goodbye",
+      "acceptable_intents": [
+        "goodbye"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R53",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_i_4",
+      "bucket": "real_info",
+      "text": "Wifi sân bay tên gì",
+      "processing_path": "scoring",
+      "expected_intent": "ask_wifi",
+      "acceptable_intents": [
+        "ask_wifi"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R54",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_i_5",
+      "bucket": "real_info",
+      "text": "Sạc điện thoại ở đâu",
+      "processing_path": "scoring",
+      "expected_intent": "ask_charging",
+      "acceptable_intents": [
+        "ask_charging"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R55",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_i_6",
+      "bucket": "real_info",
+      "text": "Bây giờ là mấy giờ rồi",
+      "processing_path": "scoring",
+      "expected_intent": "ask_time",
+      "acceptable_intents": [
+        "ask_time"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R56",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_1",
+      "bucket": "real_not_found",
+      "text": "Dẫn tôi đến cổng A3",
+      "processing_path": "scoring",
+      "expected_intent": "place_not_found",
+      "acceptable_intents": [
+        "place_not_found"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "A3 chỉ có ở mô phỏng, không có trên 22_10_c7",
+      "id": "R57",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_2",
+      "bucket": "real_not_found",
+      "text": "Đổi sang cổng A4",
+      "processing_path": "scoring",
+      "expected_intent": "place_not_found",
+      "acceptable_intents": [
+        "place_not_found"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "A4 không có trên 22_10_c7",
+      "id": "R58",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_3",
+      "bucket": "real_not_found",
+      "text": "Dẫn tôi đến cổng A99",
+      "processing_path": "scoring",
+      "expected_intent": "place_not_found",
+      "acceptable_intents": [
+        "place_not_found"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R59",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_4",
+      "bucket": "real_not_found",
+      "text": "Cổng số 15 ở đâu",
+      "processing_path": "scoring",
+      "expected_intent": "place_not_found",
+      "acceptable_intents": [
+        "place_not_found"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "gate_15 không có trên 22_10_c7",
+      "id": "R60",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_5",
+      "bucket": "real_not_found",
+      "text": "Khu ăn uống ở đâu",
+      "processing_path": "scoring",
+      "expected_intent": "place_not_found",
+      "acceptable_intents": [
+        "place_not_found"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "food_court không có trên 22_10_c7",
+      "id": "R61",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_6",
+      "bucket": "real_not_found",
+      "text": "Cây ATM ở đâu",
+      "processing_path": "scoring",
+      "expected_intent": "place_not_found",
+      "acceptable_intents": [
+        "place_not_found"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "atm không có trên 22_10_c7",
+      "id": "R62",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_7",
+      "bucket": "real_not_found",
+      "text": "Dẫn tôi đến",
+      "processing_path": "scoring",
+      "expected_intent": "missing_destination",
+      "acceptable_intents": [
+        "missing_destination"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R63",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_nf_8",
+      "bucket": "real_not_found",
+      "text": "Đổi sang",
+      "processing_path": "scoring",
+      "expected_intent": "missing_destination",
+      "acceptable_intents": [
+        "missing_destination"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R64",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_1",
+      "bucket": "real_oos",
+      "text": "Huy hiệu này đẹp thật đấy",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R65",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_2",
+      "bucket": "real_oos",
+      "text": "Kể cho tôi một câu chuyện cười đi",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R66",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_3",
+      "bucket": "real_oos",
+      "text": "Khách sạn nào gần đây giá rẻ",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R67",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_4",
+      "bucket": "real_oos",
+      "text": "Chính sách hoàn vé máy bay thế nào",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R68",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_5",
+      "bucket": "real_oos",
+      "text": "Hôm nay thời tiết thế nào",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R69",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_6",
+      "bucket": "real_oos",
+      "text": "Chuyến bay VN215 có bị trễ không",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R70",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_7",
+      "bucket": "real_oos",
+      "text": "Đặt giúp tôi một chiếc taxi",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R71",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_8",
+      "bucket": "real_oos",
+      "text": "Giá vé đi Đà Nẵng bao nhiêu",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R72",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_9",
+      "bucket": "real_oos",
+      "text": "Chứng khoán hôm nay tăng hay giảm",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R73",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_10",
+      "bucket": "real_oos",
+      "text": "Thủ đô của nước Pháp là gì",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R74",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_11",
+      "bucket": "real_oos",
+      "text": "Bạn có người yêu chưa",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R75",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_12",
+      "bucket": "real_oos",
+      "text": "Bệnh viện gần đây cách bao xa",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R76",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_13",
+      "bucket": "real_oos",
+      "text": "Hộ chiếu hết hạn có bay được không",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R77",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_14",
+      "bucket": "real_oos",
+      "text": "Có khu vui chơi cho trẻ em không",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R78",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_15",
+      "bucket": "real_oos",
+      "text": "Quay phim ở sảnh được không",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R79",
+      "split": "real_22_10_c7"
+    },
+    {
+      "group_id": "r_oos_16",
+      "bucket": "real_oos",
+      "text": "Abcxyz lảm nhảm thử nghiệm",
+      "processing_path": "scoring",
+      "expected_intent": "unknown",
+      "acceptable_intents": [
+        "unknown"
+      ],
+      "expected_action": null,
+      "expected_target": null,
+      "expected_category": null,
+      "ambiguous_label": false,
+      "note": "",
+      "id": "R80",
+      "split": "real_22_10_c7"
+    }
+  ]
+}

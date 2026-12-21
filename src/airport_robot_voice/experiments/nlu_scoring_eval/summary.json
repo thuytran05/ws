@@ -1,0 +1,5840 @@
+{
+  "baseline_config": {
+    "label": "B(90,5)_th35_pm10",
+    "formula": "B",
+    "B": 90.0,
+    "alpha": 5.0,
+    "threshold": 35.0,
+    "use_priority": true,
+    "priority_margin": 10.0
+  },
+  "selected_config": {
+    "label": "C(0,20)_th80_noprio",
+    "formula": "C",
+    "B": 0.0,
+    "alpha": 20.0,
+    "threshold": 80.0,
+    "use_priority": false,
+    "priority_margin": 0.0
+  },
+  "best_by_family_stage1": {
+    "A": {
+      "label": "A(0,0)_th80_pm10",
+      "formula": "A",
+      "B": 0.0,
+      "alpha": 0.0,
+      "threshold": 80.0,
+      "use_priority": true,
+      "priority_margin": 10.0
+    },
+    "B": {
+      "label": "B(70,5)_th80_pm10",
+      "formula": "B",
+      "B": 70.0,
+      "alpha": 5.0,
+      "threshold": 80.0,
+      "use_priority": true,
+      "priority_margin": 10.0
+    },
+    "C": {
+      "label": "C(0,20)_th80_pm10",
+      "formula": "C",
+      "B": 0.0,
+      "alpha": 20.0,
+      "threshold": 80.0,
+      "use_priority": true,
+      "priority_margin": 10.0
+    },
+    "D": {
+      "label": "D(0,20)_th80_pm10",
+      "formula": "D",
+      "B": 0.0,
+      "alpha": 20.0,
+      "threshold": 80.0,
+      "use_priority": true,
+      "priority_margin": 10.0
+    }
+  },
+  "top10_stage2_dev": [
+    {
+      "config": {
+        "label": "C(0,20)_th80_noprio",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.7,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 97.24,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.31,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.15,
+        "unknown_count": 106,
+        "unknown_rate": 41.73,
+        "mean_us": 397.72,
+        "median_us": 432.33,
+        "p95_us": 499.99
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.95,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.92,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.51,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.52,
+        "unknown_count": 106,
+        "unknown_rate": 46.7,
+        "mean_us": 439.05,
+        "median_us": 436.36,
+        "p95_us": 500.88
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,20)_th80_pm0",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.7,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 97.24,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.31,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.15,
+        "unknown_count": 106,
+        "unknown_rate": 41.73,
+        "mean_us": 397.94,
+        "median_us": 431.97,
+        "p95_us": 497.48
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.95,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.92,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.51,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.52,
+        "unknown_count": 106,
+        "unknown_rate": 46.7,
+        "mean_us": 439.26,
+        "median_us": 438.07,
+        "p95_us": 498.18
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,20)_th80_pm10",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 10.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.7,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 97.24,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.31,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.15,
+        "unknown_count": 106,
+        "unknown_rate": 41.73,
+        "mean_us": 401.24,
+        "median_us": 439.47,
+        "p95_us": 498.31
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.95,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.92,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.51,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.52,
+        "unknown_count": 106,
+        "unknown_rate": 46.7,
+        "mean_us": 442.79,
+        "median_us": 444.16,
+        "p95_us": 499.4
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,20)_th80_pm15",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 15.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.7,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 97.24,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.31,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.15,
+        "unknown_count": 106,
+        "unknown_rate": 41.73,
+        "mean_us": 403.13,
+        "median_us": 438.72,
+        "p95_us": 504.31
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.95,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.92,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.51,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.52,
+        "unknown_count": 106,
+        "unknown_rate": 46.7,
+        "mean_us": 445.07,
+        "median_us": 444.69,
+        "p95_us": 504.93
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,20)_th80_pm5",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 5.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.7,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 97.24,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.31,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.15,
+        "unknown_count": 106,
+        "unknown_rate": 41.73,
+        "mean_us": 403.46,
+        "median_us": 438.84,
+        "p95_us": 504.23
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.95,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.92,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.51,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.52,
+        "unknown_count": 106,
+        "unknown_rate": 46.7,
+        "mean_us": 445.38,
+        "median_us": 443.5,
+        "p95_us": 505.69
+      }
+    },
+    {
+      "config": {
+        "label": "B(70,5)_th80_noprio",
+        "formula": "B",
+        "B": 70.0,
+        "alpha": 5.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 94.09,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 96.85,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.7,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.54,
+        "unknown_count": 107,
+        "unknown_rate": 42.13,
+        "mean_us": 398.13,
+        "median_us": 433.71,
+        "p95_us": 498.8
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 93.39,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.48,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.95,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.96,
+        "unknown_count": 107,
+        "unknown_rate": 47.14,
+        "mean_us": 439.5,
+        "median_us": 436.34,
+        "p95_us": 500.12
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,15)_th80_noprio",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 15.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.31,
+        "intent_acc_acceptable": 94.49,
+        "action_acc": 96.85,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.09,
+        "exact_match_strict_acc": 92.91,
+        "valid_exact_acc": 91.03,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.54,
+        "unknown_count": 107,
+        "unknown_rate": 42.13,
+        "mean_us": 401.8,
+        "median_us": 436.96,
+        "p95_us": 502.27
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.51,
+        "intent_acc_acceptable": 93.83,
+        "action_acc": 96.48,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.39,
+        "exact_match_strict_acc": 92.07,
+        "valid_exact_acc": 89.15,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.96,
+        "unknown_count": 107,
+        "unknown_rate": 47.14,
+        "mean_us": 443.53,
+        "median_us": 440.73,
+        "p95_us": 502.76
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,15)_th80_pm5",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 15.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 5.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.31,
+        "intent_acc_acceptable": 94.49,
+        "action_acc": 96.85,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.09,
+        "exact_match_strict_acc": 92.91,
+        "valid_exact_acc": 91.03,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.54,
+        "unknown_count": 107,
+        "unknown_rate": 42.13,
+        "mean_us": 397.59,
+        "median_us": 432.33,
+        "p95_us": 500.17
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.51,
+        "intent_acc_acceptable": 93.83,
+        "action_acc": 96.48,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.39,
+        "exact_match_strict_acc": 92.07,
+        "valid_exact_acc": 89.15,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.96,
+        "unknown_count": 107,
+        "unknown_rate": 47.14,
+        "mean_us": 438.81,
+        "median_us": 436.58,
+        "p95_us": 501.28
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,15)_th80_pm15",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 15.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 15.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.31,
+        "intent_acc_acceptable": 94.49,
+        "action_acc": 96.85,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.09,
+        "exact_match_strict_acc": 92.91,
+        "valid_exact_acc": 91.03,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.54,
+        "unknown_count": 107,
+        "unknown_rate": 42.13,
+        "mean_us": 398.32,
+        "median_us": 430.15,
+        "p95_us": 500.58
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.51,
+        "intent_acc_acceptable": 93.83,
+        "action_acc": 96.48,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.39,
+        "exact_match_strict_acc": 92.07,
+        "valid_exact_acc": 89.15,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.96,
+        "unknown_count": 107,
+        "unknown_rate": 47.14,
+        "mean_us": 439.67,
+        "median_us": 440.11,
+        "p95_us": 502.22
+      }
+    },
+    {
+      "config": {
+        "label": "C(0,15)_th80_pm10",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 15.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 10.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.31,
+        "intent_acc_acceptable": 94.49,
+        "action_acc": 96.85,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.09,
+        "exact_match_strict_acc": 92.91,
+        "valid_exact_acc": 91.03,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.54,
+        "unknown_count": 107,
+        "unknown_rate": 42.13,
+        "mean_us": 398.37,
+        "median_us": 434.29,
+        "p95_us": 498.06
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.51,
+        "intent_acc_acceptable": 93.83,
+        "action_acc": 96.48,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.39,
+        "exact_match_strict_acc": 92.07,
+        "valid_exact_acc": 89.15,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.96,
+        "unknown_count": 107,
+        "unknown_rate": 47.14,
+        "mean_us": 439.72,
+        "median_us": 440.48,
+        "p95_us": 498.6
+      }
+    }
+  ],
+  "dev_comparison": {
+    "B(90,5)_th35_pm10": {
+      "config": {
+        "label": "B(90,5)_th35_pm10",
+        "formula": "B",
+        "B": 90.0,
+        "alpha": 5.0,
+        "threshold": 35.0,
+        "use_priority": true,
+        "priority_margin": 10.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 74.8,
+        "intent_acc_acceptable": 75.59,
+        "action_acc": 84.65,
+        "target_acc": 98.25,
+        "exact_match_acc": 75.2,
+        "exact_match_strict_acc": 74.41,
+        "valid_exact_acc": 97.44,
+        "oos_rejection_rate": 39.8,
+        "far_non_actionable": 22.62,
+        "fa_non_actionable_count": 38,
+        "fa_motion_count": 33,
+        "fa_info_count": 5,
+        "far_oos": 38.78,
+        "fa_oos_count": 38,
+        "fa_oos_motion_count": 33,
+        "fa_oos_info_count": 5,
+        "wrong_action_count": 39,
+        "wrong_motion_action_count": 34,
+        "wrong_info_action_count": 5,
+        "wrong_action_or_target_rate": 15.75,
+        "unknown_count": 40,
+        "unknown_rate": 15.75,
+        "mean_us": 401.56,
+        "median_us": 438.55,
+        "p95_us": 502.53
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 71.81,
+        "intent_acc_acceptable": 72.69,
+        "action_acc": 82.82,
+        "target_acc": 98.25,
+        "exact_match_acc": 72.25,
+        "exact_match_strict_acc": 71.37,
+        "valid_exact_acc": 96.9,
+        "oos_rejection_rate": 39.8,
+        "far_non_actionable": 25.5,
+        "fa_non_actionable_count": 38,
+        "fa_motion_count": 33,
+        "fa_info_count": 5,
+        "far_oos": 38.78,
+        "fa_oos_count": 38,
+        "fa_oos_motion_count": 33,
+        "fa_oos_info_count": 5,
+        "wrong_action_count": 39,
+        "wrong_motion_action_count": 34,
+        "wrong_info_action_count": 5,
+        "wrong_action_or_target_rate": 17.62,
+        "unknown_count": 40,
+        "unknown_rate": 17.62,
+        "mean_us": 443.29,
+        "median_us": 443.38,
+        "p95_us": 503.92
+      }
+    },
+    "C(0,20)_th80_noprio": {
+      "config": {
+        "label": "C(0,20)_th80_noprio",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 93.7,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 97.24,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.31,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.15,
+        "unknown_count": 106,
+        "unknown_rate": 41.73,
+        "mean_us": 397.72,
+        "median_us": 432.33,
+        "p95_us": 499.99
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 92.95,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.92,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.51,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.52,
+        "unknown_count": 106,
+        "unknown_rate": 46.7,
+        "mean_us": 439.05,
+        "median_us": 436.36,
+        "p95_us": 500.88
+      }
+    },
+    "A(0,0)_th80_pm0": {
+      "config": {
+        "label": "A(0,0)_th80_pm0",
+        "formula": "A",
+        "B": 0.0,
+        "alpha": 0.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 84.25,
+        "intent_acc_acceptable": 85.04,
+        "action_acc": 89.76,
+        "target_acc": 64.91,
+        "exact_match_acc": 84.65,
+        "exact_match_strict_acc": 83.86,
+        "valid_exact_acc": 75.0,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 10.63,
+        "unknown_count": 134,
+        "unknown_rate": 52.76,
+        "mean_us": 209.52,
+        "median_us": 225.23,
+        "p95_us": 263.27
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 82.38,
+        "intent_acc_acceptable": 83.26,
+        "action_acc": 88.55,
+        "target_acc": 64.91,
+        "exact_match_acc": 82.82,
+        "exact_match_strict_acc": 81.94,
+        "valid_exact_acc": 69.77,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 11.89,
+        "unknown_count": 134,
+        "unknown_rate": 59.03,
+        "mean_us": 228.44,
+        "median_us": 229.3,
+        "p95_us": 263.65
+      }
+    },
+    "B(70,5)_th80_noprio": {
+      "config": {
+        "label": "B(70,5)_th80_noprio",
+        "formula": "B",
+        "B": 70.0,
+        "alpha": 5.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 94.09,
+        "intent_acc_acceptable": 94.88,
+        "action_acc": 96.85,
+        "target_acc": 91.23,
+        "exact_match_acc": 94.49,
+        "exact_match_strict_acc": 93.7,
+        "valid_exact_acc": 91.67,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.54,
+        "unknown_count": 107,
+        "unknown_rate": 42.13,
+        "mean_us": 398.13,
+        "median_us": 433.71,
+        "p95_us": 498.8
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 93.39,
+        "intent_acc_acceptable": 94.27,
+        "action_acc": 96.48,
+        "target_acc": 91.23,
+        "exact_match_acc": 93.83,
+        "exact_match_strict_acc": 92.95,
+        "valid_exact_acc": 89.92,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.96,
+        "unknown_count": 107,
+        "unknown_rate": 47.14,
+        "mean_us": 439.5,
+        "median_us": 436.34,
+        "p95_us": 500.12
+      }
+    },
+    "D(0,20)_th80_noprio": {
+      "config": {
+        "label": "D(0,20)_th80_noprio",
+        "formula": "D",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 254,
+        "dest_n": 57,
+        "no_action_n": 168,
+        "oos_n": 98,
+        "valid_n": 156,
+        "intent_acc_strict": 90.55,
+        "intent_acc_acceptable": 91.73,
+        "action_acc": 94.88,
+        "target_acc": 84.21,
+        "exact_match_acc": 91.34,
+        "exact_match_strict_acc": 90.16,
+        "valid_exact_acc": 86.54,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 5.51,
+        "unknown_count": 114,
+        "unknown_rate": 44.88,
+        "mean_us": 399.6,
+        "median_us": 433.26,
+        "p95_us": 502.38
+      },
+      "scoring_only": {
+        "n": 227,
+        "dest_n": 57,
+        "no_action_n": 149,
+        "oos_n": 98,
+        "valid_n": 129,
+        "intent_acc_strict": 89.43,
+        "intent_acc_acceptable": 90.75,
+        "action_acc": 94.27,
+        "target_acc": 84.21,
+        "exact_match_acc": 90.31,
+        "exact_match_strict_acc": 88.99,
+        "valid_exact_acc": 83.72,
+        "oos_rejection_rate": 98.98,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 2,
+        "wrong_motion_action_count": 2,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 6.17,
+        "unknown_count": 114,
+        "unknown_rate": 50.22,
+        "mean_us": 441.12,
+        "median_us": 440.3,
+        "p95_us": 503.21
+      }
+    }
+  },
+  "test_comparison": {
+    "B(90,5)_th35_pm10": {
+      "config": {
+        "label": "B(90,5)_th35_pm10",
+        "formula": "B",
+        "B": 90.0,
+        "alpha": 5.0,
+        "threshold": 35.0,
+        "use_priority": true,
+        "priority_margin": 10.0
+      },
+      "all": {
+        "n": 110,
+        "dest_n": 25,
+        "no_action_n": 76,
+        "oos_n": 42,
+        "valid_n": 68,
+        "intent_acc_strict": 70.91,
+        "intent_acc_acceptable": 74.55,
+        "action_acc": 87.27,
+        "target_acc": 100.0,
+        "exact_match_acc": 74.55,
+        "exact_match_strict_acc": 70.91,
+        "valid_exact_acc": 97.06,
+        "oos_rejection_rate": 38.1,
+        "far_non_actionable": 18.42,
+        "fa_non_actionable_count": 14,
+        "fa_motion_count": 13,
+        "fa_info_count": 1,
+        "far_oos": 33.33,
+        "fa_oos_count": 14,
+        "fa_oos_motion_count": 13,
+        "fa_oos_info_count": 1,
+        "wrong_action_count": 14,
+        "wrong_motion_action_count": 13,
+        "wrong_info_action_count": 1,
+        "wrong_action_or_target_rate": 12.73,
+        "unknown_count": 16,
+        "unknown_rate": 14.55,
+        "mean_us": 400.64,
+        "median_us": 433.16,
+        "p95_us": 501.75
+      },
+      "scoring_only": {
+        "n": 97,
+        "dest_n": 25,
+        "no_action_n": 63,
+        "oos_n": 42,
+        "valid_n": 55,
+        "intent_acc_strict": 67.01,
+        "intent_acc_acceptable": 71.13,
+        "action_acc": 85.57,
+        "target_acc": 100.0,
+        "exact_match_acc": 71.13,
+        "exact_match_strict_acc": 67.01,
+        "valid_exact_acc": 96.36,
+        "oos_rejection_rate": 38.1,
+        "far_non_actionable": 22.22,
+        "fa_non_actionable_count": 14,
+        "fa_motion_count": 13,
+        "fa_info_count": 1,
+        "far_oos": 33.33,
+        "fa_oos_count": 14,
+        "fa_oos_motion_count": 13,
+        "fa_oos_info_count": 1,
+        "wrong_action_count": 14,
+        "wrong_motion_action_count": 13,
+        "wrong_info_action_count": 1,
+        "wrong_action_or_target_rate": 14.43,
+        "unknown_count": 16,
+        "unknown_rate": 16.49,
+        "mean_us": 445.14,
+        "median_us": 446.44,
+        "p95_us": 505.51
+      }
+    },
+    "C(0,20)_th80_noprio": {
+      "config": {
+        "label": "C(0,20)_th80_noprio",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 110,
+        "dest_n": 25,
+        "no_action_n": 76,
+        "oos_n": 42,
+        "valid_n": 68,
+        "intent_acc_strict": 93.64,
+        "intent_acc_acceptable": 95.45,
+        "action_acc": 99.09,
+        "target_acc": 96.0,
+        "exact_match_acc": 95.45,
+        "exact_match_strict_acc": 93.64,
+        "valid_exact_acc": 95.59,
+        "oos_rejection_rate": 95.24,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 0.91,
+        "unknown_count": 42,
+        "unknown_rate": 38.18,
+        "mean_us": 397.13,
+        "median_us": 434.2,
+        "p95_us": 495.22
+      },
+      "scoring_only": {
+        "n": 97,
+        "dest_n": 25,
+        "no_action_n": 63,
+        "oos_n": 42,
+        "valid_n": 55,
+        "intent_acc_strict": 92.78,
+        "intent_acc_acceptable": 94.85,
+        "action_acc": 98.97,
+        "target_acc": 96.0,
+        "exact_match_acc": 94.85,
+        "exact_match_strict_acc": 92.78,
+        "valid_exact_acc": 94.55,
+        "oos_rejection_rate": 95.24,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 1.03,
+        "unknown_count": 42,
+        "unknown_rate": 43.3,
+        "mean_us": 440.96,
+        "median_us": 437.1,
+        "p95_us": 495.82
+      }
+    },
+    "A(0,0)_th80_pm0": {
+      "config": {
+        "label": "A(0,0)_th80_pm0",
+        "formula": "A",
+        "B": 0.0,
+        "alpha": 0.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 110,
+        "dest_n": 25,
+        "no_action_n": 76,
+        "oos_n": 42,
+        "valid_n": 68,
+        "intent_acc_strict": 83.64,
+        "intent_acc_acceptable": 86.36,
+        "action_acc": 90.91,
+        "target_acc": 76.0,
+        "exact_match_acc": 86.36,
+        "exact_match_strict_acc": 83.64,
+        "valid_exact_acc": 77.94,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 1.32,
+        "fa_non_actionable_count": 1,
+        "fa_motion_count": 1,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 1,
+        "wrong_motion_action_count": 1,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 9.09,
+        "unknown_count": 52,
+        "unknown_rate": 47.27,
+        "mean_us": 210.85,
+        "median_us": 224.74,
+        "p95_us": 265.74
+      },
+      "scoring_only": {
+        "n": 97,
+        "dest_n": 25,
+        "no_action_n": 63,
+        "oos_n": 42,
+        "valid_n": 55,
+        "intent_acc_strict": 81.44,
+        "intent_acc_acceptable": 84.54,
+        "action_acc": 89.69,
+        "target_acc": 76.0,
+        "exact_match_acc": 84.54,
+        "exact_match_strict_acc": 81.44,
+        "valid_exact_acc": 72.73,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 1.59,
+        "fa_non_actionable_count": 1,
+        "fa_motion_count": 1,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 1,
+        "wrong_motion_action_count": 1,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 10.31,
+        "unknown_count": 52,
+        "unknown_rate": 53.61,
+        "mean_us": 230.01,
+        "median_us": 228.48,
+        "p95_us": 267.1
+      }
+    },
+    "B(70,5)_th80_noprio": {
+      "config": {
+        "label": "B(70,5)_th80_noprio",
+        "formula": "B",
+        "B": 70.0,
+        "alpha": 5.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 110,
+        "dest_n": 25,
+        "no_action_n": 76,
+        "oos_n": 42,
+        "valid_n": 68,
+        "intent_acc_strict": 93.64,
+        "intent_acc_acceptable": 95.45,
+        "action_acc": 99.09,
+        "target_acc": 96.0,
+        "exact_match_acc": 95.45,
+        "exact_match_strict_acc": 93.64,
+        "valid_exact_acc": 95.59,
+        "oos_rejection_rate": 95.24,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 0.91,
+        "unknown_count": 42,
+        "unknown_rate": 38.18,
+        "mean_us": 396.63,
+        "median_us": 431.24,
+        "p95_us": 495.81
+      },
+      "scoring_only": {
+        "n": 97,
+        "dest_n": 25,
+        "no_action_n": 63,
+        "oos_n": 42,
+        "valid_n": 55,
+        "intent_acc_strict": 92.78,
+        "intent_acc_acceptable": 94.85,
+        "action_acc": 98.97,
+        "target_acc": 96.0,
+        "exact_match_acc": 94.85,
+        "exact_match_strict_acc": 92.78,
+        "valid_exact_acc": 94.55,
+        "oos_rejection_rate": 95.24,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 1.03,
+        "unknown_count": 42,
+        "unknown_rate": 43.3,
+        "mean_us": 440.59,
+        "median_us": 434.73,
+        "p95_us": 498.62
+      }
+    },
+    "D(0,20)_th80_noprio": {
+      "config": {
+        "label": "D(0,20)_th80_noprio",
+        "formula": "D",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 110,
+        "dest_n": 25,
+        "no_action_n": 76,
+        "oos_n": 42,
+        "valid_n": 68,
+        "intent_acc_strict": 92.73,
+        "intent_acc_acceptable": 94.55,
+        "action_acc": 96.36,
+        "target_acc": 92.0,
+        "exact_match_acc": 94.55,
+        "exact_match_strict_acc": 92.73,
+        "valid_exact_acc": 91.18,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 3.64,
+        "unknown_count": 47,
+        "unknown_rate": 42.73,
+        "mean_us": 396.21,
+        "median_us": 432.73,
+        "p95_us": 495.65
+      },
+      "scoring_only": {
+        "n": 97,
+        "dest_n": 25,
+        "no_action_n": 63,
+        "oos_n": 42,
+        "valid_n": 55,
+        "intent_acc_strict": 91.75,
+        "intent_acc_acceptable": 93.81,
+        "action_acc": 95.88,
+        "target_acc": 92.0,
+        "exact_match_acc": 93.81,
+        "exact_match_strict_acc": 91.75,
+        "valid_exact_acc": 89.09,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 4.12,
+        "unknown_count": 47,
+        "unknown_rate": 48.45,
+        "mean_us": 440.06,
+        "median_us": 439.31,
+        "p95_us": 499.61
+      }
+    }
+  },
+  "real_22_10_c7_comparison": {
+    "B(90,5)_th35_pm10": {
+      "config": {
+        "label": "B(90,5)_th35_pm10",
+        "formula": "B",
+        "B": 90.0,
+        "alpha": 5.0,
+        "threshold": 35.0,
+        "use_priority": true,
+        "priority_margin": 10.0
+      },
+      "all": {
+        "n": 80,
+        "dest_n": 29,
+        "no_action_n": 40,
+        "oos_n": 16,
+        "valid_n": 64,
+        "intent_acc_strict": 85.0,
+        "intent_acc_acceptable": 87.5,
+        "action_acc": 91.25,
+        "target_acc": 100.0,
+        "exact_match_acc": 87.5,
+        "exact_match_strict_acc": 85.0,
+        "valid_exact_acc": 100.0,
+        "oos_rejection_rate": 37.5,
+        "far_non_actionable": 17.5,
+        "fa_non_actionable_count": 7,
+        "fa_motion_count": 6,
+        "fa_info_count": 1,
+        "far_oos": 43.75,
+        "fa_oos_count": 7,
+        "fa_oos_motion_count": 6,
+        "fa_oos_info_count": 1,
+        "wrong_action_count": 7,
+        "wrong_motion_action_count": 6,
+        "wrong_info_action_count": 1,
+        "wrong_action_or_target_rate": 8.75,
+        "unknown_count": 6,
+        "unknown_rate": 7.5,
+        "mean_us": 272.6,
+        "median_us": 318.35,
+        "p95_us": 350.87
+      },
+      "scoring_only": {
+        "n": 68,
+        "dest_n": 29,
+        "no_action_n": 30,
+        "oos_n": 16,
+        "valid_n": 52,
+        "intent_acc_strict": 82.35,
+        "intent_acc_acceptable": 85.29,
+        "action_acc": 89.71,
+        "target_acc": 100.0,
+        "exact_match_acc": 85.29,
+        "exact_match_strict_acc": 82.35,
+        "valid_exact_acc": 100.0,
+        "oos_rejection_rate": 37.5,
+        "far_non_actionable": 23.33,
+        "fa_non_actionable_count": 7,
+        "fa_motion_count": 6,
+        "fa_info_count": 1,
+        "far_oos": 43.75,
+        "fa_oos_count": 7,
+        "fa_oos_motion_count": 6,
+        "fa_oos_info_count": 1,
+        "wrong_action_count": 7,
+        "wrong_motion_action_count": 6,
+        "wrong_info_action_count": 1,
+        "wrong_action_or_target_rate": 10.29,
+        "unknown_count": 6,
+        "unknown_rate": 8.82,
+        "mean_us": 317.9,
+        "median_us": 322.97,
+        "p95_us": 351.17
+      }
+    },
+    "C(0,20)_th80_noprio": {
+      "config": {
+        "label": "C(0,20)_th80_noprio",
+        "formula": "C",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 80,
+        "dest_n": 29,
+        "no_action_n": 40,
+        "oos_n": 16,
+        "valid_n": 64,
+        "intent_acc_strict": 91.25,
+        "intent_acc_acceptable": 95.0,
+        "action_acc": 95.0,
+        "target_acc": 89.66,
+        "exact_match_acc": 95.0,
+        "exact_match_strict_acc": 91.25,
+        "valid_exact_acc": 93.75,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 5.0,
+        "unknown_count": 20,
+        "unknown_rate": 25.0,
+        "mean_us": 268.05,
+        "median_us": 311.37,
+        "p95_us": 340.47
+      },
+      "scoring_only": {
+        "n": 68,
+        "dest_n": 29,
+        "no_action_n": 30,
+        "oos_n": 16,
+        "valid_n": 52,
+        "intent_acc_strict": 89.71,
+        "intent_acc_acceptable": 94.12,
+        "action_acc": 94.12,
+        "target_acc": 89.66,
+        "exact_match_acc": 94.12,
+        "exact_match_strict_acc": 89.71,
+        "valid_exact_acc": 92.31,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 5.88,
+        "unknown_count": 20,
+        "unknown_rate": 29.41,
+        "mean_us": 312.53,
+        "median_us": 317.96,
+        "p95_us": 342.37
+      }
+    },
+    "A(0,0)_th80_pm0": {
+      "config": {
+        "label": "A(0,0)_th80_pm0",
+        "formula": "A",
+        "B": 0.0,
+        "alpha": 0.0,
+        "threshold": 80.0,
+        "use_priority": true,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 80,
+        "dest_n": 29,
+        "no_action_n": 40,
+        "oos_n": 16,
+        "valid_n": 64,
+        "intent_acc_strict": 76.25,
+        "intent_acc_acceptable": 80.0,
+        "action_acc": 83.75,
+        "target_acc": 65.52,
+        "exact_match_acc": 80.0,
+        "exact_match_strict_acc": 76.25,
+        "valid_exact_acc": 75.0,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 16.25,
+        "unknown_count": 29,
+        "unknown_rate": 36.25,
+        "mean_us": 100.93,
+        "median_us": 116.47,
+        "p95_us": 129.91
+      },
+      "scoring_only": {
+        "n": 68,
+        "dest_n": 29,
+        "no_action_n": 30,
+        "oos_n": 16,
+        "valid_n": 52,
+        "intent_acc_strict": 72.06,
+        "intent_acc_acceptable": 76.47,
+        "action_acc": 80.88,
+        "target_acc": 65.52,
+        "exact_match_acc": 76.47,
+        "exact_match_strict_acc": 72.06,
+        "valid_exact_acc": 69.23,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 19.12,
+        "unknown_count": 29,
+        "unknown_rate": 42.65,
+        "mean_us": 116.03,
+        "median_us": 119.06,
+        "p95_us": 131.3
+      }
+    },
+    "B(70,5)_th80_noprio": {
+      "config": {
+        "label": "B(70,5)_th80_noprio",
+        "formula": "B",
+        "B": 70.0,
+        "alpha": 5.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 80,
+        "dest_n": 29,
+        "no_action_n": 40,
+        "oos_n": 16,
+        "valid_n": 64,
+        "intent_acc_strict": 92.5,
+        "intent_acc_acceptable": 96.25,
+        "action_acc": 97.5,
+        "target_acc": 93.1,
+        "exact_match_acc": 96.25,
+        "exact_match_strict_acc": 92.5,
+        "valid_exact_acc": 95.31,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 2.5,
+        "unknown_count": 18,
+        "unknown_rate": 22.5,
+        "mean_us": 326.77,
+        "median_us": 312.06,
+        "p95_us": 349.68
+      },
+      "scoring_only": {
+        "n": 68,
+        "dest_n": 29,
+        "no_action_n": 30,
+        "oos_n": 16,
+        "valid_n": 52,
+        "intent_acc_strict": 91.18,
+        "intent_acc_acceptable": 95.59,
+        "action_acc": 97.06,
+        "target_acc": 93.1,
+        "exact_match_acc": 95.59,
+        "exact_match_strict_acc": 91.18,
+        "valid_exact_acc": 94.23,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 2.94,
+        "unknown_count": 18,
+        "unknown_rate": 26.47,
+        "mean_us": 381.66,
+        "median_us": 317.55,
+        "p95_us": 349.99
+      }
+    },
+    "D(0,20)_th80_noprio": {
+      "config": {
+        "label": "D(0,20)_th80_noprio",
+        "formula": "D",
+        "B": 0.0,
+        "alpha": 20.0,
+        "threshold": 80.0,
+        "use_priority": false,
+        "priority_margin": 0.0
+      },
+      "all": {
+        "n": 80,
+        "dest_n": 29,
+        "no_action_n": 40,
+        "oos_n": 16,
+        "valid_n": 64,
+        "intent_acc_strict": 88.75,
+        "intent_acc_acceptable": 92.5,
+        "action_acc": 93.75,
+        "target_acc": 86.21,
+        "exact_match_acc": 92.5,
+        "exact_match_strict_acc": 88.75,
+        "valid_exact_acc": 90.62,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 6.25,
+        "unknown_count": 21,
+        "unknown_rate": 26.25,
+        "mean_us": 271.44,
+        "median_us": 315.19,
+        "p95_us": 350.6
+      },
+      "scoring_only": {
+        "n": 68,
+        "dest_n": 29,
+        "no_action_n": 30,
+        "oos_n": 16,
+        "valid_n": 52,
+        "intent_acc_strict": 86.76,
+        "intent_acc_acceptable": 91.18,
+        "action_acc": 92.65,
+        "target_acc": 86.21,
+        "exact_match_acc": 91.18,
+        "exact_match_strict_acc": 86.76,
+        "valid_exact_acc": 88.46,
+        "oos_rejection_rate": 100.0,
+        "far_non_actionable": 0.0,
+        "fa_non_actionable_count": 0,
+        "fa_motion_count": 0,
+        "fa_info_count": 0,
+        "far_oos": 0.0,
+        "fa_oos_count": 0,
+        "fa_oos_motion_count": 0,
+        "fa_oos_info_count": 0,
+        "wrong_action_count": 0,
+        "wrong_motion_action_count": 0,
+        "wrong_info_action_count": 0,
+        "wrong_action_or_target_rate": 7.35,
+        "unknown_count": 21,
+        "unknown_rate": 30.88,
+        "mean_us": 316.55,
+        "median_us": 321.67,
+        "p95_us": 350.63
+      }
+    }
+  },
+  "error_diffs": {
+    "dev": {
+      "fixed_ids": [
+        "V148",
+        "V225",
+        "V227",
+        "V228",
+        "V230",
+        "V231",
+        "V232",
+        "V233",
+        "V235",
+        "V236",
+        "V237",
+        "V239",
+        "V240",
+        "V242",
+        "V245",
+        "V246",
+        "V248",
+        "V251",
+        "V253",
+        "V256",
+        "V257",
+        "V258",
+        "V260",
+        "V262",
+        "V264",
+        "V265",
+        "V269",
+        "V271",
+        "V274",
+        "V276",
+        "V282",
+        "V285",
+        "V291",
+        "V297",
+        "V298",
+        "V299",
+        "V303",
+        "V306",
+        "V307",
+        "V310",
+        "V311",
+        "V313",
+        "V314",
+        "V321",
+        "V324",
+        "V331",
+        "V336",
+        "V338",
+        "V339",
+        "V342",
+        "V344",
+        "V345",
+        "V347",
+        "V353",
+        "V354",
+        "V358",
+        "V359",
+        "V361",
+        "V364"
+      ],
+      "regressed_ids": [
+        "V028",
+        "V029",
+        "V031",
+        "V071",
+        "V127",
+        "V130",
+        "V135",
+        "V181",
+        "V184",
+        "V191"
+      ],
+      "fixed_details": [
+        {
+          "id": "V148",
+          "bucket": "info_query",
+          "processing_path": "scoring",
+          "text": "Nhà ga đóng cửa lúc mấy giờ",
+          "expected": {
+            "intent": "ask_hours",
+            "acceptable_intents": [
+              "ask_hours"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_time",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V225",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Huy hiệu này đẹp thật đấy",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "cancel_robot",
+            "action": "cancel",
+            "target": null,
+            "category": null,
+            "score": 95.0
+          }
+        },
+        {
+          "id": "V227",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Khách sạn nào gần đây giá rẻ",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_toilet",
+            "action": "navigate",
+            "target": null,
+            "category": "toilet",
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V228",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Chính sách hoàn vé máy bay thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 74.015
+          }
+        },
+        {
+          "id": "V230",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Hãng hàng không nào ít bị trễ nhất",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 48.711
+          }
+        },
+        {
+          "id": "V231",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Có khu vui chơi cho trẻ em không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 46.127
+          }
+        },
+        {
+          "id": "V232",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Thủ đô của nước Pháp là gì",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_food",
+            "action": "navigate",
+            "target": "food_court",
+            "category": "food",
+            "score": 59.41
+          }
+        },
+        {
+          "id": "V233",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Chứng khoán hôm nay tăng hay giảm",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "pause_robot",
+            "action": "pause",
+            "target": null,
+            "category": null,
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V235",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Trạm tàu điện ngầm cách đây bao xa",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_status",
+            "action": "status",
+            "target": null,
+            "category": null,
+            "score": 35.881
+          }
+        },
+        {
+          "id": "V236",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Có dịch vụ gửi xe máy qua đêm không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 41.831
+          }
+        },
+        {
+          "id": "V237",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Tài xế đón khách ở cột số mấy",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 45.61
+          }
+        },
+        {
+          "id": "V239",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Gương mặt tôi nhìn mệt quá",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_atm",
+            "action": "navigate",
+            "target": "atm",
+            "category": "service",
+            "score": 53.739
+          }
+        },
+        {
+          "id": "V240",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Rừng cây xanh ngoài cửa sổ đẹp thật",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_atm",
+            "action": "navigate",
+            "target": "atm",
+            "category": "service",
+            "score": 40.413
+          }
+        },
+        {
+          "id": "V242",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Sông Hồng hôm nay nước lớn quá",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_food",
+            "action": "navigate",
+            "target": "food_court",
+            "category": "food",
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V245",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Thủ tục xin visa du lịch Nhật Bản thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 50.304
+          }
+        },
+        {
+          "id": "V246",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Chụp hình kỷ niệm ở sảnh được không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 43.498
+          }
+        },
+        {
+          "id": "V248",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Kính mắt tôi bị mờ rồi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_atm",
+            "action": "navigate",
+            "target": "atm",
+            "category": "service",
+            "score": 38.851
+          }
+        },
+        {
+          "id": "V251",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Hạng thương gia có đặc quyền gì",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 43.498
+          }
+        },
+        {
+          "id": "V253",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Tương lai ngành hàng không thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "pause_robot",
+            "action": "pause",
+            "target": null,
+            "category": null,
+            "score": 37.743
+          }
+        },
+        {
+          "id": "V256",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Nghiêm túc quá vậy bạn ơi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "resume_robot",
+            "action": "resume",
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V257",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Trông trẻ hộ ở sân bay có dịch vụ không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_hours",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 69.804
+          }
+        },
+        {
+          "id": "V258",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Mua sim điện thoại Việt Nam ở đâu rẻ",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_charging",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 48.218
+          }
+        },
+        {
+          "id": "V260",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Thuế hoàn tiền mua sắm làm thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_atm",
+            "action": "navigate",
+            "target": "atm",
+            "category": "service",
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V262",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Hôm nay thời tiết ngoài trời nóng lắm",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_atm",
+            "action": "navigate",
+            "target": "atm",
+            "category": "service",
+            "score": 36.742
+          }
+        },
+        {
+          "id": "V264",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Tôi quên điện thoại trên ghế chờ rồi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_charging",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 51.802
+          }
+        },
+        {
+          "id": "V265",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Hôm nay thời tiết Hà Nội thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_wifi",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 53.739
+          }
+        },
+        {
+          "id": "V269",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Khi nào chuyến bay đi Sài Gòn cất cánh",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_hours",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 47.197
+          }
+        },
+        {
+          "id": "V271",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Chuyến bay VJ120 bị delay bao lâu rồi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_status",
+            "action": "status",
+            "target": null,
+            "category": null,
+            "score": 48.662
+          }
+        },
+        {
+          "id": "V274",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Giá vàng SJC sáng nay thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 50.653
+          }
+        },
+        {
+          "id": "V276",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Gọi xe công nghệ đón ở sảnh nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 38.115
+          }
+        },
+        {
+          "id": "V282",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Ai là người chế tạo ra bạn thế",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 53.739
+          }
+        },
+        {
+          "id": "V285",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Một năm có bao nhiêu ngày",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_status",
+            "action": "status",
+            "target": null,
+            "category": null,
+            "score": 38.851
+          }
+        },
+        {
+          "id": "V291",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Tôi bị mất hộ chiếu phải báo cho ai",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 37.269
+          }
+        },
+        {
+          "id": "V297",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Hiệu thuốc tây gần nhất ở phố nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_toilet",
+            "action": "navigate",
+            "target": null,
+            "category": "toilet",
+            "score": 63.536
+          }
+        },
+        {
+          "id": "V298",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Cửa hàng miễn thuế bán nước hoa Pháp không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_food",
+            "action": "navigate",
+            "target": "food_court",
+            "category": "food",
+            "score": 41.439
+          }
+        },
+        {
+          "id": "V299",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Mua quà lưu niệm đặc sản Hà Nội gì ngon",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_wifi",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 36.742
+          }
+        },
+        {
+          "id": "V303",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Khu vực hút thuốc nằm ở tầng mấy vậy",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 44.111
+          }
+        },
+        {
+          "id": "V306",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Gửi hành lý qua đêm ở sân bay giá bao nhiêu",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "baggage",
+            "category": "baggage",
+            "score": 47.929
+          }
+        },
+        {
+          "id": "V307",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Dịch câu này sang tiếng Anh giúp tôi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 35.957
+          }
+        },
+        {
+          "id": "V310",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Món phở bò Hà Nội nấu như thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_wifi",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V311",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Đặc sản miền Trung có những món gì ngon",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_wifi",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 41.072
+          }
+        },
+        {
+          "id": "V313",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Sách nào hay về trí tuệ nhân tạo",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "go_home",
+            "action": "navigate",
+            "target": "home",
+            "category": "charging",
+            "score": 36.436
+          }
+        },
+        {
+          "id": "V314",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Chứng khoán Mỹ đêm qua đóng cửa ra sao",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_hours",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 38.634
+          }
+        },
+        {
+          "id": "V321",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Thủ tục nhập cảnh Singapore cần điền gì",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 50.304
+          }
+        },
+        {
+          "id": "V324",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Mang thú cưng lên máy bay cần giấy kiểm dịch gì",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 47.307
+          }
+        },
+        {
+          "id": "V331",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Múi giờ Luân Đôn lệch Việt Nam mấy tiếng",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_hours",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 38.234
+          }
+        },
+        {
+          "id": "V336",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Làm sao để phản ánh chất lượng dịch vụ hãng bay",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_hours",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 45.865
+          }
+        },
+        {
+          "id": "V338",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Vali bị vỡ bánh xe có được bồi thường không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_baggage",
+            "action": "navigate",
+            "target": "baggage",
+            "category": "baggage",
+            "score": 36.742
+          }
+        },
+        {
+          "id": "V339",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Chuyến bay nối chuyến ngắn quá có kịp không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "cancel_robot",
+            "action": "cancel",
+            "target": null,
+            "category": null,
+            "score": 39.492
+          }
+        },
+        {
+          "id": "V342",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Chỗ ngủ trưa ngắn hạn ở sân bay tính giá sao",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_wifi",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 59.081
+          }
+        },
+        {
+          "id": "V344",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Xe đẩy em bé có mang tới tận cửa máy bay không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 67.367
+          }
+        },
+        {
+          "id": "V345",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Màn hình giải trí trên máy bay có phim Việt không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 36.559
+          }
+        },
+        {
+          "id": "V347",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Chế độ máy bay trên điện thoại bật lúc nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_charging",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 35.715
+          }
+        },
+        {
+          "id": "V353",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Robot này nặng bao nhiêu kilôgam",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "thanks",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 50.445
+          }
+        },
+        {
+          "id": "V354",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Pin của robot chạy liên tục được mấy tiếng",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "resume_robot",
+            "action": "resume",
+            "target": null,
+            "category": null,
+            "score": 35.823
+          }
+        },
+        {
+          "id": "V358",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Hôm nay tâm trạng của bạn thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_status",
+            "action": "status",
+            "target": null,
+            "category": null,
+            "score": 63.536
+          }
+        },
+        {
+          "id": "V359",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Bạn có thích làm việc ở sân bay không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 53.587
+          }
+        },
+        {
+          "id": "V361",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Chúc bạn một ngày làm việc thật hiệu quả",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "capability",
+            "action": "help",
+            "target": null,
+            "category": null,
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V364",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Alo thử micro kiểm tra âm thanh phòng thí nghiệm",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_security",
+            "action": "navigate",
+            "target": "security",
+            "category": "security",
+            "score": 35.418
+          }
+        }
+      ],
+      "regressed_details": [
+        {
+          "id": "V028",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng a bốn ở chỗ nào",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_a4",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V029",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng bê một ở đâu vậy bạn",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_b1",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V031",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng số mười lăm ở đâu",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location"
+            ],
+            "action": "navigate",
+            "target": "gate_15",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 76.647
+          }
+        },
+        {
+          "id": "V071",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "ATM nằm ở khu vực nào",
+          "expected": {
+            "intent": "ask_atm",
+            "acceptable_intents": [
+              "ask_atm"
+            ],
+            "action": "navigate",
+            "target": "atm",
+            "category": "service"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 55.397
+          }
+        },
+        {
+          "id": "V127",
+          "bucket": "mission_control",
+          "processing_path": "scoring",
+          "text": "Chúng ta đã tới chưa bạn",
+          "expected": {
+            "intent": "ask_status",
+            "acceptable_intents": [
+              "ask_status"
+            ],
+            "action": "status",
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "resume_robot",
+            "action": "resume",
+            "target": null,
+            "category": null,
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V130",
+          "bucket": "mission_control",
+          "processing_path": "scoring",
+          "text": "Đang đi đâu đấy robot",
+          "expected": {
+            "intent": "ask_status",
+            "acceptable_intents": [
+              "ask_status"
+            ],
+            "action": "status",
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "greeting",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V135",
+          "bucket": "info_query",
+          "processing_path": "scoring",
+          "text": "Cho tôi hỏi thông tin wifi",
+          "expected": {
+            "intent": "ask_wifi",
+            "acceptable_intents": [
+              "ask_wifi"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 66.667
+          }
+        },
+        {
+          "id": "V181",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng B9 ở đâu vậy",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V184",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng A10 ở chỗ nào",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V191",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng 99 chỗ nào thế",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        }
+      ],
+      "remaining_selected_errors": [
+        {
+          "id": "V009",
+          "bucket": "info_social",
+          "processing_path": "scoring",
+          "text": "Cảm ơn bạn đã dẫn đường",
+          "expected": {
+            "intent": "thanks",
+            "acceptable_intents": [
+              "thanks",
+              "guide_me"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 102.753
+          }
+        },
+        {
+          "id": "V022",
+          "bucket": "info_social",
+          "processing_path": "scoring",
+          "text": "Tôi có thể hỏi bạn những gì vậy",
+          "expected": {
+            "intent": "capability",
+            "acceptable_intents": [
+              "capability"
+            ],
+            "action": "help",
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 0.0
+          }
+        },
+        {
+          "id": "V028",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng a bốn ở chỗ nào",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_a4",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V029",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng bê một ở đâu vậy bạn",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_b1",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V031",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng số mười lăm ở đâu",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location"
+            ],
+            "action": "navigate",
+            "target": "gate_15",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 76.647
+          }
+        },
+        {
+          "id": "V040",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Nộp hành lý ký gửi ở chỗ nào",
+          "expected": {
+            "intent": "ask_checkin",
+            "acceptable_intents": [
+              "ask_checkin",
+              "ask_baggage"
+            ],
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin"
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "baggage",
+            "category": "baggage",
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V071",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "ATM nằm ở khu vực nào",
+          "expected": {
+            "intent": "ask_atm",
+            "acceptable_intents": [
+              "ask_atm"
+            ],
+            "action": "navigate",
+            "target": "atm",
+            "category": "service"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 55.397
+          }
+        },
+        {
+          "id": "V127",
+          "bucket": "mission_control",
+          "processing_path": "scoring",
+          "text": "Chúng ta đã tới chưa bạn",
+          "expected": {
+            "intent": "ask_status",
+            "acceptable_intents": [
+              "ask_status"
+            ],
+            "action": "status",
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "resume_robot",
+            "action": "resume",
+            "target": null,
+            "category": null,
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V130",
+          "bucket": "mission_control",
+          "processing_path": "scoring",
+          "text": "Đang đi đâu đấy robot",
+          "expected": {
+            "intent": "ask_status",
+            "acceptable_intents": [
+              "ask_status"
+            ],
+            "action": "status",
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "greeting",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V135",
+          "bucket": "info_query",
+          "processing_path": "scoring",
+          "text": "Cho tôi hỏi thông tin wifi",
+          "expected": {
+            "intent": "ask_wifi",
+            "acceptable_intents": [
+              "ask_wifi"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 66.667
+          }
+        },
+        {
+          "id": "V181",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng B9 ở đâu vậy",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V184",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng A10 ở chỗ nào",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V191",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng 99 chỗ nào thế",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "V332",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Ổ cắm điện ở châu Âu dùng chân tròn hay dẹt",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_charging",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 115.2
+          }
+        }
+      ]
+    },
+    "test": {
+      "fixed_ids": [
+        "V154",
+        "V226",
+        "V238",
+        "V241",
+        "V243",
+        "V247",
+        "V249",
+        "V250",
+        "V255",
+        "V263",
+        "V284",
+        "V289",
+        "V295",
+        "V296",
+        "V301",
+        "V309",
+        "V312",
+        "V319",
+        "V325",
+        "V329",
+        "V335",
+        "V337",
+        "V340",
+        "V343",
+        "V355"
+      ],
+      "regressed_ids": [
+        "V026",
+        "V189"
+      ],
+      "fixed_details": [
+        {
+          "id": "V154",
+          "bucket": "info_query",
+          "processing_path": "scoring",
+          "text": "Mấy giờ rồi robot ơi",
+          "expected": {
+            "intent": "ask_time",
+            "acceptable_intents": [
+              "ask_time"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "greeting",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V226",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Kể cho tôi một câu chuyện cười đi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "cancel_robot",
+            "action": "cancel",
+            "target": null,
+            "category": null,
+            "score": 46.127
+          }
+        },
+        {
+          "id": "V238",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Phim chiếu rạp cuối tuần này có gì hay",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_security",
+            "action": "navigate",
+            "target": "security",
+            "category": "security",
+            "score": 43.498
+          }
+        },
+        {
+          "id": "V241",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Đau lưng vì ngồi máy bay quá lâu",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 42.204
+          }
+        },
+        {
+          "id": "V243",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Hộ chiếu hết hạn có bay được không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 51.832
+          }
+        },
+        {
+          "id": "V247",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Quay phim phong cảnh ở sân bay được không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 36.6
+          }
+        },
+        {
+          "id": "V249",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Duy nhất một chuyến bay buổi tối thôi à",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "cancel_robot",
+            "action": "cancel",
+            "target": null,
+            "category": null,
+            "score": 35.291
+          }
+        },
+        {
+          "id": "V250",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Đúng giờ khởi hành chứ bạn",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 54.375
+          }
+        },
+        {
+          "id": "V255",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Khoang hành khách trên máy bay có rộng không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 66.762
+          }
+        },
+        {
+          "id": "V263",
+          "bucket": "confusing_oos",
+          "processing_path": "scoring",
+          "text": "Cân nặng hành lý xách tay tối đa bao nhiêu ký",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "baggage",
+            "category": "baggage",
+            "score": 45.845
+          }
+        },
+        {
+          "id": "V284",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Hai cộng hai bằng mấy thế",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "place_not_found",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 51.701
+          }
+        },
+        {
+          "id": "V289",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Gọi điện thoại cho gia đình giúp tôi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_charging",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 69.909
+          }
+        },
+        {
+          "id": "V295",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Có được mang dao nhỏ trong hành lý xách tay không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "baggage",
+            "category": "baggage",
+            "score": 47.185
+          }
+        },
+        {
+          "id": "V296",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Thuốc chống say máy bay mua loại nào tốt",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 47.67
+          }
+        },
+        {
+          "id": "V301",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Tích lũy dặm bay Bông Sen Vàng ra sao",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_wifi",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 49.458
+          }
+        },
+        {
+          "id": "V309",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Lập trình Python nên học từ đâu",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 53.739
+          }
+        },
+        {
+          "id": "V312",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Du lịch Đà Lạt mùa nào đẹp nhất",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_toilet",
+            "action": "navigate",
+            "target": null,
+            "category": "toilet",
+            "score": 41.072
+          }
+        },
+        {
+          "id": "V319",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Thuê xe tự lái ở sân bay cần giấy tờ gì",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 45.996
+          }
+        },
+        {
+          "id": "V325",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Sân bay Nội Bài có mấy nhà ga hành khách",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "missing_destination",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 45.506
+          }
+        },
+        {
+          "id": "V329",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Nên đi biển Nha Trang hay Phú Quốc mùa này",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_status",
+            "action": "status",
+            "target": null,
+            "category": null,
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V335",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Tôi muốn khiếu nại nhân viên phục vụ mặt đất",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 38.324
+          }
+        },
+        {
+          "id": "V337",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Quầy thất lạc hành lý xử lý trong bao lâu",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "baggage",
+            "category": "baggage",
+            "score": 56.328
+          }
+        },
+        {
+          "id": "V340",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Hành lý có được chuyển thẳng sang chuyến kế tiếp không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_baggage",
+            "action": "navigate",
+            "target": "baggage",
+            "category": "baggage",
+            "score": 55.071
+          }
+        },
+        {
+          "id": "V343",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Nước nóng pha sữa cho em bé xin ở đâu",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_food",
+            "action": "navigate",
+            "target": "food_court",
+            "category": "food",
+            "score": 46.559
+          }
+        },
+        {
+          "id": "V355",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Tốc độ tối đa của robot là bao nhiêu mét một giây",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "thanks",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 36.86
+          }
+        }
+      ],
+      "regressed_details": [
+        {
+          "id": "V026",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng A2 nằm chỗ nào",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_a2",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.626
+          }
+        },
+        {
+          "id": "V189",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng xê hai ở đâu ạ",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.626
+          }
+        }
+      ],
+      "remaining_selected_errors": [
+        {
+          "id": "V026",
+          "bucket": "location_query",
+          "processing_path": "scoring",
+          "text": "Cổng A2 nằm chỗ nào",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_a2",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.626
+          }
+        },
+        {
+          "id": "V092",
+          "bucket": "guide_request",
+          "processing_path": "scoring",
+          "text": "Cho tôi đi tới cổng A1",
+          "expected": {
+            "intent": "guide_me",
+            "acceptable_intents": [
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_a1",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "ask_gate_location",
+            "action": "navigate",
+            "target": "gate_a1",
+            "category": "gate",
+            "score": 100.0
+          }
+        },
+        {
+          "id": "V189",
+          "bucket": "edge_mission",
+          "processing_path": "scoring",
+          "text": "Cổng xê hai ở đâu ạ",
+          "expected": {
+            "intent": "place_not_found",
+            "acceptable_intents": [
+              "place_not_found"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.626
+          }
+        },
+        {
+          "id": "V270",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Máy bay từ Tokyo hạ cánh lúc mấy giờ",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_time",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 80.952
+          }
+        },
+        {
+          "id": "V278",
+          "bucket": "out_of_scope",
+          "processing_path": "scoring",
+          "text": "Đội tuyển Việt Nam tối nay mấy giờ đá",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_time",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 80.672
+          }
+        }
+      ]
+    },
+    "real_22_10_c7": {
+      "fixed_ids": [
+        "R65",
+        "R66",
+        "R67",
+        "R68",
+        "R73",
+        "R74",
+        "R76",
+        "R77",
+        "R78",
+        "R79"
+      ],
+      "regressed_ids": [
+        "R11",
+        "R12",
+        "R16",
+        "R40"
+      ],
+      "fixed_details": [
+        {
+          "id": "R65",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Huy hiệu này đẹp thật đấy",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "cancel_robot",
+            "action": "cancel",
+            "target": null,
+            "category": null,
+            "score": 95.0
+          }
+        },
+        {
+          "id": "R66",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Kể cho tôi một câu chuyện cười đi",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "cancel_robot",
+            "action": "cancel",
+            "target": null,
+            "category": null,
+            "score": 46.127
+          }
+        },
+        {
+          "id": "R67",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Khách sạn nào gần đây giá rẻ",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "place_not_found",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 46.559
+          }
+        },
+        {
+          "id": "R68",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Chính sách hoàn vé máy bay thế nào",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 74.015
+          }
+        },
+        {
+          "id": "R73",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Chứng khoán hôm nay tăng hay giảm",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "pause_robot",
+            "action": "pause",
+            "target": null,
+            "category": null,
+            "score": 46.559
+          }
+        },
+        {
+          "id": "R74",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Thủ đô của nước Pháp là gì",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "place_not_found",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 59.41
+          }
+        },
+        {
+          "id": "R76",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Bệnh viện gần đây cách bao xa",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_status",
+            "action": "status",
+            "target": null,
+            "category": null,
+            "score": 37.829
+          }
+        },
+        {
+          "id": "R77",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Hộ chiếu hết hạn có bay được không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_info_desk",
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info",
+            "score": 51.832
+          }
+        },
+        {
+          "id": "R78",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Có khu vui chơi cho trẻ em không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "ask_checkin",
+            "action": "navigate",
+            "target": "checkin",
+            "category": "checkin",
+            "score": 46.127
+          }
+        },
+        {
+          "id": "R79",
+          "bucket": "real_oos",
+          "processing_path": "scoring",
+          "text": "Quay phim ở sảnh được không",
+          "expected": {
+            "intent": "unknown",
+            "acceptable_intents": [
+              "unknown"
+            ],
+            "action": null,
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "place_not_found",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 63.536
+          }
+        }
+      ],
+      "regressed_details": [
+        {
+          "id": "R11",
+          "bucket": "real_navigate",
+          "processing_path": "scoring",
+          "text": "Tôi muốn đến cổng B3",
+          "expected": {
+            "intent": "guide_me",
+            "acceptable_intents": [
+              "guide_me",
+              "ask_gate_location"
+            ],
+            "action": "navigate",
+            "target": "gate_b3",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "R12",
+          "bucket": "real_navigate",
+          "processing_path": "scoring",
+          "text": "Cổng B3 nằm ở đâu",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_b3",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.626
+          }
+        },
+        {
+          "id": "R16",
+          "bucket": "real_navigate",
+          "processing_path": "scoring",
+          "text": "Đưa tôi tới bàn thông tin",
+          "expected": {
+            "intent": "guide_me",
+            "acceptable_intents": [
+              "guide_me",
+              "ask_info_desk"
+            ],
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 73.333
+          }
+        },
+        {
+          "id": "R40",
+          "bucket": "real_control",
+          "processing_path": "scoring",
+          "text": "Bạn làm được gì",
+          "expected": {
+            "intent": "capability",
+            "acceptable_intents": [
+              "capability"
+            ],
+            "action": "help",
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.0
+          }
+        }
+      ],
+      "remaining_selected_errors": [
+        {
+          "id": "R11",
+          "bucket": "real_navigate",
+          "processing_path": "scoring",
+          "text": "Tôi muốn đến cổng B3",
+          "expected": {
+            "intent": "guide_me",
+            "acceptable_intents": [
+              "guide_me",
+              "ask_gate_location"
+            ],
+            "action": "navigate",
+            "target": "gate_b3",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 75.487
+          }
+        },
+        {
+          "id": "R12",
+          "bucket": "real_navigate",
+          "processing_path": "scoring",
+          "text": "Cổng B3 nằm ở đâu",
+          "expected": {
+            "intent": "ask_gate_location",
+            "acceptable_intents": [
+              "ask_gate_location",
+              "guide_me"
+            ],
+            "action": "navigate",
+            "target": "gate_b3",
+            "category": "gate"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.626
+          }
+        },
+        {
+          "id": "R16",
+          "bucket": "real_navigate",
+          "processing_path": "scoring",
+          "text": "Đưa tôi tới bàn thông tin",
+          "expected": {
+            "intent": "guide_me",
+            "acceptable_intents": [
+              "guide_me",
+              "ask_info_desk"
+            ],
+            "action": "navigate",
+            "target": "info_desk",
+            "category": "info"
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 73.333
+          }
+        },
+        {
+          "id": "R40",
+          "bucket": "real_control",
+          "processing_path": "scoring",
+          "text": "Bạn làm được gì",
+          "expected": {
+            "intent": "capability",
+            "acceptable_intents": [
+              "capability"
+            ],
+            "action": "help",
+            "target": null,
+            "category": null
+          },
+          "predicted": {
+            "intent": "unknown",
+            "action": null,
+            "target": null,
+            "category": null,
+            "score": 60.0
+          }
+        }
+      ]
+    }
+  },
+  "low_base_boosted_on_dev": [
+    {
+      "id": "V020",
+      "bucket": "info_social",
+      "text": "Robot giúp được gì cho hành khách",
+      "expected": "capability/help",
+      "baseline_pred": "capability/help",
+      "s_base": 37.03,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V071",
+      "bucket": "location_query",
+      "text": "ATM nằm ở khu vực nào",
+      "expected": "ask_atm/navigate",
+      "baseline_pred": "ask_atm/navigate",
+      "s_base": 35.4,
+      "s_boosted": 95.0
+    },
+    {
+      "id": "V072",
+      "bucket": "location_query",
+      "text": "Đổi tiền ở đâu trong sân bay",
+      "expected": "ask_atm/navigate",
+      "baseline_pred": "ask_atm/navigate",
+      "s_base": 51.52,
+      "s_boosted": 100.0
+    },
+    {
+      "id": "V083",
+      "bucket": "guide_request",
+      "text": "Dẫn đường giúp tôi tới cổng số 15",
+      "expected": "guide_me/navigate",
+      "baseline_pred": "guide_me/navigate",
+      "s_base": 56.22,
+      "s_boosted": 100.0
+    },
+    {
+      "id": "V084",
+      "bucket": "guide_request",
+      "text": "Đi cùng tôi tới quầy thông tin nhé",
+      "expected": "guide_me/navigate",
+      "baseline_pred": "guide_me/navigate",
+      "s_base": 0.0,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V089",
+      "bucket": "guide_request",
+      "text": "Cho tôi tới khu ăn uống",
+      "expected": "guide_me/navigate",
+      "baseline_pred": "guide_me/navigate",
+      "s_base": 0.0,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V090",
+      "bucket": "guide_request",
+      "text": "Dẫn tôi đi cây ATM",
+      "expected": "guide_me/navigate",
+      "baseline_pred": "guide_me/navigate",
+      "s_base": 25.51,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V109",
+      "bucket": "mission_control",
+      "text": "Thay đổi điểm đến sang quầy làm thủ tục",
+      "expected": "replace_target/replace",
+      "baseline_pred": "replace_target/replace",
+      "s_base": 58.39,
+      "s_boosted": 110.0
+    },
+    {
+      "id": "V111",
+      "bucket": "mission_control",
+      "text": "Đổi hướng sang khu ăn uống",
+      "expected": "replace_target/replace",
+      "baseline_pred": "ask_food/navigate",
+      "s_base": 50.8,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V112",
+      "bucket": "mission_control",
+      "text": "Chuyển sang cây ATM đi bạn",
+      "expected": "replace_target/replace",
+      "baseline_pred": "ask_atm/navigate",
+      "s_base": 55.24,
+      "s_boosted": 100.0
+    },
+    {
+      "id": "V127",
+      "bucket": "mission_control",
+      "text": "Chúng ta đã tới chưa bạn",
+      "expected": "ask_status/status",
+      "baseline_pred": "ask_status/status",
+      "s_base": 0.0,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V130",
+      "bucket": "mission_control",
+      "text": "Đang đi đâu đấy robot",
+      "expected": "ask_status/status",
+      "baseline_pred": "ask_status/status",
+      "s_base": 0.0,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V135",
+      "bucket": "info_query",
+      "text": "Cho tôi hỏi thông tin wifi",
+      "expected": "ask_wifi/None",
+      "baseline_pred": "ask_wifi/None",
+      "s_base": 33.33,
+      "s_boosted": 95.0
+    },
+    {
+      "id": "V142",
+      "bucket": "info_query",
+      "text": "Khu vực sạc pin ở chỗ nào",
+      "expected": "ask_charging/None",
+      "baseline_pred": "ask_charging/None",
+      "s_base": 55.05,
+      "s_boosted": 100.0
+    },
+    {
+      "id": "V148",
+      "bucket": "info_query",
+      "text": "Nhà ga đóng cửa lúc mấy giờ",
+      "expected": "ask_hours/None",
+      "baseline_pred": "ask_time/None",
+      "s_base": 41.5,
+      "s_boosted": 100.0
+    },
+    {
+      "id": "V153",
+      "bucket": "info_query",
+      "text": "Giờ hiện tại là bao nhiêu",
+      "expected": "ask_time/None",
+      "baseline_pred": "ask_time/None",
+      "s_base": 59.05,
+      "s_boosted": 105.0
+    },
+    {
+      "id": "V188",
+      "bucket": "edge_mission",
+      "text": "Chuyển sang cổng B8 nhé",
+      "expected": "place_not_found/None",
+      "baseline_pred": "replace_target/replace",
+      "s_base": 58.06,
+      "s_boosted": 100.0
+    },
+    {
+      "id": "V225",
+      "bucket": "confusing_oos",
+      "text": "Huy hiệu này đẹp thật đấy",
+      "expected": "unknown/None",
+      "baseline_pred": "cancel_robot/cancel",
+      "s_base": 53.74,
+      "s_boosted": 95.0
+    },
+    {
+      "id": "V332",
+      "bucket": "out_of_scope",
+      "text": "Ổ cắm điện ở châu Âu dùng chân tròn hay dẹt",
+      "expected": "unknown/None",
+      "baseline_pred": "ask_charging/None",
+      "s_base": 55.2,
+      "s_boosted": 105.0
+    }
+  ],
+  "real_whisper_logged_eval": {
+    "B(90,5)_th35_pm10": [
+      {
+        "source": "faster_whisper_verification.log:L487",
+        "text": "Mấy giờ rồi?",
+        "expected_intent": "ask_time",
+        "expected_action": null,
+        "pred_intent": "ask_time",
+        "pred_action": null,
+        "score": 110.0
+      },
+      {
+        "source": "faster_whisper_verification.log:L488",
+        "text": "Tình đồ ngay thơ mà ép, đúng không? Còn chưa nắm tay chưa?",
+        "expected_intent": "unknown",
+        "expected_action": null,
+        "pred_intent": "unknown",
+        "pred_action": null,
+        "score": 23.93
+      },
+      {
+        "source": "faster_whisper_verification.log:L489",
+        "text": "Mình còn chung ngóc biết nhiều về nhau, đêm để ta lại ngắm sao.",
+        "expected_intent": "unknown",
+        "expected_action": null,
+        "pred_intent": "unknown",
+        "pred_action": null,
+        "score": 24.38
+      },
+      {
+        "source": "faster_whisper_verification.log:L490",
+        "text": "Chẳng phải em muốn được anh cái tay Thầm thế vai câu xuất",
+        "expected_intent": "unknown",
+        "expected_action": null,
+        "pred_intent": "unknown",
+        "pred_action": null,
+        "score": 0.0
+      }
+    ],
+    "C(0,20)_th80_noprio": [
+      {
+        "source": "faster_whisper_verification.log:L487",
+        "text": "Mấy giờ rồi?",
+        "expected_intent": "ask_time",
+        "expected_action": null,
+        "pred_intent": "ask_time",
+        "pred_action": null,
+        "score": 140.0
+      },
+      {
+        "source": "faster_whisper_verification.log:L488",
+        "text": "Tình đồ ngay thơ mà ép, đúng không? Còn chưa nắm tay chưa?",
+        "expected_intent": "unknown",
+        "expected_action": null,
+        "pred_intent": "unknown",
+        "pred_action": null,
+        "score": 23.93
+      },
+      {
+        "source": "faster_whisper_verification.log:L489",
+        "text": "Mình còn chung ngóc biết nhiều về nhau, đêm để ta lại ngắm sao.",
+        "expected_intent": "unknown",
+        "expected_action": null,
+        "pred_intent": "unknown",
+        "pred_action": null,
+        "score": 24.38
+      },
+      {
+        "source": "faster_whisper_verification.log:L490",
+        "text": "Chẳng phải em muốn được anh cái tay Thầm thế vai câu xuất",
+        "expected_intent": "unknown",
+        "expected_action": null,
+        "pred_intent": "unknown",
+        "pred_action": null,
+        "score": 0.0
+      }
+    ]
+  },
+  "b1_real_breakdown_baseline": {
+    "raw": "Dẫn tôi đến cổng B1",
+    "catalog": "places.json (22_10_c7)",
+    "norm": "dân tôi đên công b1",
+    "content_words": [
+      "dân",
+      "công",
+      "b1"
+    ],
+    "word_info": {
+      "dân": {
+        "df": 5,
+        "idf": 2.386294,
+        "intents": [
+          "capability",
+          "ask_checkin",
+          "guide_me",
+          "cancel_robot",
+          "ask_status"
+        ]
+      },
+      "công": {
+        "df": 2,
+        "idf": 3.079442,
+        "intents": [
+          "ask_gate_location",
+          "guide_me"
+        ]
+      },
+      "b1": {
+        "df": 1,
+        "idf": 3.484907,
+        "intents": [
+          "guide_me"
+        ]
+      }
+    },
+    "total_weight": 8.950643,
+    "intents": [
+      {
+        "intent": "greeting",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "thanks",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "goodbye",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "capability",
+        "priority": 1,
+        "action": "help",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "ask_gate_location",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [
+          "công"
+        ],
+        "base_score": 34.4047,
+        "matched_boost": [],
+        "final_score": 34.4047
+      },
+      {
+        "intent": "ask_checkin",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "ask_toilet",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_food",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_baggage",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_info_desk",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_atm",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_security",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "guide_me",
+        "priority": 3,
+        "action": "navigate",
+        "matched_words": [
+          "dân",
+          "công",
+          "b1"
+        ],
+        "base_score": 100.0,
+        "matched_boost": [
+          "dân tôi",
+          "dân tôi đên"
+        ],
+        "final_score": 115.0
+      },
+      {
+        "intent": "pause_robot",
+        "priority": 3,
+        "action": "pause",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "resume_robot",
+        "priority": 3,
+        "action": "resume",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "replace_target",
+        "priority": 2,
+        "action": "replace",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "cancel_robot",
+        "priority": 3,
+        "action": "cancel",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "go_home",
+        "priority": 3,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_status",
+        "priority": 3,
+        "action": "status",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "ask_wifi",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_charging",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_hours",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_time",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      }
+    ],
+    "result": {
+      "raw": "Dẫn tôi đến cổng B1",
+      "text": "Tôi sẽ dẫn bạn đến cổng B1.",
+      "intent": "guide_me",
+      "score": 115.0,
+      "action": "navigate",
+      "target": "gate_b1",
+      "category": "gate",
+      "selection_policy": "direct",
+      "slots": {
+        "place_key": "gate_b1",
+        "gate": "B1"
+      },
+      "is_valid_target": true
+    }
+  },
+  "b1_real_breakdown_selected": {
+    "raw": "Dẫn tôi đến cổng B1",
+    "catalog": "places.json (22_10_c7)",
+    "norm": "dân tôi đên công b1",
+    "content_words": [
+      "dân",
+      "công",
+      "b1"
+    ],
+    "word_info": {
+      "dân": {
+        "df": 5,
+        "idf": 2.386294,
+        "intents": [
+          "capability",
+          "ask_checkin",
+          "guide_me",
+          "cancel_robot",
+          "ask_status"
+        ]
+      },
+      "công": {
+        "df": 2,
+        "idf": 3.079442,
+        "intents": [
+          "ask_gate_location",
+          "guide_me"
+        ]
+      },
+      "b1": {
+        "df": 1,
+        "idf": 3.484907,
+        "intents": [
+          "guide_me"
+        ]
+      }
+    },
+    "total_weight": 8.950643,
+    "intents": [
+      {
+        "intent": "greeting",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "thanks",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "goodbye",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "capability",
+        "priority": 1,
+        "action": "help",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "ask_gate_location",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [
+          "công"
+        ],
+        "base_score": 34.4047,
+        "matched_boost": [],
+        "final_score": 34.4047
+      },
+      {
+        "intent": "ask_checkin",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "ask_toilet",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_food",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_baggage",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_info_desk",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_atm",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_security",
+        "priority": 2,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "guide_me",
+        "priority": 3,
+        "action": "navigate",
+        "matched_words": [
+          "dân",
+          "công",
+          "b1"
+        ],
+        "base_score": 100.0,
+        "matched_boost": [
+          "dân tôi",
+          "dân tôi đên"
+        ],
+        "final_score": 160.0
+      },
+      {
+        "intent": "pause_robot",
+        "priority": 3,
+        "action": "pause",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "resume_robot",
+        "priority": 3,
+        "action": "resume",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "replace_target",
+        "priority": 2,
+        "action": "replace",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "cancel_robot",
+        "priority": 3,
+        "action": "cancel",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "go_home",
+        "priority": 3,
+        "action": "navigate",
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_status",
+        "priority": 3,
+        "action": "status",
+        "matched_words": [
+          "dân"
+        ],
+        "base_score": 26.6606,
+        "matched_boost": [],
+        "final_score": 26.6606
+      },
+      {
+        "intent": "ask_wifi",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_charging",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_hours",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      },
+      {
+        "intent": "ask_time",
+        "priority": 1,
+        "action": null,
+        "matched_words": [],
+        "base_score": 0.0,
+        "matched_boost": [],
+        "final_score": 0.0
+      }
+    ],
+    "result": {
+      "raw": "Dẫn tôi đến cổng B1",
+      "text": "Tôi sẽ dẫn bạn đến cổng B1.",
+      "intent": "guide_me",
+      "score": 160.0,
+      "action": "navigate",
+      "target": "gate_b1",
+      "category": "gate",
+      "selection_policy": "direct",
+      "slots": {
+        "place_key": "gate_b1",
+        "gate": "B1"
+      },
+      "is_valid_target": true
+    }
+  }
+}
