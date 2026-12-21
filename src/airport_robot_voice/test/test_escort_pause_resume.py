@@ -17,7 +17,9 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from geometry_msgs.msg import Twist
 from std_msgs.msg import String
 from action_msgs.msg import GoalStatus
-from nav2_msgs.action import NavigateToPose
+from nav2_msgs.action import NavigateToPose, ComputePathToPose
+from nav_msgs.msg import Path
+from geometry_msgs.msg import PoseStamped
 
 PKG_VOICE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WS_SRC_DIR = os.path.dirname(PKG_VOICE_DIR)
@@ -25,6 +27,7 @@ if os.path.join(WS_SRC_DIR, 'person_tracking') not in sys.path:
     sys.path.insert(0, os.path.join(WS_SRC_DIR, 'person_tracking'))
 
 from airport_robot_voice.nav_command_node import NavCommandNode, MissionState
+from airport_robot_voice.nlu import NluEngine
 from person_tracking.passenger_lock_manager import PassengerLockManager, TrackingState
 from person_tracking.tracking_manager_node import TrackingManagerNode
 from person_tracking.velocity_guard import VelocityGuard, GuardLimits
@@ -183,7 +186,7 @@ class EscortPauseHarness:
         self.sync_lock_snapshot_to_nodes()
         return self.lock_mgr.session_id
 
-    def feed_observation(self, dt: float = 0.1, **obs_kwargs):
+    def feed_observation(self, dt: float = 0.1, update_watchdog: bool = True, **obs_kwargs):
         self._mono_t += dt
         t_sec = int(self._mono_t)
         t_nsec = int((self._mono_t - t_sec) * 1e9)
@@ -191,7 +194,10 @@ class EscortPauseHarness:
         self.lock_mgr.process_observation(obs, current_time_sec=self._mono_t)
         self.sync_lock_snapshot_to_nodes()
         self.guard.update_observation(obs, now_mono=self._mono_t)
-        self.publish_guard_status()
+        vx, vy, wz, _ = self.publish_guard_status()
+        if update_watchdog:
+            self.watchdog.update_cmd_vel(vx, vy, wz, now_mono=self._mono_t)
+            self.publish_watchdog_status()
         return obs
 
     def advance_watchdog_no_obs(self, dt: float):
@@ -247,6 +253,7 @@ class EscortPauseHarness:
             'gate_open': bool(self.guard.is_gate_open),
             'resume_ready': bool(r_ok),
             'resume_block_reason': r_reason,
+            'resume_dist_m': float(self.guard.limits.resume_dist),
             'vx_out': round(float(vx), 3),
             'wz_out': round(float(wz), 3),
         }
@@ -529,7 +536,11 @@ def test_08_resume_rejected_when_distance_exceeds_limit():
 
         assert h.nav_node.state == MissionState.PAUSED
         assert len(h.server.received_goals) == goals_before
-        assert any('ESCORT_RESUME_PASSENGER_TOO_FAR' in f['status'] for f in h.feedbacks)
+        assert any(
+            'ESCORT_RESUME_PASSENGER_TOO_FAR' in f['status']
+            or 'ESCORT_RESUME_GUARD_BLOCKED_DISTANCE_EXCEEDS_RESUME_LIMIT' in f['status']
+            for f in h.feedbacks
+        )
     finally:
         h.shutdown()
 
@@ -602,13 +613,13 @@ def test_11_resume_rejected_when_velocity_watchdog_active():
         h.pause_now()
         goals_before = len(h.server.received_goals)
 
-        # Watchdog hết hạn timeout (Guard mất luồng > 0.15s) -> active zeroing
+        # Guard sẵn sàng nhưng Watchdog hết hạn timeout (Guard mất luồng > 0.15s) -> active zeroing
+        h.feed_observation(dt=0.05, update_watchdog=False, dist=1.5, offset=0.0)
         h.watchdog.update_cmd_vel(0.25, 0.0, 0.0, now_mono=h._mono_t - 0.50)
         vx, vy, wz, reason = h.publish_watchdog_status()
         assert (vx, vy, wz) == (0.0, 0.0, 0.0)
         assert reason.startswith('TIMEOUT_EXCEEDED_ACTIVE_ZERO')
 
-        h.send_custom_session_state(person_distance_m=1.5)
         h.send_intent('resume')
         time.sleep(0.08)
 
@@ -931,4 +942,480 @@ def test_16_real_ros2_multinode_pause_resume_pipeline():
                 n.destroy_node()
             except Exception:
                 pass
+
+
+def test_17_immediate_zero_velocity_while_nav2_delays_or_rejects_cancel_multinode():
+    """17. Pause tức thời trên 4 node ROS 2 thật: khi Nav2 vẫn bơm cmd_vel != 0 và TRÌ HOÃN hoặc TỪ CHỐI hủy goal,
+    TrackingManagerNode -> VelocityGuardNode -> VelocityWatchdogNode phải ép vận tốc về (0, 0, 0) NGAY LẬP TỨC,
+    giữ trạng thái PAUSING (không công bố PAUSED khi goal chưa kết thúc, không mở lại gate)."""
+    action_name = 'test_ep_17_immediate_block'
+    server = ControllableNavServer(action_name)
+    tracking_node = TrackingManagerNode()
+    guard_node = VelocityGuardNode()
+    watchdog_node = VelocityWatchdogNode()
+    nav_node = NavCommandNode(
+        parameter_overrides=[
+            Parameter('places_file', value=PLACES_SIM_PATH),
+            Parameter('enable_escort', value=True),
+        ]
+    )
+    nav_node.nav_action_name = action_name
+    nav_node.nav_client = ActionClient(nav_node, NavigateToPose, action_name, callback_group=server.cbg)
+
+    probe = Node('test_ep_17_probe')
+    rel_qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
+    pub_obs = probe.create_publisher(String, '/tracking/observation', rel_qos)
+    pub_cmd = probe.create_publisher(Twist, '/tracking/cmd_vel_smoothed', 10)
+    pub_intent = probe.create_publisher(String, '/voice/intent', 10)
+    pub_tts_ack = probe.create_publisher(String, '/voice/tts_ack', 10)
+
+    guarded_cmds = []
+    watchdog_cmds = []
+    probe.create_subscription(Twist, '/tracking/cmd_vel_guarded', lambda m: guarded_cmds.append((m.linear.x, m.linear.y, m.angular.z)), 10)
+    probe.create_subscription(Twist, '/tracking/cmd_vel_watchdog', lambda m: watchdog_cmds.append((m.linear.x, m.linear.y, m.angular.z)), 10)
+
+    ex = MultiThreadedExecutor(num_threads=6)
+    for n in (server, tracking_node, guard_node, watchdog_node, nav_node, probe):
+        ex.add_node(n)
+    th = threading.Thread(target=ex.spin, daemon=True)
+    th.start()
+
+    obs_t = [2000.0]
+    def emit_obs(dist=1.5, hand_up=False):
+        obs_t[0] += 0.12
+        sec = int(obs_t[0])
+        nsec = int((obs_t[0] - sec) * 1e9)
+        pub_obs.publish(String(data=json.dumps(_make_obs(sec, nsec, track_id=21, dist=dist, offset=0.0, hand_up=hand_up, source_session_id='src-ep17'))))
+
+    def emit_cmd(vx=0.35):
+        t = Twist()
+        t.linear.x = float(vx)
+        pub_cmd.publish(t)
+
+    try:
+        time.sleep(0.3)
+        for _ in range(18):
+            emit_obs(hand_up=True)
+            time.sleep(0.03)
+        assert tracking_node.manager.state == TrackingState.LOCKED_WAIT_DESTINATION
+
+        pub_intent.publish(String(data=json.dumps({'action': 'navigate', 'target_id': 'gate_a3', 'request_id': 'ep17-nav'})))
+        deadline = time.time() + 2.0
+        while time.time() < deadline and nav_node.state != MissionState.ANNOUNCING:
+            emit_obs()
+            time.sleep(0.03)
+        pub_tts_ack.publish(String(data=json.dumps({'speech_id': nav_node._pending_speech_id, 'status': 'COMPLETED'})))
+        deadline = time.time() + 3.0
+        while time.time() < deadline and not (nav_node.state == MissionState.NAVIGATING and tracking_node.manager.state == TrackingState.NAVIGATING):
+            emit_obs()
+            time.sleep(0.04)
+        assert nav_node.state == MissionState.NAVIGATING
+
+        # Xác nhận đang có vận tốc đi qua
+        watchdog_cmds.clear()
+        for _ in range(10):
+            emit_obs()
+            emit_cmd(0.35)
+            time.sleep(0.05)
+        assert any(vx > 0.10 for vx, _, _ in watchdog_cmds)
+
+        # GÀI TRÌ HOÃN + TỪ CHỐI HỦY trên Nav2 server!
+        server.hold_cancel_response = threading.Event()
+        server.accept_cancels = False
+
+        pub_intent.publish(String(data=json.dumps({'action': 'pause', 'request_id': 'ep17-pause'})))
+        # Chờ TrackingManagerNode nhận ESCORT_PAUSING trong khi Nav2 CHƯA HỀ trả lời hủy goal
+        deadline = time.time() + 2.0
+        while time.time() < deadline and tracking_node.manager.state != TrackingState.PAUSING:
+            emit_obs()
+            emit_cmd(0.40)
+            time.sleep(0.03)
+        assert nav_node.state == MissionState.PAUSING
+        assert tracking_node.manager.state == TrackingState.PAUSING
+        assert tracking_node.manager.user_paused is True
+
+        # Trong lúc Nav2 đang trì hoãn cancel và vẫn bơm cmd_vel=0.40 -> Guard & Watchdog PHẢI xuất (0,0,0)!
+        time.sleep(0.15)
+        guarded_cmds.clear()
+        watchdog_cmds.clear()
+        for _ in range(8):
+            emit_obs()
+            emit_cmd(0.40)
+            time.sleep(0.05)
+        assert nav_node.state == MissionState.PAUSING  # KHÔNG công bố PAUSED khi goal chưa kết thúc!
+        assert len(guarded_cmds) > 0 and all(c == (0.0, 0.0, 0.0) for c in guarded_cmds)
+        assert len(watchdog_cmds) > 0 and all(c == (0.0, 0.0, 0.0) for c in watchdog_cmds)
+
+        # Giải phóng phản hồi TỪ CHỐI hủy (accept_cancels=False) -> PHẢI giữ PAUSING + chặn (0,0,0), KHÔNG mở lại NAVIGATING!
+        server.hold_cancel_response.set()
+        time.sleep(0.25)
+        assert nav_node.state == MissionState.PAUSING
+        assert nav_node._unconfirmed_terminal is True
+        assert tracking_node.manager.state == TrackingState.PAUSING
+        assert tracking_node.manager.user_paused is True
+        guarded_cmds.clear()
+        watchdog_cmds.clear()
+        for _ in range(6):
+            emit_obs()
+            emit_cmd(0.40)
+            time.sleep(0.05)
+        assert len(guarded_cmds) > 0 and all(c == (0.0, 0.0, 0.0) for c in guarded_cmds)
+        assert len(watchdog_cmds) > 0 and all(c == (0.0, 0.0, 0.0) for c in watchdog_cmds)
+    finally:
+        if server.hold_cancel_response is not None:
+            server.hold_cancel_response.set()
+        try:
+            ex.shutdown()
+        except Exception:
+            pass
+        for n in (probe, nav_node, watchdog_node, guard_node, tracking_node, server):
+            try:
+                n.destroy_node()
+            except Exception:
+                pass
+
+
+def test_18_pause_slow_terminal_and_cancel_timeouts_stay_blocked():
+    """18. Nav2 chậm xác nhận terminal, cancel timeout và terminal timeout:
+    giữ PAUSING + chặn vận tốc (0,0,0), không mở lại NAVIGATING và không công bố PAUSED trước khi terminal xác nhận."""
+    # 18a. Slow terminal confirmation
+    h = EscortPauseHarness('test_ep_18a', enable_escort=True)
+    try:
+        h.lock_passenger()
+        h.start_navigating('gate_a3')
+        h.server.hold_terminal = threading.Event()
+
+        h.send_intent('pause')
+        time.sleep(0.15)
+        # Trong lúc chờ terminal: đã PAUSING, Guard đã đóng (0,0,0), CHƯA PAUSED
+        assert h.nav_node.state == MissionState.PAUSING
+        assert h.lock_mgr.state == TrackingState.PAUSING
+        h.guard.update_cmd_vel(0.40, 0.0, 0.0, now_mono=h._mono_t + 0.01)
+        assert h.guard.process_velocity(now_mono=h._mono_t + 0.02)[:3] == (0.0, 0.0, 0.0)
+
+        # Resume lúc đang PAUSING phải bị từ chối
+        h.send_intent('resume')
+        time.sleep(0.08)
+        assert h.nav_node.state == MissionState.PAUSING
+
+        # Giải phóng terminal -> lúc này mới sang PAUSED hoàn tất
+        h.server.hold_terminal.set()
+        deadline = time.time() + 2.0
+        while time.time() < deadline and h.nav_node.state != MissionState.PAUSED:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.lock_mgr.state == TrackingState.PAUSED
+    finally:
+        if h.server.hold_terminal is not None:
+            h.server.hold_terminal.set()
+        h.shutdown()
+
+    # 18b. Cancel response timeout & cancel terminal timeout -> fail-closed PAUSING + unconfirmed_terminal
+    h2 = EscortPauseHarness('test_ep_18b', enable_escort=True)
+    try:
+        h2.nav_node.cancel_timeout_sec = 0.15
+        h2.nav_node.cancel_terminal_timeout_sec = 0.15
+        h2.lock_passenger()
+        h2.start_navigating('gate_a3')
+
+        # Giả lập Nav2 không phản hồi cancel
+        h2.server.hold_cancel_response = threading.Event()
+        h2.send_intent('pause')
+        time.sleep(0.30)
+        assert h2.nav_node.state == MissionState.PAUSING
+        assert h2.nav_node._unconfirmed_terminal is True
+        assert h2.lock_mgr.state == TrackingState.PAUSING
+        assert any(f['event'] == 'PAUSE_CANCEL_TIMEOUT' for f in h2.feedbacks)
+        h2.guard.update_cmd_vel(0.40, 0.0, 0.0, now_mono=h2._mono_t + 0.01)
+        assert h2.guard.process_velocity(now_mono=h2._mono_t + 0.02)[:3] == (0.0, 0.0, 0.0)
+
+        # Kích hoạt trực tiếp _on_cancel_terminal_timeout -> vẫn giữ PAUSING + unconfirmed_terminal + Guard 0
+        h2.nav_node._on_cancel_terminal_timeout(h2.nav_node._current_goal_attempt_id, 'pause')
+        assert h2.nav_node.state == MissionState.PAUSING
+        assert h2.nav_node._unconfirmed_terminal is True
+        assert any(f['event'] == 'CANCEL_TERMINAL_TIMEOUT' for f in h2.feedbacks)
+    finally:
+        if h2.server.hold_cancel_response is not None:
+            h2.server.hold_cancel_response.set()
+        h2.shutdown()
+
+
+def test_19_resume_fail_closed_on_missing_stale_or_malformed_guard_and_watchdog():
+    """19. Fail-closed resume: chưa từng nhận Guard/Watchdog, bản tin quá hạn, thiếu trường hoặc sai kiểu -> TỪ CHỐI."""
+    h = EscortPauseHarness('test_ep_19', enable_escort=True)
+    try:
+        h.lock_passenger()
+        h.start_navigating('gate_a3')
+        h.pause_now()
+        goals_before = len(h.server.received_goals)
+
+        # 19a. Chưa từng nhận Guard status
+        h.nav_node._latest_guard_status = None
+        h.nav_node._last_guard_status_mono = None
+        h.watchdog.update_cmd_vel(0.0, 0.0, 0.0, now_mono=h._mono_t)
+        h.publish_watchdog_status()
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('ESCORT_RESUME_GUARD_STATUS_MISSING' in f['status'] for f in h.feedbacks)
+
+        # 19b. Có Guard hợp lệ nhưng chưa từng nhận Watchdog status
+        h.feed_observation(dt=0.05, update_watchdog=False, dist=1.4, offset=0.0)
+        h.nav_node._latest_watchdog_status = None
+        h.nav_node._last_watchdog_status_mono = None
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('ESCORT_RESUME_WATCHDOG_STATUS_MISSING' in f['status'] for f in h.feedbacks)
+
+        # 19c. Guard status quá hạn (> 1.0s)
+        h.feed_observation(dt=0.05, update_watchdog=True, dist=1.4, offset=0.0)
+        h.nav_node._last_guard_status_mono -= 2.0
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('ESCORT_RESUME_GUARD_STATUS_STALE' in f['status'] for f in h.feedbacks)
+
+        # 19d. Watchdog status quá hạn (> 1.0s)
+        h.feed_observation(dt=0.05, update_watchdog=True, dist=1.4, offset=0.0)
+        h.nav_node._last_watchdog_status_mono -= 2.0
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('ESCORT_RESUME_WATCHDOG_STATUS_STALE' in f['status'] for f in h.feedbacks)
+
+        # 19e. Guard status sai kiểu dữ liệu (resume_ready="true" string thay vì bool) và thiếu trường
+        h.feed_observation(dt=0.05, update_watchdog=True, dist=1.4, offset=0.0)
+        h.nav_node.on_guard_status(String(data=json.dumps({'resume_ready': 'true', 'reason_code': 'GATE_CLOSED_PAUSED', 'resume_block_reason': 'READY'})))
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('ESCORT_RESUME_GUARD_STATUS_INVALID' in f['status'] for f in h.feedbacks)
+
+        h.nav_node.on_guard_status(String(data='not-valid-json'))
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+
+        # 19f. Watchdog status sai kiểu (tripped=0 int thay vì bool) hoặc thiếu active_zeroing
+        h.feed_observation(dt=0.05, update_watchdog=True, dist=1.4, offset=0.0)
+        h.nav_node.on_watchdog_status(String(data=json.dumps({'tripped': 0, 'active_zeroing': False, 'reason_code': 'FORWARD_VALID'})))
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('ESCORT_RESUME_WATCHDOG_STATUS_INVALID' in f['status'] for f in h.feedbacks)
+
+        h.nav_node.on_watchdog_status(String(data=json.dumps({'tripped': False, 'reason_code': 'FORWARD_VALID'})))
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert len(h.server.received_goals) == goals_before
+    finally:
+        h.shutdown()
+
+
+def test_20_stale_navigating_callback_after_pause_cannot_clear_user_paused():
+    """20. Bản tin NAVIGATING cũ (từ attempt đã pause hoặc heartbeat /voice/nav_state trễ)
+    đến sau khi PAUSE tuyệt đối KHÔNG được xóa user_paused hay mở lại gate."""
+    tracking_node = TrackingManagerNode()
+    guard = VelocityGuard(limits=GuardLimits())
+    now_t = 500.0
+    try:
+        # 1. Khóa khách và vào NAVIGATING với att_old_1
+        for step in range(9):
+            now_t += 0.2
+            obs = _make_obs(int(now_t), int((now_t - int(now_t)) * 1e9), track_id=31, dist=1.5, hand_up=True, source_session_id='src-ep20')
+            tracking_node.manager.process_observation(obs, current_time_sec=now_t)
+            guard.update_observation(obs, now_mono=now_t)
+        sess_id = tracking_node.manager.session_id
+        ok, _ = tracking_node.manager.on_destination_accepted(sess_id, mission_id='mis_20', goal_attempt_id='att_old_1', nav2_uuid='uuid-1', current_time_sec=now_t)
+        assert ok is True
+        assert tracking_node.manager.state == TrackingState.NAVIGATING
+
+        # 2. Chuyển sang PAUSING -> PAUSED
+        ok_p1, _ = tracking_node.manager.on_voice_nav_status({
+            'session_id': sess_id, 'mission_id': 'mis_20', 'goal_attempt_id': 'att_old_1',
+            'status': 'PAUSING', 'nav_event': 'ESCORT_PAUSING', 'is_terminal': False,
+        }, current_time_sec=now_t)
+        ok_p2, _ = tracking_node.manager.on_voice_nav_status({
+            'session_id': sess_id, 'mission_id': 'mis_20', 'goal_attempt_id': 'att_old_1',
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False,
+        }, current_time_sec=now_t)
+        assert ok_p1 and ok_p2
+        assert tracking_node.manager.state == TrackingState.PAUSED
+        assert tracking_node.manager.user_paused is True
+
+        # 3. Bắn bản tin /voice/nav_state heartbeat NAVIGATING đến trễ -> KHÔNG được mở lại NAVIGATING!
+        tracking_node._on_voice_nav_state(String(data=json.dumps({
+            'mission_state': 'NAVIGATING', 'session_id': sess_id, 'mission_id': 'mis_20',
+            'goal_attempt_id': 'att_old_1', 'nav2_uuid': 'uuid-1',
+        })))
+        assert tracking_node.manager.state == TrackingState.PAUSED
+        assert tracking_node.manager.user_paused is True
+
+        # 4. Bắn lại NAVIGATION_STARTED trễ của đúng attempt cũ att_old_1 -> BỊ TỪ CHỐI!
+        ok_stale, reason_stale = tracking_node.manager.on_destination_accepted(
+            sess_id, mission_id='mis_20', goal_attempt_id='att_old_1', nav2_uuid='uuid-1', current_time_sec=now_t
+        )
+        assert ok_stale is False
+        assert reason_stale == 'STALE_PAUSED_GOAL_ATTEMPT_REJECTED'
+        assert tracking_node.manager.state == TrackingState.PAUSED
+        assert tracking_node.manager.user_paused is True
+
+        # Guard vẫn đóng gate (0,0,0)
+        snap = tracking_node.manager.to_json_dict(tracking_node.manager._make_snapshot(int(now_t), 0, now_t))
+        guard.update_session_state(snap, now_mono=now_t)
+        guard.update_cmd_vel(0.40, 0.0, 0.0, now_mono=now_t + 0.01)
+        assert guard.process_velocity(now_mono=now_t + 0.02)[:3] == (0.0, 0.0, 0.0)
+    finally:
+        tracking_node.destroy_node()
+
+
+def test_21_safety_degrades_between_resume_check_and_nav2_goal_accept():
+    """21. Điều kiện an toàn xấu đi giữa thời điểm kiểm tra resume và thời điểm Nav2 chấp nhận goal:
+    NavCommandNode phải kiểm tra lại, hủy goal vừa accept, giữ PAUSED/PAUSING và KHÔNG phát RESUMED/OK."""
+    h = EscortPauseHarness('test_ep_21', enable_escort=True)
+    try:
+        h.lock_passenger(dist=1.5)
+        h.start_navigating('gate_a3')
+        h.pause_now()
+
+        # Điều kiện tốt lúc gửi lệnh resume, nhưng giữ acceptance trên Nav2 server
+        h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+        h.server.hold_acceptance = threading.Event()
+        h.feedbacks.clear()
+        h.send_intent('resume')
+        time.sleep(0.08)
+
+        # Trước khi Nav2 chấp nhận: chưa phát RESUMED / OK!
+        assert not any(f['event'] == 'RESUMED' for f in h.feedbacks)
+
+        # Đột ngột hành khách đi quá xa (2.9m) khi goal đang chờ Nav2 chấp nhận!
+        h.feed_observation(dt=0.05, dist=2.9, offset=0.0)
+        h.server.hold_acceptance.set()
+
+        deadline = time.time() + 2.5
+        while time.time() < deadline and h.nav_node.state != MissionState.PAUSED:
+            time.sleep(0.03)
+
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.user_paused is True
+        assert not any(f['event'] == 'RESUMED' for f in h.feedbacks)
+        assert any(f['event'] == 'REJECTED' and 'ESCORT_RESUME_' in f['status'] for f in h.feedbacks)
+    finally:
+        if h.server.hold_acceptance is not None:
+            h.server.hold_acceptance.set()
+        h.shutdown()
+
+
+def test_22_pause_and_resume_during_resolving_category():
+    """22. Tạm dừng khi đang tìm đường (RESOLVING) với ComputePathToPose ActionServer thật và tiếp tục tìm đường."""
+    from rclpy.action import ActionServer as RosActionServer, GoalResponse as RosGoalResponse, ActionClient as RosActionClient
+
+    h = EscortPauseHarness('test_ep_22', enable_escort=True)
+    planner_hold = threading.Event()
+    planner_calls = []
+
+    def _plan_exec(goal_handle):
+        planner_calls.append(goal_handle.request.goal)
+        planner_hold.wait(timeout=2.0)
+        res = ComputePathToPose.Result()
+        path = Path()
+        path.header.frame_id = 'map'
+        p0 = PoseStamped()
+        p0.header.frame_id = 'map'
+        p1 = PoseStamped()
+        p1.header.frame_id = 'map'
+        p1.pose.position.x = 1.0
+        path.poses = [p0, p1]
+        res.path = path
+        goal_handle.succeed()
+        return res
+
+    planner_srv = RosActionServer(
+        h.server,
+        ComputePathToPose,
+        'test_plan_ep_22',
+        execute_callback=_plan_exec,
+        goal_callback=lambda req: RosGoalResponse.ACCEPT,
+        callback_group=h.server.cbg,
+    )
+    h.nav_node.planner_action_name = 'test_plan_ep_22'
+    h.nav_node.planner_client = RosActionClient(
+        h.nav_node, ComputePathToPose, 'test_plan_ep_22', callback_group=h.server.cbg
+    )
+
+    try:
+        h.lock_passenger(dist=1.5)
+        h.feed_observation(dt=0.05, dist=1.5, offset=0.0)
+        # Bắt đầu tìm đường theo category 'toilet' -> vào RESOLVING
+        h.nav_node.on_intent(String(data=json.dumps({'action': 'navigate', 'category': 'toilet', 'request_id': 'ep22-cat'})))
+        deadline = time.time() + 2.0
+        while time.time() < deadline and h.nav_node.state != MissionState.RESOLVING:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.RESOLVING
+
+        # Tạm dừng ngay trong lúc RESOLVING -> vào PAUSED, lưu _paused_resolution
+        h.pause_now()
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._paused_resolution is not None
+        assert h.nav_node._paused_resolution['category'] == 'toilet'
+        assert h.lock_mgr.state == TrackingState.PAUSED
+
+        # Giải phóng planner và kiểm tra resume -> tìm đường lại, chốt đích, phát TTS, rồi NAVIGATING
+        planner_hold.set()
+        h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+        h.send_intent('resume')
+        deadline = time.time() + 2.5
+        while time.time() < deadline and h.nav_node.state != MissionState.ANNOUNCING:
+            h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+            time.sleep(0.03)
+        assert h.nav_node.state == MissionState.ANNOUNCING
+        # TTS ack -> send_nav_goal(is_resume=True) -> NAVIGATING
+        h.nav_node.on_tts_ack(String(data=json.dumps({'speech_id': h.nav_node._pending_speech_id, 'status': 'COMPLETED'})))
+        deadline = time.time() + 2.5
+        while time.time() < deadline and h.nav_node.state != MissionState.NAVIGATING:
+            h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+            time.sleep(0.03)
+        assert h.nav_node.state == MissionState.NAVIGATING
+        assert h.lock_mgr.state == TrackingState.NAVIGATING
+        assert h.lock_mgr.user_paused is False
+    finally:
+        planner_hold.set()
+        planner_srv.destroy()
+        h.shutdown()
+
+
+def test_23_status_questions_never_trigger_resume_when_paused():
+    """23. Các câu hỏi trạng thái đi qua NluEngine thật tuyệt đối không được phát lệnh resume khi robot đang PAUSED."""
+    cfg_dir = os.path.join(PKG_VOICE_DIR, 'config')
+    nlu_eng = NluEngine(os.path.join(cfg_dir, 'intents.json'), os.path.join(cfg_dir, 'places.json'))
+    h = EscortPauseHarness('test_ep_23', enable_escort=True)
+    try:
+        h.lock_passenger(dist=1.5)
+        h.start_navigating('gate_a3')
+        h.pause_now()
+        goals_before = len(h.server.received_goals)
+        h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+
+        for utterance in [
+            "Chúng ta đã tới chưa bạn?",
+            "Đang đi đâu đấy robot?",
+            "Bạn đang dẫn tôi đi đâu?",
+            "Còn bao xa nữa?",
+            "Sắp tới chưa?",
+        ]:
+            parsed = nlu_eng.process(utterance)
+            assert parsed['action'] == 'status', f"'{utterance}' parsed as {parsed}"
+            assert parsed['action'] != 'resume'
+            h.send_intent(parsed['action'])
+            time.sleep(0.05)
+
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.lock_mgr.state == TrackingState.PAUSED
+        assert len(h.server.received_goals) == goals_before
+    finally:
+        h.shutdown()
+
 

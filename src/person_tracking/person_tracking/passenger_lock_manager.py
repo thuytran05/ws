@@ -26,6 +26,7 @@ class TrackingState(str, Enum):
     IDLE = "IDLE"
     LOCKED_WAIT_DESTINATION = "LOCKED_WAIT_DESTINATION"
     NAVIGATING = "NAVIGATING"
+    PAUSING = "PAUSING"
     PAUSED = "PAUSED"
     WAITING_FOR_PASSENGER = "WAITING_FOR_PASSENGER"
     ABORTING = "ABORTING"
@@ -128,6 +129,7 @@ class PassengerLockManager:
         self.bound_nav2_uuid: Optional[str] = None
         self.final_xy_reached: bool = False
         self.user_paused: bool = False
+        self.paused_goal_attempt_ids: set = set()
 
     def reset_session(self, reason: str = "SESSION_RESET"):
         """Reset lock and return to IDLE state."""
@@ -150,6 +152,7 @@ class PassengerLockManager:
         self.bound_nav2_uuid = None
         self.final_xy_reached = False
         self.user_paused = False
+        self.paused_goal_attempt_ids.clear()
         self.camera_ready = True
         self.camera_readiness_reason = ""
         self.gesture_state.clear()
@@ -308,21 +311,22 @@ class PassengerLockManager:
             else:
                 self.reason_code = "VISIBILITY_TIMEOUT_STOP"
 
-        elif self.state == TrackingState.PAUSED:
-            # Active user pause: NEVER auto-transition to NAVIGATING and NEVER override user_paused.
-            # Keep monitoring camera/stream/passenger condition so auto_stop_active reflects coexistence.
+        elif self.state in (TrackingState.PAUSING, TrackingState.PAUSED):
+            # Active user pause (in progress or complete): NEVER auto-transition to NAVIGATING
+            # and NEVER override user_paused. Keep monitoring sensor/passenger conditions.
+            prefix = "USER_PAUSING" if self.state == TrackingState.PAUSING else "USER_PAUSED"
             if not self.camera_ready:
                 self.reason_code = self.camera_readiness_reason or "CAMERA_NOT_READY"
             elif self.last_observation_mono_time > 0.0 and (current_time_sec - self.last_observation_mono_time) >= self.visibility_stop_sec:
-                self.reason_code = "USER_PAUSED_OBSERVATION_STALE"
+                self.reason_code = f"{prefix}_OBSERVATION_STALE"
             elif unseen_sec >= self.visibility_stop_sec:
-                self.reason_code = "USER_PAUSED_PASSENGER_UNSEEN"
+                self.reason_code = f"{prefix}_PASSENGER_UNSEEN"
             elif not self.locked_position_valid:
-                self.reason_code = "USER_PAUSED_POSITION_INVALID"
+                self.reason_code = f"{prefix}_POSITION_INVALID"
             elif not self.locked_depth_proven:
-                self.reason_code = "USER_PAUSED_DEPTH_INVALID"
+                self.reason_code = f"{prefix}_DEPTH_INVALID"
             else:
-                self.reason_code = "USER_PAUSED"
+                self.reason_code = prefix
 
         elif self.state == TrackingState.LOCKED_WAIT_DESTINATION:
             if not self.camera_ready:
@@ -483,9 +487,9 @@ class PassengerLockManager:
                         # Only auto-resume to NAVIGATING from automatic stop when NOT actively user-paused
                         self.state = TrackingState.NAVIGATING
                         self.reason_code = "PASSENGER_RETURNED_RESUMED"
-                    elif self.state == TrackingState.PAUSED:
-                        # Active user pause: stay strictly PAUSED even when passenger returns/recovers
-                        self.reason_code = "USER_PAUSED"
+                    elif self.state in (TrackingState.PAUSING, TrackingState.PAUSED):
+                        # Active user pause: stay strictly PAUSING/PAUSED even when passenger returns/recovers
+                        self.reason_code = "USER_PAUSING" if self.state == TrackingState.PAUSING else "USER_PAUSED"
                     elif self.state in (TrackingState.NAVIGATING, TrackingState.LOCKED_WAIT_DESTINATION):
                         self.reason_code = "LOCKED_TRACKING_ACTIVE"
                 else:
@@ -698,6 +702,10 @@ class PassengerLockManager:
             return False, "SESSION_ID_MISMATCH"
         if not mission_id or not goal_attempt_id:
             return False, "MISSING_GOAL_IDENTIFIERS"
+        if goal_attempt_id in self.paused_goal_attempt_ids:
+            return False, "STALE_PAUSED_GOAL_ATTEMPT_REJECTED"
+        if self.state == TrackingState.PAUSED and self.bound_mission_id and mission_id != self.bound_mission_id:
+            return False, "MISMATCHED_MISSION_ID"
         if self.unconfirmed_terminal:
             return False, "UNCONFIRMED_TERMINAL_BLOCK"
         if not self.camera_ready:
@@ -763,12 +771,34 @@ class PassengerLockManager:
             else:
                 return False, f"TERMINAL_INVALID_STATUS_{status}"
 
+        if not is_terminal and (nav_event == "ESCORT_PAUSING" or status == "PAUSING"):
+            if self.state in (TrackingState.ABORTING, TrackingState.FAULT, TrackingState.IDLE):
+                return False, f"PAUSING_REJECTED_IN_{self.state.value}"
+            m_id = status_payload.get("mission_id")
+            if self.bound_mission_id and m_id and m_id != self.bound_mission_id:
+                return False, "MISMATCHED_MISSION_ID"
+            if self.bound_goal_attempt_id:
+                self.paused_goal_attempt_ids.add(self.bound_goal_attempt_id)
+            if status_payload.get("goal_attempt_id"):
+                self.paused_goal_attempt_ids.add(status_payload.get("goal_attempt_id"))
+            self.user_paused = True
+            self.state = TrackingState.PAUSING
+            self.final_xy_reached = False
+            if m_id and not self.bound_mission_id:
+                self.bound_mission_id = m_id
+            self.reason_code = "USER_PAUSING"
+            return True, "USER_PAUSING"
+
         if not is_terminal and (nav_event == "ESCORT_PAUSED" or status == "PAUSED"):
             if self.state in (TrackingState.ABORTING, TrackingState.FAULT, TrackingState.IDLE):
                 return False, f"PAUSE_REJECTED_IN_{self.state.value}"
             m_id = status_payload.get("mission_id")
             if self.bound_mission_id and m_id and m_id != self.bound_mission_id:
                 return False, "MISMATCHED_MISSION_ID"
+            if self.bound_goal_attempt_id:
+                self.paused_goal_attempt_ids.add(self.bound_goal_attempt_id)
+            if status_payload.get("goal_attempt_id"):
+                self.paused_goal_attempt_ids.add(status_payload.get("goal_attempt_id"))
             self.user_paused = True
             self.state = TrackingState.PAUSED
             self.final_xy_reached = False

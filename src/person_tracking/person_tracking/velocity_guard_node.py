@@ -250,6 +250,7 @@ class VelocityGuardNode(Node):
             'gate_open': bool(self.guard.is_gate_open),
             'resume_ready': bool(resume_ready),
             'resume_block_reason': resume_block_reason,
+            'resume_dist_m': float(self.guard.limits.resume_dist),
             'compute_ms': round(compute_ms, 4),
             'predicted_max_offset': round(self.guard.last_predicted_max_offset, 3),
             'vx_out': round(float(vx), 3),

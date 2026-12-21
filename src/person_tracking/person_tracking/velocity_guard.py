@@ -459,7 +459,7 @@ class VelocityGuard:
         if self.latest_session_state:
             locked = bool(self.latest_session_state.get("locked", False))
             st = str(self.latest_session_state.get("state", "IDLE")).upper()
-            if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "PAUSED", "ABORTING", "LOCKED_WAIT_DESTINATION"):
+            if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "PAUSING", "PAUSED", "ABORTING", "LOCKED_WAIT_DESTINATION"):
                 self.latest_manual_cmd = None
                 return 0.0, 0.0, 0.0, "MANUAL_BLOCKED_BY_ESCORT_SESSION"
         lx = float(self.latest_manual_cmd["linear_x"])
@@ -517,13 +517,17 @@ class VelocityGuard:
             self.is_gate_open = False
             return False, "HEARTBEAT_STALE"
 
-        # 2. State & Lock check (must be NAVIGATING and locked == True)
+        # 2. State & Lock check (must be NAVIGATING, locked == True, and NOT user_paused)
         state = self.latest_session_state.get("state")
         locked = self.latest_session_state.get("locked", False)
         if not locked or state != "NAVIGATING":
             self.is_gate_open = False
             self.latest_cmd_vel = None
             return False, f"GATE_CLOSED_{state}"
+        if self.latest_session_state.get("user_paused") is True:
+            self.is_gate_open = False
+            self.latest_cmd_vel = None
+            return False, "GATE_CLOSED_USER_PAUSED"
 
         # 2b. Persistent camera readiness block ALWAYS applies (never bypassed by final_xy_reached)
         if not self.camera_ready:
