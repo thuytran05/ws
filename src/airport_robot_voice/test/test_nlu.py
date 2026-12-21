@@ -516,3 +516,90 @@ class TestUnifiedNluBusinessAndRegressions:
         # Xác nhận vẫn không có bộ từ vựng/IDF ASCII riêng
         assert not hasattr(engine, 'idf_ascii')
         assert engine.process("dua toi den quay thong tin")['intent'] == 'unknown'
+
+    def test_five_action_negations_and_affirmative_counterparts(self, engine):
+        # 6 câu kiểm tra trực tiếp từ rà soát phủ định trên 819d7e2
+        direct_cases = [
+            ("Đừng đổi sang cổng B2.", "negated_replace"),
+            ("Không đổi sang cổng B2.", "negated_replace"),
+            ("Đừng hủy chuyến.", "negated_cancel"),
+            ("Đừng tiếp tục.", "negated_resume"),
+            ("Không muốn đến cổng A3.", "negated_nav"),
+            ("Dừng dẫn tôi đến cổng A3.", "negated_nav"),
+        ]
+        for phrase, expected_intent in direct_cases:
+            r = engine.process(phrase)
+            assert r['action'] is None, f"Must not dispatch action for '{phrase}': {r}"
+            assert r['intent'] == expected_intent, f"Unexpected intent for '{phrase}': {r}"
+            assert r['is_valid_target'] is False
+            assert 'xác nhận' in r['text'].lower()
+
+        # Mở rộng kiểm tra phủ định cho đủ 5 hành động: cancel, replace, resume, pause, navigate
+        extended_negations = [
+            ("Không hủy chuyến", "negated_cancel"),
+            ("Không hủy nhiệm vụ", "negated_cancel"),
+            ("Đừng hủy", "negated_cancel"),
+            ("Chớ hủy chuyến", "negated_cancel"),
+            ("Không cần hủy chuyến", "negated_cancel"),
+            ("Không đổi điểm đến sang cổng A4", "negated_replace"),
+            ("Đừng chuyển sang cổng B2", "negated_replace"),
+            ("Chớ đổi sang cổng B2", "negated_replace"),
+            ("Thôi không đổi nữa", "negated_replace"),
+            ("Không đổi lộ trình", "negated_replace"),
+            ("Không cần đổi sang cổng B2", "negated_replace"),
+            ("Không tiếp tục", "negated_resume"),
+            ("Đừng đi tiếp", "negated_resume"),
+            ("Không đi tiếp", "negated_resume"),
+            ("Chớ đi tiếp", "negated_resume"),
+            ("Đừng tạm dừng", "negated_pause"),
+            ("Không tạm dừng", "negated_pause"),
+            ("Không cần dừng lại", "negated_pause"),
+            ("Đừng chờ tôi", "negated_pause"),
+            ("Không đợi nữa", "negated_pause"),
+            ("Không muốn đi cổng A3", "negated_nav"),
+            ("Không muốn tới nhà vệ sinh", "negated_nav"),
+            ("Không đến cổng B1", "negated_nav"),
+            ("Đừng tới cổng B1", "negated_nav"),
+            ("Không cần đến cổng A3", "negated_nav"),
+            ("Đừng về trạm sạc", "negated_nav"),
+            ("Không về trạm sạc", "negated_nav"),
+            ("Dừng dẫn đường", "negated_nav"),
+            ("Dừng đưa tôi đến cổng A3", "negated_nav"),
+        ]
+        for phrase, expected_intent in extended_negations:
+            r = engine.process(phrase)
+            assert r['action'] is None, f"Must not dispatch action for '{phrase}': {r}"
+            assert r['intent'] == expected_intent, f"Unexpected intent for '{phrase}': {r}"
+
+        # Đối chứng các câu khẳng định và câu chứa từ "không" hợp lệ (không bị chặn nhầm)
+        affirmative_cases = [
+            ("Không cần nữa", "cancel", None),
+            ("Không đi nữa", "cancel", None),
+            ("Thôi không đi nữa", "cancel", None),
+            ("Không cần dẫn nữa", "cancel", None),
+            ("Hủy chuyến", "cancel", None),
+            ("Hủy", "cancel", None),
+            ("Hủy nhiệm vụ", "cancel", None),
+            ("Đổi sang cổng B2", "replace", "gate_b2"),
+            ("Đổi điểm đến sang cổng A4", "replace", "gate_a4"),
+            ("Chuyển sang cổng B2", "replace", "gate_b2"),
+            ("Dừng lại", "pause", None),
+            ("Đứng lại", "pause", None),
+            ("Tạm dừng", "pause", None),
+            ("Chờ tôi", "pause", None),
+            ("Đi tiếp", "resume", None),
+            ("Tiếp tục", "resume", None),
+            ("Tiếp tục đi", "resume", None),
+            ("Dẫn tôi đến cổng A3", "navigate", "gate_a3"),
+            ("Cho tôi đến cổng B1", "navigate", "gate_b1"),
+            ("Về trạm sạc", "navigate", "home"),
+            ("Có wifi không", None, None),
+            ("Có chỗ sạc điện thoại không", None, None),
+            ("Sân bay có đóng cửa không", None, None),
+            ("Có chỗ nào bán đồ ăn không", "navigate", "food_court"),
+        ]
+        for phrase, expected_action, expected_target in affirmative_cases:
+            r = engine.process(phrase)
+            assert r['action'] == expected_action, f"Regression on '{phrase}': {r}"
+            if expected_target is not None:
+                assert r['target'] == expected_target, f"Wrong target on '{phrase}': {r}"

@@ -396,45 +396,81 @@ class NluEngine:
     # Kiểm tra phủ định
     # ------------------------------------------------------------------
     def check_negation(self, raw: str):
-        """Phân biệt phủ định trên chuỗi chuẩn hóa chỉ bỏ dấu thanh:
-        - Cancel: 'không cần nữa', 'không đi nữa', 'thôi không đi', 'hủy chuyến' -> True, 'cancel'
-        - Negated pause: 'không dừng lại', 'đừng dừng', 'chớ dừng lại' -> True, 'negated_pause'
-        - Negated navigate: 'đừng dẫn', 'không dẫn', 'chớ dẫn', 'đừng đưa', 'không đi cổng a1' -> True, 'negated_nav'
+        """Phân biệt phủ định trên chuỗi chuẩn hóa chỉ bỏ dấu thanh cho cả 5 nhóm hành động
+        (cancel, replace, resume, pause, navigate):
+        - Negated cancel: 'đừng hủy chuyến', 'không hủy chuyến', 'đừng hủy' -> True, 'negated_cancel'
+        - Negated replace: 'đừng đổi sang...', 'không đổi sang...', 'thôi không đổi nữa' -> True, 'negated_replace'
+        - Negated resume: 'đừng tiếp tục', 'không tiếp tục', 'đừng đi tiếp' -> True, 'negated_resume'
+        - Negated pause: 'không dừng lại', 'đừng dừng', 'đừng tạm dừng' -> True, 'negated_pause'
+        - Cancel hợp lệ: 'không cần nữa', 'không đi nữa', 'thôi không đi', 'hủy chuyến' -> True, 'cancel'
+        - Negated navigate / dừng dẫn: 'đừng dẫn...', 'không muốn đến...', 'dừng dẫn tôi đến...' -> True, 'negated_nav'
 
-        Lưu ý chuẩn hóa:
-        - 'đừng' -> 'đưng' tách biệt hoàn toàn với 'dừng' -> 'dưng'.
-        - 'cho' -> 'cho' tách biệt hoàn toàn với 'chớ'/'chờ' -> 'chơ'.
-        - 'chớ' và 'chờ' trùng thành 'chơ': khi ghép trực tiếp với động từ dẫn đường/dừng
-          (VD 'chơ dân', 'chơ dưng lai'), hệ thống ưu tiên xử lý thận trọng như phủ định
-          để không tự phát lệnh ngoài ý muốn.
+        Nguyên tắc an toàn:
+        - Không chặn máy móc mọi câu chứa 'không' (VD 'không cần nữa' vẫn hủy chuyến, câu hỏi '... không?' vẫn giữ nguyên).
+        - Phủ định lệnh hủy/đổi/tiếp tục/tạm dừng được xét trước lệnh hủy để 'đừng hủy chuyến' không kích hoạt hủy.
+        - Giữ 'dưng' tách khỏi 'đưng' ở vị trí từ phủ định; giữ 'cho' tách khỏi 'chơ'.
+        - 'chớ' và 'chờ' trùng thành 'chơ': khi ghép trực tiếp với động từ hành động, ưu tiên chặn và yêu cầu xác nhận.
         """
         norm = clean(raw)
+        neg_prefix = r'(?:kh[ôo]ng(?:\s+(?:mu[ôo]n|c[âa]n|n[êe]n))?|đ[ưu]ng|dung|chơ)'
 
-        # Lệnh hủy (Cancel) — cho phép dung sai thiếu dấu chữ cái phụ (VD Faster-Whisper thiếu dấu)
-        # để lệnh hủy không bị bỏ sót hoặc hiểu ngược; không khôi phục bộ từ vựng/IDF ASCII riêng.
+        # 1. Phủ định hủy chuyến (phải kiểm tra trước nhánh cancel để 'đừng hủy chuyến' không thành cancel!)
         if re.search(
-            r'\b(kh[ôo]ng\s+c[âa]n\s+n[ưu]a|kh[ôo]ng\s+[đd]i\s+n[ưu]a|th[ôo]i\s+kh[ôo]ng\s+[đd]i|'
-            r'huy\s+chuy[êe]n|huy\s+nhi[êe]m\s+vu|kh[ôo]ng\s+c[âa]n\s+d[âa]n|kh[ôo]ng\s+c[âa]n)\b',
+            rf'\b{neg_prefix}\s+huy(?:\s+(?:chuy[êe]n|nhi[êe]m\s+vu|[đd]i))?\b',
             norm,
         ):
-            return True, 'cancel'
+            return True, 'negated_cancel'
 
-        # Phủ định dừng lại (Không được biến thành pause kể cả khi thiếu dấu như 'khong dung lai'!)
-        # Giữ 'dưng' tách khỏi 'đưng' ở vị trí từ phủ định; giữ 'chơ' tách khỏi 'cho'.
+        # 2. Phủ định đổi đích (phải kiểm tra trước nhánh cancel để 'thôi không đổi nữa' / 'không cần đổi...' không thành cancel!)
         if re.search(
-            r'\b(kh[ôo]ng|đ[ưu]ng|dung|chơ)\s+(d[ưu]ng(?:\s+lai)?|đ[ưu]ng\s+lai|pause|chơ)\b',
+            rf'\b{neg_prefix}\s+(?:'
+            r'[đd][ôo]i(?:\s+(?:sang|[đd]i[êe]m\s+[đd][êe]n|[đd]ich|h(?:ươ|uơ|ưo|uo)ng|l[ôo]\s+trinh|n[ưu]a))?|'
+            r'chuy[êe]n\s+(?:sang|h(?:ươ|uơ|ưo|uo)ng)|'
+            r'thay\s+[đd][ôo]i(?:\s+(?:[đd]i[êe]m\s+[đd][êe]n|[đd]ich|l[ôo]\s+trinh))?'
+            r')\b',
+            norm,
+        ):
+            return True, 'negated_replace'
+
+        # 3. Phủ định tiếp tục di chuyển
+        if re.search(
+            rf'\b{neg_prefix}\s+(?:ti[êe]p\s+tuc|[đd]i\s+ti[êe]p)\b',
+            norm,
+        ):
+            return True, 'negated_resume'
+
+        # 4. Phủ định dừng lại / tạm dừng (Không được biến thành pause kể cả khi thiếu dấu như 'khong dung lai'!)
+        if re.search(
+            rf'\b{neg_prefix}\s+(?:d[ưu]ng(?:\s+lai)?|đ[ưu]ng\s+lai|tam\s+d[ưu]ng|pause|chơ|đơi)\b',
             norm,
         ):
             return True, 'negated_pause'
 
-        # Phủ định dẫn đường (Không được biến thành navigate kể cả khi thiếu dấu một phần/toàn phần)
+        # 5. Lệnh hủy chuyến hợp lệ (Cancel) — không nuốt cụm 'không cần đến/tới/về...'
         if re.search(
-            r'\b(đ[ưu]ng|dung|kh[ôo]ng|chơ)\s+(d[âa]n|[đd][ưu]a|chi\s+[đd](?:ươ|uơ|ưo|uo)ng|'
-            r'[đd]i\s+t[ơo]i|[đd]i\s+[đd][êe]n|[đd]i\s+theo)\b',
+            r'\b(kh[ôo]ng\s+c[âa]n\s+n[ưu]a|kh[ôo]ng\s+[đd]i\s+n[ưu]a|th[ôo]i\s+kh[ôo]ng\s+[đd]i|'
+            r'huy\s+chuy[êe]n|huy\s+nhi[êe]m\s+vu|kh[ôo]ng\s+c[âa]n\s+d[âa]n|'
+            r'kh[ôo]ng\s+c[âa]n(?!\s+(?:[đd][êe]n|t[ơo]i|v[êe])))\b',
+            norm,
+        ):
+            return True, 'cancel'
+
+        # 6. Phủ định dẫn đường hoặc yêu cầu dừng/ngừng dẫn đường ('dừng dẫn tôi đến cổng A3')
+        if re.search(
+            rf'\b{neg_prefix}\s+(?:'
+            r'd[âa]n|[đd][ưu]a|chi\s+[đd](?:ươ|uơ|ưo|uo)ng|'
+            r'[đd]i\s+t[ơo]i|[đd]i\s+[đd][êe]n|[đd]i\s+theo|[đd]i\s+v[êe]|'
+            r'[đd][êe]n|t[ơo]i|v[êe]\s+(?:tram|ch[ôo]\s+cu|vi\s+tri\s+sac)'
+            r')\b',
             norm,
         ):
             return True, 'negated_nav'
-        if re.search(r'\bkh[ôo]ng\s+[đd]i\b', norm):
+        if re.search(r'\bkh[ôo]ng(?:\s+mu[ôo]n)?\s+[đd]i\b', norm):
+            return True, 'negated_nav'
+        if re.search(
+            r'\b(?:d[ưu]ng|ng[ưu]ng|th[ôo]i)\s+(?:d[âa]n|[đd][ưu]a|chi\s+[đd](?:ươ|uơ|ưo|uo)ng)\b',
+            norm,
+        ):
             return True, 'negated_nav'
 
         return False, None
@@ -465,10 +501,49 @@ class NluEngine:
                     'slots': slots,
                     'is_valid_target': False
                 }
+            elif neg_type == 'negated_cancel':
+                return {
+                    'raw': raw,
+                    'text': 'Tôi chưa hủy chuyến đi. Bạn vui lòng xác nhận lại yêu cầu của mình.',
+                    'intent': 'negated_cancel',
+                    'score': 95.0,
+                    'action': None,
+                    'target': None,
+                    'category': None,
+                    'selection_policy': None,
+                    'slots': slots,
+                    'is_valid_target': False
+                }
+            elif neg_type == 'negated_replace':
+                return {
+                    'raw': raw,
+                    'text': 'Tôi chưa đổi điểm đến. Bạn vui lòng xác nhận lại điểm đến mong muốn.',
+                    'intent': 'negated_replace',
+                    'score': 95.0,
+                    'action': None,
+                    'target': None,
+                    'category': None,
+                    'selection_policy': None,
+                    'slots': slots,
+                    'is_valid_target': False
+                }
+            elif neg_type == 'negated_resume':
+                return {
+                    'raw': raw,
+                    'text': 'Tôi chưa tiếp tục di chuyển. Bạn vui lòng xác nhận lại yêu cầu của mình.',
+                    'intent': 'negated_resume',
+                    'score': 95.0,
+                    'action': None,
+                    'target': None,
+                    'category': None,
+                    'selection_policy': None,
+                    'slots': slots,
+                    'is_valid_target': False
+                }
             elif neg_type == 'negated_pause':
                 return {
                     'raw': raw,
-                    'text': 'Tôi tiếp tục di chuyển và không dừng lại.',
+                    'text': 'Tôi chưa tạm dừng. Bạn vui lòng xác nhận lại yêu cầu của mình.',
                     'intent': 'negated_pause',
                     'score': 90.0,
                     'action': None,
@@ -481,7 +556,7 @@ class NluEngine:
             elif neg_type == 'negated_nav':
                 return {
                     'raw': raw,
-                    'text': 'Tôi đã ghi nhận bạn không muốn dẫn đường lúc này.',
+                    'text': 'Tôi chưa thực hiện dẫn đường mới. Bạn vui lòng xác nhận lại yêu cầu của mình.',
                     'intent': 'negated_nav',
                     'score': 95.0,
                     'action': None,
