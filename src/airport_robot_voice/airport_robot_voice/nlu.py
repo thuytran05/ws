@@ -410,28 +410,31 @@ class NluEngine:
         """
         norm = clean(raw)
 
-        # Lệnh hủy (Cancel)
+        # Lệnh hủy (Cancel) — cho phép dung sai thiếu dấu chữ cái phụ (VD Faster-Whisper thiếu dấu)
+        # để lệnh hủy không bị bỏ sót hoặc hiểu ngược; không khôi phục bộ từ vựng/IDF ASCII riêng.
         if re.search(
-            r'\b(không\s+cân\s+nưa|không\s+đi\s+nưa|thôi\s+không\s+đi|'
-            r'huy\s+chuyên|huy\s+nhiêm\s+vu|không\s+cân\s+dân|không\s+cân)\b',
+            r'\b(kh[ôo]ng\s+c[âa]n\s+n[ưu]a|kh[ôo]ng\s+[đd]i\s+n[ưu]a|th[ôo]i\s+kh[ôo]ng\s+[đd]i|'
+            r'huy\s+chuy[êe]n|huy\s+nhi[êe]m\s+vu|kh[ôo]ng\s+c[âa]n\s+d[âa]n|kh[ôo]ng\s+c[âa]n)\b',
             norm,
         ):
             return True, 'cancel'
 
-        # Phủ định dừng lại (Không được pause!)
+        # Phủ định dừng lại (Không được biến thành pause kể cả khi thiếu dấu như 'khong dung lai'!)
+        # Giữ 'dưng' tách khỏi 'đưng' ở vị trí từ phủ định; giữ 'chơ' tách khỏi 'cho'.
         if re.search(
-            r'\b(không|đưng|chơ)\s+(dưng|dưng\s+lai|đưng\s+lai|pause|chơ)\b',
+            r'\b(kh[ôo]ng|đ[ưu]ng|dung|chơ)\s+(d[ưu]ng(?:\s+lai)?|đ[ưu]ng\s+lai|pause|chơ)\b',
             norm,
         ):
             return True, 'negated_pause'
 
-        # Phủ định dẫn đường
+        # Phủ định dẫn đường (Không được biến thành navigate kể cả khi thiếu dấu một phần/toàn phần)
         if re.search(
-            r'\b(đưng|không|chơ)\s+(dân|đưa|chi\s+đương|đi\s+tới|đi\s+đên|đi\s+theo)\b',
+            r'\b(đ[ưu]ng|dung|kh[ôo]ng|chơ)\s+(d[âa]n|[đd][ưu]a|chi\s+[đd](?:ươ|uơ|ưo|uo)ng|'
+            r'[đd]i\s+t[ơo]i|[đd]i\s+[đd][êe]n|[đd]i\s+theo)\b',
             norm,
         ):
             return True, 'negated_nav'
-        if re.search(r'\bkhông\s+đi\b', norm):
+        if re.search(r'\bkh[ôo]ng\s+[đd]i\b', norm):
             return True, 'negated_nav'
 
         return False, None
@@ -561,11 +564,14 @@ class NluEngine:
                 'is_valid_target': False
             }
 
-        # Phát hiện tiền tố đổi đích (replace prefix) trên chuỗi chuẩn hóa thống nhất
+        # Phát hiện tiền tố đổi đích (replace prefix) trên chuỗi chuẩn hóa thống nhất,
+        # cho phép dung sai thiếu dấu chữ cái phụ trong cụm nhiều từ (VD 'doi sang', 'chuyen sang')
+        # để yêu cầu đổi đích không bị giáng thành lệnh navigate thường khi nhận dạng thiếu dấu.
         norm = clean(raw)
         is_replace_prefix = bool(re.search(
-            r'\b(đôi\s+sang|đôi\s+điêm\s+đên|chuyên\s+sang|đôi\s+đich|'
-            r'đôi\s+hương|đôi\s+lô\s+trinh|thay\s+đôi\s+điêm\s+đên)\b',
+            r'\b([đd][ôo]i\s+sang|[đd][ôo]i\s+[đd]i[êe]m\s+[đd][êe]n|chuy[êe]n\s+sang|'
+            r'[đd][ôo]i\s+[đd]ich|[đd][ôo]i\s+h(?:ươ|uơ|ưo|uo)ng|[đd][ôo]i\s+l[ôo]\s+trinh|'
+            r'thay\s+[đd][ôo]i\s+[đd]i[êe]m\s+[đd][êe]n)\b',
             norm,
         ))
         if is_replace_prefix and action == 'navigate':

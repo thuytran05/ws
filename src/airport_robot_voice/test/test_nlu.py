@@ -467,3 +467,52 @@ class TestUnifiedNluBusinessAndRegressions:
         r_a3_real = real_engine.process("Dẫn tôi đến cổng A3")
         assert r_a3_real['intent'] == 'place_not_found'
         assert r_a3_real['action'] is None
+
+    def test_missing_diacritics_negation_and_replace_regressions(self, engine):
+        # Hồi quy 1: 'khong dung lai' và biến thể thiếu dấu từ Faster-Whisper không được thành pause
+        for phrase in [
+            "khong dung lai",
+            "khong dừng lại",
+            "không dung lại",
+            "dung dung lai",
+        ]:
+            r = engine.process(phrase)
+            assert r['intent'] == 'negated_pause', f"Expected negated_pause for '{phrase}', got {r}"
+            assert r['action'] is None
+
+        # Phủ định dẫn đường thiếu dấu và 'đừng đi tới' không được biến thành navigate
+        for phrase in [
+            "khong dẫn tôi đến cổng B1",
+            "đừng dan tôi đến cổng B1",
+            "dung dan toi den cong b1",
+            "Đừng đi tới cổng B1",
+            "khong di cong b1",
+        ]:
+            r = engine.process(phrase)
+            assert r['intent'] == 'negated_nav', f"Expected negated_nav for '{phrase}', got {r}"
+            assert r['action'] is None
+
+        # Lệnh hủy thiếu dấu không bị bỏ sót
+        for phrase in ["khong can nua", "huy chuyen", "khong đi nữa"]:
+            r = engine.process(phrase)
+            assert r['action'] == 'cancel', f"Expected cancel for '{phrase}', got {r}"
+
+        # Bảo toàn câu khẳng định 'Cho đi tới...' / 'Dừng lại' không bị chặn nhầm bởi phủ định
+        assert engine.process("Dừng lại")['action'] == 'pause'
+        assert engine.process("Cho tôi đến cổng B1")['action'] == 'navigate'
+
+        # Hồi quy 2: 'doi sang cong b2' và biến thể thiếu dấu không bị giáng từ replace thành navigate
+        for phrase in [
+            "doi sang cong b2",
+            "doi sang cổng B2",
+            "chuyen sang cổng B2",
+            "đổi diem den sang cổng B2",
+        ]:
+            r = engine.process(phrase)
+            assert r['action'] == 'replace', f"Expected replace for '{phrase}', got {r}"
+            assert r['intent'] == 'replace_target'
+            assert r['target'] == 'gate_b2'
+
+        # Xác nhận vẫn không có bộ từ vựng/IDF ASCII riêng
+        assert not hasattr(engine, 'idf_ascii')
+        assert engine.process("dua toi den quay thong tin")['intent'] == 'unknown'
