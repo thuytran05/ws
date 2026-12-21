@@ -6,14 +6,25 @@ venv_yolo/
 venv*/
 .venv*/
 
-# Python cache
+# Python cache & pytest
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
 
-# ROS 2
+# ROS 2 overlays
 build/
 install/
 log/
+build_tracking/
+install_tracking/
+log_tracking/
+
+# Runtime sockets & temporary files
+.voice-audio/
+*.tmp
+*.swp
+*~
 
 # IDE
 .idea/

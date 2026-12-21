@@ -8,7 +8,16 @@ import os
 import unicodedata
 import pytest
 
-from airport_robot_voice.nlu import NluEngine
+from airport_robot_voice import nlu as nlu_module
+from airport_robot_voice.nlu import (
+    NluEngine,
+    clean,
+    content_words,
+    expand_spoken_codes,
+    normalize,
+    strip_tones,
+    tokenize,
+)
 
 
 @pytest.fixture(scope="module")
@@ -225,3 +234,236 @@ class TestNluReplaceDestination:
         r = engine.process("đổi sang")
         assert r['intent'] == 'missing_destination'
         assert r['action'] is None
+
+    def test_all_seven_replace_prefixes(self, engine):
+        phrases = [
+            "đổi sang cổng B2",
+            "đổi điểm đến sang cổng A4",
+            "chuyển sang cổng B2",
+            "đổi đích sang cổng A4",
+            "đổi hướng sang cổng A4",
+            "đổi lộ trình sang cổng A4",
+            "thay đổi điểm đến sang cổng A4",
+        ]
+        for phrase in phrases:
+            r = engine.process(phrase)
+            assert r['action'] == 'replace', f"Expected replace for '{phrase}', got {r}"
+            assert r['intent'] == 'replace_target'
+            assert r['is_valid_target'] is True
+
+
+class TestUnifiedNormalizationAndNoAsciiPath:
+    def test_required_normalization_examples(self):
+        cases = [
+            ("Dẫn tôi đến cổng A3!", "dân tôi đên công a3"),
+            ("Đừng dẫn tôi", "đưng dân tôi"),
+            ("Dừng lại", "dưng lai"),
+            ("Cổng bê một", "công bê môt"),
+            ("Đổi sang cổng B2", "đôi sang công b2"),
+        ]
+        for raw, expected in cases:
+            assert clean(raw) == expected
+            assert clean(unicodedata.normalize('NFD', raw)) == expected
+
+    def test_unicode_nfc_nfd_case_punctuation_whitespace(self):
+        raw_nfc = "  DẪN   tôi, đến — cổng_A3?!  "
+        raw_nfd = unicodedata.normalize('NFD', raw_nfc)
+        assert clean(raw_nfc) == "dân tôi đên công a3"
+        assert clean(raw_nfd) == "dân tôi đên công a3"
+        assert normalize("  Xin   Chào!!!  ") == "xin chào"
+
+    def test_all_five_tones_stripped_and_seven_vietnamese_letters_preserved(self):
+        groups = {
+            'a': 'aàáảãạAÀÁẢÃẠ',
+            'ă': 'ăằắẳẵặĂẰẮẲẴẶ',
+            'â': 'âầấẩẫậÂẦẤẨẪẬ',
+            'e': 'eèéẻẽẹEÈÉẺẼẸ',
+            'ê': 'êềếểễệÊỀẾỂỄỆ',
+            'i': 'iìíỉĩịIÌÍỈĨỊ',
+            'o': 'oòóỏõọOÒÓỎÕỌ',
+            'ô': 'ôồốổỗộÔỒỐỔỖỘ',
+            'ơ': 'ơờớởỡợƠỜỚỞỠỢ',
+            'u': 'uùúủũụUÙÚỦŨỤ',
+            'ư': 'ưừứửữựƯỪỨỬỮỰ',
+            'y': 'yỳýỷỹỵYỲÝỶỸỴ',
+            'đ': 'đĐ',
+        }
+        for expected, chars in groups.items():
+            for ch in chars:
+                assert strip_tones(ch.lower()) == expected
+                assert clean(ch) == expected
+                assert clean(unicodedata.normalize('NFD', ch)) == expected
+
+    def test_empty_punctuation_and_stopwords_only(self, engine):
+        assert clean("") == ""
+        assert clean("   \t\n  ") == ""
+        assert clean("!!! ... ??? --- ___") == ""
+        assert engine.process("") is None
+        assert engine.process("   ") is None
+
+        r_punct = engine.process("!!! ... ???")
+        assert r_punct['intent'] == 'unknown'
+        assert r_punct['action'] is None
+        assert r_punct['score'] < engine.threshold
+
+        # Câu chỉ chứa stopwords -> content_words rỗng -> điểm 0 < ngưỡng -> unknown
+        assert content_words("tôi muốn đến với bạn") == []
+        r_stop = engine.process("tôi muốn đến với bạn")
+        assert r_stop['intent'] == 'unknown'
+        assert r_stop['action'] is None
+        assert r_stop['score'] == 0.0
+
+    def test_ascii_only_symbols_and_caches_removed(self, engine):
+        removed_module_symbols = [
+            'strip_all',
+            'clean_ascii',
+            'is_accented',
+            'STOPWORDS_ASCII',
+            'tokenize_ascii',
+            'content_words_ascii',
+        ]
+        for sym in removed_module_symbols:
+            assert not hasattr(nlu_module, sym), f"Removed symbol still present: {sym}"
+
+        assert not hasattr(engine, 'idf_ascii')
+        for it in engine.cfg['intents']:
+            assert '_vocab_ascii' not in it
+            assert '_boost_ascii' not in it
+            assert '_vocab' in it
+            assert '_boost_norm' in it
+
+    def test_partial_accented_and_unaccented_without_dedicated_ascii_mode(self, engine):
+        # Câu có dấu không đầy đủ vẫn nhận diện được bằng quy tắc chung
+        r_partial = engine.process("dẫn tôi den cổng A3")
+        assert r_partial['action'] == 'navigate'
+        assert r_partial['target'] == 'gate_a3'
+        assert r_partial['raw'] == "dẫn tôi den cổng A3"
+
+        # Câu không dấu không còn bảng từ vựng ASCII riêng: không đủ từ khóa -> unknown
+        r_unaccented = engine.process("dua toi den quay thong tin")
+        assert r_unaccented['intent'] == 'unknown'
+        assert r_unaccented['action'] is None
+
+
+class TestUnifiedNluBusinessAndRegressions:
+    def test_all_required_business_utterances_sim(self, engine):
+        # Kiểm tra đầy đủ 17 câu yêu cầu cốt lõi trên danh mục mô phỏng
+        assert engine.process("Dẫn tôi đến cổng A3")['target'] == 'gate_a3'
+        assert engine.process("Dẫn tôi đến cổng bê một")['target'] == 'gate_b1'
+        r_where = engine.process("Cổng A3 ở đâu?")
+        assert r_where['action'] == 'navigate' and r_where['target'] == 'gate_a3'
+
+        r_neg_b1 = engine.process("Đừng dẫn tôi đến cổng B1")
+        assert r_neg_b1['intent'] == 'negated_nav' and r_neg_b1['action'] is None
+
+        assert engine.process("Dừng lại")['action'] == 'pause'
+
+        r_neg_pause = engine.process("Không dừng lại")
+        assert r_neg_pause['intent'] == 'negated_pause' and r_neg_pause['action'] is None
+
+        assert engine.process("Không cần nữa")['action'] == 'cancel'
+
+        r_cho = engine.process("Cho tôi đến cổng B1")
+        assert r_cho['action'] == 'navigate' and r_cho['target'] == 'gate_b1'
+
+        assert engine.process("Chờ tôi")['action'] == 'pause'
+
+        r_cho_neg = engine.process("Chớ dẫn tôi đến cổng B1")
+        assert r_cho_neg['intent'] == 'negated_nav' and r_cho_neg['action'] is None
+
+        r_ambig = engine.process("Dẫn tôi đến cổng A3 hoặc A4")
+        assert r_ambig['intent'] == 'ambiguous_target' and r_ambig['action'] is None
+
+        r_miss = engine.process("Dẫn tôi đến")
+        assert r_miss['intent'] == 'missing_destination' and r_miss['action'] is None
+
+        r_not_found = engine.process("Dẫn tôi đến cổng A99")
+        assert r_not_found['intent'] == 'place_not_found' and r_not_found['action'] is None
+
+        r_rep_a4 = engine.process("Đổi điểm đến sang cổng A4")
+        assert r_rep_a4['action'] == 'replace' and r_rep_a4['target'] == 'gate_a4'
+
+        r_rep_b2 = engine.process("Đổi sang cổng B2")
+        assert r_rep_b2['action'] == 'replace' and r_rep_b2['target'] == 'gate_b2'
+
+        r_toilet = engine.process("Dẫn tôi đến nhà vệ sinh")
+        assert r_toilet['action'] == 'navigate' and r_toilet['category'] == 'toilet'
+
+        assert engine.process("Hủy chuyến")['action'] == 'cancel'
+
+    def test_dung_vs_dung_and_cho_tone_collisions(self, engine):
+        # "đừng" -> "đưng" khác "dừng" -> "dưng"
+        assert clean("đừng") == "đưng"
+        assert clean("dừng") == "dưng"
+        assert engine.process("Đừng dừng lại")['intent'] == 'negated_pause'
+        assert engine.process("Dừng lại")['action'] == 'pause'
+
+        # "cho" khác "chớ"/"chờ" ("chơ")
+        assert clean("cho") == "cho"
+        assert clean("chớ") == "chơ"
+        assert clean("chờ") == "chơ"
+        assert engine.process("Cho tôi đến cổng B1")['action'] == 'navigate'
+        assert engine.process("Chờ tôi")['action'] == 'pause'
+        assert engine.process("Chờ đã")['action'] == 'pause'
+
+        # Trường hợp trùng sau khi bỏ dấu thanh ("chớ"/"chờ" -> "chơ"): xử lý thận trọng, không phát lệnh điều hướng/pause
+        r_cho_dan = engine.process("Chờ dẫn tôi đến cổng B1")
+        assert r_cho_dan['intent'] == 'negated_nav' and r_cho_dan['action'] is None
+        r_cho_dung = engine.process("Chớ dừng lại")
+        assert r_cho_dung['intent'] == 'negated_pause' and r_cho_dung['action'] is None
+        r_cho_dung2 = engine.process("Chờ dừng lại")
+        assert r_cho_dung2['intent'] == 'negated_pause' and r_cho_dung2['action'] is None
+
+    def test_spoken_code_expansion_does_not_corrupt_regular_words(self, engine):
+        # "từ" không bị biến thành "4", "để" không bị biến thành "d", "bay" không bị biến thành "7", "không" không bị biến thành "0"
+        assert expand_spoken_codes("Từ cổng B1 đến quầy thông tin") == "tư công b1 đên quây thông tin"
+        assert expand_spoken_codes("Để tôi suy nghĩ một chút") == "đê tôi suy nghi môt chut"
+        assert expand_spoken_codes("Cổng máy bay ở đâu") == "công may bay ơ đâu"
+        assert expand_spoken_codes("À không cần nữa") == "a không cân nưa"
+        assert expand_spoken_codes("Tôi muốn đi từ đây đến cổng A3") == "tôi muôn đi tư đây đên công a3"
+
+        # Câu bình thường không bị trích xuất nhầm thành mã cổng giả
+        assert engine.extract_all_targets("Để tôi suy nghĩ một chút") == []
+        assert engine.extract_all_targets("Cổng máy bay ở đâu") == []
+        r_from = engine.process("Tôi muốn đi từ đây đến cổng A3")
+        assert r_from['action'] == 'navigate' and r_from['target'] == 'gate_a3'
+
+    def test_repeated_same_target_and_specific_with_category(self, engine):
+        # Một đích lặp lại nhiều lần không được báo ambiguous
+        r_rep = engine.process("Dẫn tôi đến cổng A3 nhé, cổng A3")
+        assert r_rep['action'] == 'navigate'
+        assert r_rep['target'] == 'gate_a3'
+        assert r_rep['intent'] != 'ambiguous_target'
+
+        # Địa điểm cụ thể xuất hiện cùng danh mục cha -> ưu tiên điểm cụ thể
+        r_spec = engine.process("Dẫn tôi đến nhà vệ sinh, cụ thể là nhà vệ sinh sảnh A")
+        assert r_spec['action'] == 'navigate'
+        assert r_spec['target'] == 'toilet_1'
+        assert r_spec['intent'] != 'ambiguous_target'
+
+    def test_raw_text_preserved_and_a3_score_consistency(self, engine):
+        raw = "  Dẫn tôi đến cổng A3!  "
+        r = engine.process(raw)
+        assert r['raw'] == "Dẫn tôi đến cổng A3!"
+        assert r['intent'] == 'guide_me'
+        assert r['score'] == pytest.approx(115.0)
+        assert content_words(raw) == ['dân', 'công', 'a3']
+
+    def test_real_catalog_22_10_c7_isolated(self):
+        cur_dir = os.path.dirname(os.path.abspath(__file__))
+        cfg_dir = os.path.join(os.path.dirname(cur_dir), 'config')
+        real_engine = NluEngine(
+            os.path.join(cfg_dir, 'intents.json'),
+            os.path.join(cfg_dir, 'places.json'),
+        )
+        # Các điểm có trên 22_10_c7
+        assert real_engine.process("Dẫn tôi đến cổng bê một")['target'] == 'gate_b1'
+        assert real_engine.process("Đổi sang cổng B2")['action'] == 'replace'
+        assert real_engine.process("Đổi sang cổng B2")['target'] == 'gate_b2'
+        assert real_engine.process("Dẫn tôi đến quầy thông tin")['target'] == 'info_desk'
+        assert real_engine.process("Dẫn tôi đến quầy làm thủ tục")['target'] == 'checkin'
+        assert real_engine.process("Dẫn tôi đến nhà vệ sinh")['target'] == 'toilet_1'
+        # Điểm chỉ có trên mô phỏng không được trộn vào 22_10_c7
+        r_a3_real = real_engine.process("Dẫn tôi đến cổng A3")
+        assert r_a3_real['intent'] == 'place_not_found'
+        assert r_a3_real['action'] is None

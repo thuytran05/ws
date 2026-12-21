@@ -400,3 +400,191 @@ Qua kiểm tra độc lập trên commit `1cb6b4c`, đã tái hiện **10/10 ca 
   - `src/airport_robot_voice/test/`: **137 passed, 0 failed, 0 skipped** (`66.09s`).
   - **Tổng cộng toàn workspace (`ws`):** **328 passed, 0 failed, 0 skipped**.
 - **Kiểm thử phần cứng thật (camera Astra thật, robot thật):** **`NOT RUN`**.
+
+---
+
+## 15. Thống nhất chuẩn hóa văn bản tiếng Việt trong NLU & Dọn dẹp Repository (nền commit `2dc6f88`) (`CONFIRMED`)
+
+### 15.1. Commit nền trước khi chỉnh sửa
+
+- **Repository:** `/home/thuytran/ws` (`thuytran05/ws`), nhánh `master`.
+- **Commit nền (`HEAD`):** `2dc6f881908fe26702d05e931d0ffe94cc8637cc` (`dọn 1 số file rác`).
+- **Working tree ban đầu:** sạch đối với file đang tracked; chỉ có thư mục untracked sẵn có `src/sllidar_ros2/` (driver LiDAR A1).
+- **Phát hiện quan trọng trên nền `2dc6f88`:** commit `2dc6f88` đã xóa hai tệp rỗng bắt buộc của ROS 2 `ament_index` (`src/airport_robot_voice/resource/airport_robot_voice` và `src/person_tracking/resource/person_tracking`) cùng `src/person_tracking/fixtures/synthetic_video.mp4`, khiến `get_package_share_directory("airport_robot_voice")` lỗi `PackageNotFoundError` ở `test_places_admin_crud_full_lifecycle` và làm `test_video_file_source_adapter` bị `SKIP`.
+
+### 15.2. Danh sách các file đã sửa / khôi phục / xóa
+
+- **Sửa mã nguồn & test:**
+  - `src/airport_robot_voice/airport_robot_voice/nlu.py`: thống nhất chuẩn hóa chỉ bỏ 5 dấu thanh, loại bỏ hoàn toàn nhánh ASCII riêng, đồng bộ trích xuất địa điểm theo ngữ cảnh, phủ định và tiền tố đổi đích.
+  - `src/airport_robot_voice/test/test_nlu.py`: bổ sung 13 ca unit/regression test mới phủ đủ Unicode NFC/NFD, 5 dấu thanh, bảo toàn 7 chữ cái tiếng Việt, không còn ký hiệu ASCII cũ, 17 câu nghiệp vụ cốt lõi, chống biến dạng từ trong `expand_spoken_codes`, tách biệt danh mục `22_10_c7` và va chạm `chờ`/`chớ`.
+  - `src/person_tracking/test/test_report_design_redesign.py`: cập nhật kỳ vọng trong `test_case28_vietnamese_voice_nlu_real_catalog_22_10_c7` cho phù hợp với thiết kế bỏ bộ từ vựng ASCII riêng (kiểm tra cả câu bỏ dấu thanh giữ chữ tiếng Việt và câu hoàn toàn không dấu).
+  - `.gitignore`: bổ sung `.pytest_cache/`, `*.pyo`, `build_tracking/`, `install_tracking/`, `log_tracking/`, `.voice-audio/`, `*.tmp`, `*.swp`, `*~`.
+  - `src/.agent/person_tracking/REPORT_DESIGN_INTEGRATION.md`: bổ sung báo cáo Mục 15.
+- **Khôi phục tệp ROS 2 `ament_index` marker bắt buộc (0 byte) để build & tra cứu package thành công:**
+  - `src/airport_robot_voice/resource/airport_robot_voice`
+  - `src/person_tracking/resource/person_tracking`
+- **Xóa tệp backup thừa đã xác minh 0 tham chiếu (tracked):**
+  - `src/ros2_astra_camera/astra_camera/agent/fps_diagnostic/synthetic_test/main.cpp.bak`
+
+### 15.3. Các hàm, biến và nhánh xử lý đã loại bỏ khỏi `nlu.py`
+
+Đã xác minh trước khi xóa rằng không có node hay module nào ngoài `nlu.py` tham chiếu các ký hiệu sau (mọi consumer ngoài chỉ import `NluEngine`):
+
+- **Hàm cấp module đã xóa:** `strip_all()`, `clean_ascii()`, `is_accented()`, `tokenize_ascii()`, `content_words_ascii()`.
+- **Hằng số cấp module đã xóa:** `STOPWORDS_ASCII`.
+- **Thuộc tính / cache trên `NluEngine` và `intent` đã xóa:** `self.idf_ascii`, `it['_vocab_ascii']`, `it['_boost_ascii']`, biến `df_ascii`.
+- **Tham số và nhánh rẽ đã xóa:** tham số `ascii_mode` trong `_word_weight()`, `_score_one()`, `score_intent()`, và nhánh chọn bộ từ vựng/IDF theo `is_accented(raw)` trong `match_intent()`.
+- **Không** bổ sung cơ chế chủ động từ chối đầu vào không dấu.
+
+### 15.4. Cách chuẩn hóa văn bản mới (thống nhất toàn NLU)
+
+Hàm `clean(text)` (`strip_tones(normalize(text))`) áp dụng thống nhất 6 bước cho toàn bộ NLU (từ vựng, IDF, chấm điểm, cụm ưu tiên, trích xuất địa điểm, mã cổng, phủ định, đa đích, đổi đích):
+
+1. Chuẩn hóa Unicode về dạng `NFC`.
+2. Chuyển chữ hoa thành chữ thường.
+3. Thay dấu câu và ký tự không phù hợp (`[^\w\s]|_`) bằng khoảng trắng.
+4. Chuẩn hóa khoảng trắng liên tiếp.
+5. Chỉ loại bỏ đúng 5 dấu thanh điệu tiếng Việt (`huyền 0x0300`, `sắc 0x0301`, `ngã 0x0303`, `hỏi 0x0309`, `nặng 0x0323`).
+6. Giữ nguyên hoàn toàn các chữ cái `â`, `ă`, `ê`, `ô`, `ơ`, `ư` và `đ`.
+
+Kiểm chứng trực tiếp 5 ví dụ bắt buộc (cả NFC và NFD đều khớp chính xác):
+- `"Dẫn tôi đến cổng A3!"` $\rightarrow$ `"dân tôi đên công a3"`
+- `"Đừng dẫn tôi"` $\rightarrow$ `"đưng dân tôi"`
+- `"Dừng lại"` $\rightarrow$ `"dưng lai"`
+- `"Cổng bê một"` $\rightarrow$ `"công bê môt"`
+- `"Đổi sang cổng B2"` $\rightarrow$ `"đôi sang công b2"`
+
+Văn bản gốc `raw` luôn được giữ nguyên trong kết quả trả về phục vụ log, hiển thị và truy vết; lọc `STOPWORDS` chỉ áp dụng cho xây dựng `_vocab` và tính điểm từ, không lọc trước khi kiểm tra phủ định, cụm ưu tiên, mã cổng hay đổi đích.
+
+### 15.5. Quy tắc trích xuất địa điểm, phủ định và đổi đích sau khi sửa
+
+- **Trích xuất địa điểm (`expand_spoken_codes`, `_build_alias_map`, `extract_all_targets`):**
+  - Toàn bộ bảng `alias_map` được xây bằng `clean(str(name))`.
+  - Mẫu mã cổng chuyển sang dạng bỏ dấu thanh: `(?:công|cưa|gate)?\s*([a-d])(\d{1,2})`, `(?:công|cưa|gate)\s+(\d{1,2})`, và mã ngoài tầm `(?:công|cưa|gate)?\s*([a-z])(\d{3,})`.
+  - `expand_spoken_codes()` chỉ mở rộng chữ cái/số đọc bằng tiếng Việt (`bê` $\rightarrow$ `b`, `xê/cê` $\rightarrow$ `c`, `đê/dê` $\rightarrow$ `d`, `không/môt/hai/ba/bôn/tư/năm/lăm/sau/bay/tam/chin/mươi...`) **trong ngữ cảnh mã cổng** (sau tiền tố `công`/`cưa`/`gate` hoặc cặp chữ cái-số dương độc lập không chứa `đê`/`dê`/`không`), tránh hoàn toàn lỗi cũ làm biến dạng từ thông thường (`"từ"` $\not\rightarrow$ `"4"`, `"để"` $\not\rightarrow$ `"d"`, `"bay"` $\not\rightarrow$ `"7"`, `"không"` $\not\rightarrow$ `"0"`, `"à không"` $\not\rightarrow$ `"a0"`).
+  - Giữ nguyên ranh giới từ `\b`, kiểm tra tồn tại danh mục, khử trùng lặp, phát hiện đa đích và ưu tiên điểm cụ thể hơn danh mục cha.
+- **Nhận biết phủ định (`check_negation`):**
+  - Chuyển sang `norm = clean(raw)`:
+    - Hủy chuyến (`cancel`): `không cân nưa`, `không đi nưa`, `thôi không đi`, `huy chuyên`, `huy nhiêm vu`, `không cân dân`, `không cân`.
+    - Phủ định dừng (`negated_pause`): `(không|đưng|chơ)\s+(dưng|dưng\s+lai|đưng\s+lai|pause|chơ)`.
+    - Phủ định dẫn đường (`negated_nav`): `(đưng|không|chơ)\s+(dân|đưa|chi\s+đương|đi\s+tới|đi\s+đên|đi\s+theo)` và `không\s+đi`.
+  - Phân tách rõ `"đừng"` (`đưng`) với `"dừng"` (`dưng`), và tách `"cho"` (`cho`) khỏi `"chớ"`/`"chờ"` (`chơ`). Với cặp trùng `"chờ"`/`"chớ"` $\rightarrow$ `"chơ"` khi đi trực tiếp trước động từ dẫn đường/dừng (`"chơ dân..."`, `"chơ dưng lai"`), xử lý thận trọng như phủ định (`action=None`), không tự phát lệnh điều hướng hay dừng ngoài ý muốn; các câu `"Chờ tôi"`, `"Chờ đã"` vẫn trả `pause_robot` (`action='pause'`).
+- **Nhận biết đổi đích (`process`):**
+  - Dùng `clean(raw)` với 7 tiền tố: `đôi sang`, `đôi điêm đên`, `chuyên sang`, `đôi đich`, `đôi hương`, `đôi lô trinh`, `thay đôi điêm đên`.
+
+### 15.6. Kết quả đối chứng NLU trước và sau khi sửa
+
+Chạy cùng tập 76 câu kiểm thử trên cả 3 danh mục riêng biệt (`places_sim.json`, `places.json` (`22_10_c7`), `places_corridor.json`), không trộn địa điểm:
+
+- **Toàn bộ 17 câu nghiệp vụ cốt lõi và toàn bộ các câu tiếng Việt có dấu / có dấu một phần / Unicode NFD:** **0 khác biệt** về `intent`, `action`, `target`, `category` và `score` giữa BEFORE và AFTER trên cả 3 danh mục (kết quả 100% đồng nhất; riêng `expand_spoken_codes` hết biến dạng từ `"từ"`, `"để"`, `"bay"`, `"không"`).
+- **7 khác biệt duy nhất giữa BEFORE và AFTER** đều nằm ở các câu **không dấu ASCII thuần túy** do đã loại bỏ bộ từ vựng/mẫu ASCII riêng:
+  1. `"dan toi den cong a3"` (`sim`): BEFORE `guide_me` (`115.0`, `gate_a3`) $\rightarrow$ AFTER `guide_me` (`43.50`, `gate_a3`, vẫn `navigate` nhờ từ `a3` đạt IDF `3.079/7.079 = 43.5% >= 35%`).
+  2. `"dan toi den cong b1"` (`sim` & `real`): BEFORE `guide_me` (`115.0`, `gate_b1`) $\rightarrow$ AFTER `guide_me` (`46.56`, `gate_b1`, vẫn `navigate`).
+  3. `"dua toi den quay thong tin"` (`sim` & `real`): BEFORE `guide_me` (`105.0`, `info_desk`) $\rightarrow$ AFTER `unknown` (`31.77 < 35.0`, `action=None`) do chỉ khớp 1 từ `tin` không đủ ngưỡng 35%.
+  4. `"nha ve sinh o dau"`: BEFORE `ask_toilet` (`115.0`) $\rightarrow$ AFTER `ask_toilet` (`100.0`, nhờ ví dụ không dấu sẵn có trong `intents.json`); trên `places_sim.json` vẫn `navigate` tới `category=toilet`, còn trên `places.json` (không định nghĩa `categories.toilet`, chỉ có `places.toilet_1` với alias có dấu) trả `place_not_found`.
+  5. `"dung lai"`: BEFORE `pause_robot` (`110.0`) $\rightarrow$ AFTER `pause_robot` (`46.91`, vẫn `pause` nhờ từ `lai`).
+  6. `"khong dung lai"`: BEFORE `negated_pause` (`90.0`) $\rightarrow$ AFTER `pause_robot` (`40.71`) do không còn mẫu phủ định ASCII `khong dung`.
+  7. `"doi sang cong b2"`: BEFORE `replace_target` (`100.0`, `replace`, `gate_b2`) $\rightarrow$ AFTER `ask_gate_location` (`40.69`, `navigate`, `gate_b2`) do không còn tiền tố đổi đích ASCII `doi sang`.
+
+### 15.7. Bảng điểm đầy đủ 23 ý định cho `"Dẫn tôi đến cổng A3"` (danh mục `places_sim.json`)
+
+- **Chuỗi sau chuẩn hóa (`clean`):** `"dân tôi đên công a3"`
+- **Từ nội dung sau lọc `STOPWORDS` (`content_words`):** `['dân', 'công', 'a3']`
+- **Trọng số IDF (`math.log((1 + 23) / (1 + df)) + 1.0`):** `dân = 2.386294` (`df=5`), `công = 3.079442` (`df=2`), `a3 = 3.079442` (`df=2`), tổng trọng số `= 8.545178`.
+- **Đối chứng BEFORE vs AFTER:** **0 khác biệt** trên cả 23 ý định; ý định được chọn: **`guide_me` (`115.00`)**, `action = 'navigate'`, `target = 'gate_a3'`, `is_valid_target = True`.
+
+| # | Ý định | Priority | Action | Từ khớp (`_vocab`) | Điểm cơ sở | Cụm ưu tiên khớp | Điểm sau boost |
+|---|---|---|---|---|---:|---|---:|
+| 1 | `greeting` | 1 | `None` | — | 0.00 | — | 0.00 |
+| 2 | `thanks` | 1 | `None` | — | 0.00 | — | 0.00 |
+| 3 | `goodbye` | 1 | `None` | — | 0.00 | — | 0.00 |
+| 4 | `capability` | 1 | `help` | `dân` | 27.93 | — | 27.93 |
+| 5 | `ask_gate_location` | 2 | `navigate` | `công`, `a3` | 72.07 | — | 72.07 |
+| 6 | `ask_checkin` | 2 | `navigate` | `dân` | 27.93 | — | 27.93 |
+| 7 | `ask_toilet` | 2 | `navigate` | — | 0.00 | — | 0.00 |
+| 8 | `ask_food` | 2 | `navigate` | — | 0.00 | — | 0.00 |
+| 9 | `ask_baggage` | 2 | `navigate` | — | 0.00 | — | 0.00 |
+| 10 | `ask_info_desk` | 2 | `navigate` | — | 0.00 | — | 0.00 |
+| 11 | `ask_atm` | 2 | `navigate` | — | 0.00 | — | 0.00 |
+| 12 | `ask_security` | 2 | `navigate` | — | 0.00 | — | 0.00 |
+| 13 | **`guide_me`** | **3** | **`navigate`** | **`dân`, `công`, `a3`** | **100.00** | **`dân tôi`, `dân tôi đên`** | **115.00** |
+| 14 | `pause_robot` | 3 | `pause` | — | 0.00 | — | 0.00 |
+| 15 | `resume_robot` | 3 | `resume` | — | 0.00 | — | 0.00 |
+| 16 | `replace_target` | 2 | `replace` | — | 0.00 | — | 0.00 |
+| 17 | `cancel_robot` | 3 | `cancel` | `dân` | 27.93 | — | 27.93 |
+| 18 | `go_home` | 3 | `navigate` | — | 0.00 | — | 0.00 |
+| 19 | `ask_status` | 3 | `status` | `dân` | 27.93 | — | 27.93 |
+| 20 | `ask_wifi` | 1 | `None` | — | 0.00 | — | 0.00 |
+| 21 | `ask_charging` | 1 | `None` | — | 0.00 | — | 0.00 |
+| 22 | `ask_hours` | 1 | `None` | — | 0.00 | — | 0.00 |
+| 23 | `ask_time` | 1 | `None` | — | 0.00 | — | 0.00 |
+
+### 15.8. Danh sách test mới và test được cập nhật
+
+- **13 test mới bổ sung trong `src/airport_robot_voice/test/test_nlu.py`:**
+  1. `TestNluReplaceDestination::test_all_seven_replace_prefixes`: kiểm chứng cả 7 tiền tố đổi đích theo chuẩn hóa bỏ dấu thanh.
+  2. `TestUnifiedNormalizationAndNoAsciiPath::test_required_normalization_examples`: xác minh 5 ví dụ chuẩn hóa bắt buộc (NFC & NFD).
+  3. `TestUnifiedNormalizationAndNoAsciiPath::test_unicode_nfc_nfd_case_punctuation_whitespace`: kiểm tra NFC/NFD, hoa/thường, dấu câu, `_`, khoảng trắng thừa.
+  4. `TestUnifiedNormalizationAndNoAsciiPath::test_all_five_tones_stripped_and_seven_vietnamese_letters_preserved`: quét toàn bộ 134 biến thể chữ-dấu tiếng Việt (hoa/thường, NFC/NFD).
+  5. `TestUnifiedNormalizationAndNoAsciiPath::test_empty_punctuation_and_stopwords_only`: kiểm tra câu rỗng, chỉ dấu câu, chỉ stopwords (`score=0.0`, `unknown`).
+  6. `TestUnifiedNormalizationAndNoAsciiPath::test_ascii_only_symbols_and_caches_removed`: xác minh các ký hiệu/cache ASCII cũ đã bị gỡ bỏ hoàn toàn.
+  7. `TestUnifiedNormalizationAndNoAsciiPath::test_partial_accented_and_unaccented_without_dedicated_ascii_mode`: kiểm tra câu có dấu một phần vẫn chạy và câu hoàn toàn không dấu không còn bộ từ vựng ASCII riêng.
+  8. `TestUnifiedNluBusinessAndRegressions::test_all_required_business_utterances_sim`: xác minh đầy đủ 17 câu nghiệp vụ mẫu trên `places_sim.json`.
+  9. `TestUnifiedNluBusinessAndRegressions::test_dung_vs_dung_and_cho_tone_collisions`: xác minh tách biệt `đừng`/`dừng`, `cho`/`chờ`/`chớ` và xử lý thận trọng cặp trùng `chơ dân` / `chơ dưng lai`.
+  10. `TestUnifiedNluBusinessAndRegressions::test_spoken_code_expansion_does_not_corrupt_regular_words`: hồi quy bảo vệ `"từ"`, `"để"`, `"máy bay"`, `"à không"` không bị biến dạng trong `expand_spoken_codes()`.
+  11. `TestUnifiedNluBusinessAndRegressions::test_repeated_same_target_and_specific_with_category`: một đích nhắc lại nhiều lần không báo mơ hồ; điểm cụ thể ưu tiên hơn danh mục cha.
+  12. `TestUnifiedNluBusinessAndRegressions::test_raw_text_preserved_and_a3_score_consistency`: giữ nguyên `raw` và kiểm chứng điểm `115.0` của `"Dẫn tôi đến cổng A3!"`.
+  13. `TestUnifiedNluBusinessAndRegressions::test_real_catalog_22_10_c7_isolated`: kiểm chứng NLU trên danh mục xe thật `places.json` (`22_10_c7`) tách biệt với `places_sim.json`.
+- **1 test được cập nhật:**
+  - `src/person_tracking/test/test_report_design_redesign.py::test_case28_vietnamese_voice_nlu_real_catalog_22_10_c7`: giữ nguyên câu kiểm tra `"dua toi den quay thong tin"` với kỳ vọng mới (`unknown`, `action=None`) theo thiết kế bỏ bộ từ vựng ASCII riêng, đồng thời bổ sung kiểm tra câu bỏ dấu thanh giữ chữ tiếng Việt `"đưa tôi đên quây thông tin"` $\rightarrow$ `navigate` / `info_desk`.
+
+### 15.9. Kết quả kiểm thử trước và sau khi sửa (`ROS_DOMAIN_ID=42`, sau dọn dẹp)
+
+| Bộ kiểm thử | BEFORE (`2dc6f88`) | AFTER (sau sửa + build + dọn dẹp) | Chênh lệch & giải thích |
+|---|---:|---:|---|
+| `src/airport_robot_voice/test` | 136 PASS, 1 FAIL, 0 SKIP (137) | **150 PASS, 0 FAIL, 0 SKIP (150)** | `+13` ca test NLU mới; `1 FAIL` nền (`test_places_admin_crud_full_lifecycle`) chuyển sang `PASS` sau khi khôi phục marker `resource/airport_robot_voice`. |
+| `src/person_tracking/test` (non-stress) | 184 PASS, 0 FAIL, 1 SKIP (185) | **184 PASS, 0 FAIL, 1 SKIP (185)** | Không đổi số ca (`1 SKIP` là `test_video_file_source_adapter` do `fixtures/synthetic_video.mp4` đã bị xóa ở commit nền `2dc6f88`). |
+| `src/person_tracking/test/test_t25_ros_runtime_stress.py` | 6 PASS, 0 FAIL, 0 SKIP (6) | **6 PASS, 0 FAIL, 0 SKIP (6)** | Giữ nguyên 6/6 PASS (chạy riêng và gộp không suy giảm). |
+| **Tổng cộng toàn workspace** | **326 PASS, 1 FAIL, 1 SKIP (328)** | **340 PASS, 0 FAIL, 1 SKIP (341)** | Tăng `+13` ca test mới, sửa `1 FAIL` do thiếu resource marker; còn `1 SKIP` có lý do rõ ràng. |
+
+### 15.10. Kết quả Build (ROS 2 Jazzy Container `/home/ws`)
+
+- Trước build đã gỡ 4 symlink gãy tồn dư từ commit `2dc6f88` (`places_backup.json` trong `build/install`, `synthetic_video.mp4` trong `build_tracking/install_tracking`) và khôi phục 2 marker `resource/<pkg>` bắt buộc.
+- `colcon build --packages-select airport_robot_voice --symlink-install`: **`PASS`** (`1.08s`), `ros2 pkg prefix airport_robot_voice` $\rightarrow$ `/home/ws/install/airport_robot_voice`.
+- `colcon build --packages-select person_tracking --build-base build_tracking --install-base install_tracking --symlink-install`: **`PASS`** (`1.10s`), `ros2 pkg prefix person_tracking` $\rightarrow$ `/home/ws/install_tracking/person_tracking`.
+- Xác minh import `airport_robot_voice.nlu`, `intent_node`, `nav_command_node`: **`PASS`**; `grep` xác nhận 0 tham chiếu tới ký hiệu ASCII cũ trong mã nguồn chạy (chỉ còn kiểm tra phủ định trong `test_nlu.py`).
+
+### 15.11. Danh sách file / thư mục đã dọn dẹp và lý do (18 mục)
+
+- **Thư mục colcon build/install/log lồng sai vị trí trong `src/` (6 thư mục untracked, ~18.5 MB):** `src/build/`, `src/install/`, `src/log/`, `src/linorobot2/build/`, `src/linorobot2/install/`, `src/linorobot2/log/` — sản phẩm build nhầm vị trí từ tháng 10–11/2026, không thuộc overlay hoạt động (`/home/ws/install`, `/home/ws/install_tracking`), 0 thành phần phụ thuộc.
+- **Thư mục build tạm của công cụ chẩn đoán FPS Astra (1 thư mục untracked, 1.5 MB):** `src/ros2_astra_camera/astra_camera/agent/fps_diagnostic/synthetic_test/build/` — sản phẩm CMake tạm (vẫn giữ `CMakeLists.txt` và `main.cpp`).
+- **Tệp backup nguồn thừa của công cụ chẩn đoán FPS Astra (1 tệp tracked, 4 KB):** `src/ros2_astra_camera/astra_camera/agent/fps_diagnostic/synthetic_test/main.cpp.bak` — bản sao `.bak` lỗi thời, 0 tham chiếu toàn repo.
+- **Thư mục cache Python & pytest trong `src/` (10 thư mục untracked/gitignored):** `src/.pytest_cache/`, `src/airport_robot_voice/.pytest_cache/`, `src/airport_robot_voice/airport_robot_voice/__pycache__/`, `src/airport_robot_voice/test/__pycache__/`, `src/person_tracking/.pytest_cache/`, `src/person_tracking/__pycache__/`, `src/person_tracking/launch/__pycache__/`, `src/person_tracking/person_tracking/__pycache__/`, `src/person_tracking/test/__pycache__/`, `src/teleop_pkg/teleop_pkg/__pycache__/` — cache cũ (gồm cả `cpython-310` lẫn `cpython-312`), xóa an toàn.
+
+### 15.12. Danh sách file chưa xóa do chưa đủ căn cứ (giữ nguyên để người dùng quyết định)
+
+| Đường dẫn | Vai trò | Lý do giữ nguyên |
+|---|---|---|
+| `src/linorobot2/linorobot2_navigation/config/navigation.yaml.dwb.bak` | Bản sao cấu hình Nav2 DWB từng chạy tốt trên xe thật | Hữu ích để đối chiếu/rollback khi thử nghiệm xe thật hoặc viết báo cáo Đồ án II. |
+| `src/linorobot2/linorobot2_navigation/maps/22_10_c7_backup.pgm`, `.yaml` | Bản đồ thật `22_10_c7` trước khi xoay | Người dùng đã yêu cầu giữ làm bản backup. |
+| `voice-test.wav` (root) | File WAV mẫu thử âm thanh 120 KB | Có thể là mẫu giọng người dùng thu sẵn để test STT thủ công. |
+| `kiem_tra_bringup.py` (root) | Script kiểm tra log bringup xe thật | Công cụ chẩn đoán phần cứng cá nhân của người dùng. |
+| `src/sllidar_ros2/` | Driver LiDAR A1 (untracked) | Package đang dùng trong `/home/ws/install/sllidar_ros2` cho robot thật. |
+| `.voice-audio/` | Thư mục mount Unix socket PulseAudio cho Dev Container | Được tham chiếu trực tiếp trong `src/.agent/COMMANDS_VOICE.md`. |
+| `src/.agent/CLEANUP_REPORT.md`, `src/.agent/CODE_AUDIT_REPORT.md` | Báo cáo rà soát/dọn dẹp các đợt trước | Có thể còn giá trị truy vết lịch sử báo cáo; giữ để người dùng quyết định lưu hay gỡ. |
+| `src/person_tracking/test/verify_*.py`, `execute_*.sh`, `benchmark_*.py` | Script kiểm chứng/benchmark tích hợp | Không thuộc nhóm chắc chắn thừa; dùng cho kiểm thử Gazebo/xe thật và tái hiện số liệu báo cáo. |
+
+### 15.13. Các giới hạn và vấn đề còn tồn tại
+
+1. **Va chạm ngữ nghĩa sau khi bỏ dấu thanh (`chờ` vs `chớ` $\rightarrow$ `chơ`):** Hai câu trái nghĩa như `"Chớ dẫn tôi đến cổng B1"` và `"Chờ dẫn tôi đến cổng B1"` (hoặc `"Chớ dừng lại"` và `"Chờ dừng lại"`) cùng chuẩn hóa thành `"chơ dân..."` / `"chơ dưng lai"`. NLU xử lý thận trọng theo nhánh phủ định (`action=None`) để tuyệt đối không tự phát lệnh điều hướng hoặc dừng ngoài ý muốn; các câu tạm dừng tự nhiên như `"Chờ tôi"`, `"Chờ đã"` vẫn trả `pause_robot` chính xác.
+2. **Đầu vào gõ tay hoàn toàn không dấu:** Sau khi bỏ bộ từ vựng/mẫu ASCII riêng theo thiết kế mới (ưu tiên đầu vào tiếng Việt có dấu từ Faster-Whisper), các câu hoàn toàn không dấu như `"dua toi den quay thong tin"` trả `unknown`, `"doi sang cong b2"` chỉ khớp điều hướng thường thay vì `replace`, và `"khong dung lai"` không còn bị chặn bởi mẫu phủ định tiếng Việt có chữ `ô`/`ư`.
+3. **1 ca `SKIP` trong `person_tracking`:** `test_source_adapters.py::test_video_file_source_adapter` bị `SKIP` vì tệp `src/person_tracking/fixtures/synthetic_video.mp4` đã bị xóa ở commit nền `2dc6f88` (có thể tạo lại bằng `python3 src/person_tracking/fixtures/generate_fixtures.py` nếu cần chạy lại ca đọc video giả lập).
+
+### 15.14. Kết quả `git diff --stat` và `git status`
+
+(Ghi nhận trước bước commit/push; **không** thực hiện commit hay push.)
+- **Thay đổi working tree:** sửa `.gitignore`, `src/airport_robot_voice/airport_robot_voice/nlu.py`, `src/airport_robot_voice/test/test_nlu.py`, `src/person_tracking/test/test_report_design_redesign.py`, `src/.agent/person_tracking/REPORT_DESIGN_INTEGRATION.md`; xóa `src/ros2_astra_camera/astra_camera/agent/fps_diagnostic/synthetic_test/main.cpp.bak`; khôi phục `src/airport_robot_voice/resource/airport_robot_voice` và `src/person_tracking/resource/person_tracking`; giữ nguyên `src/sllidar_ros2/`.
+
+### 15.15. Trạng thái kiểm thử phần cứng
+
+- **Kiểm thử phần cứng thật (robot thật, camera Astra thật, phát lệnh chuyển động):** **`NOT RUN`** (chỉ thực hiện unit/integration/stress test trong container ROS 2 Jazzy trên `ROS_DOMAIN_ID=42`).

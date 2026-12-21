@@ -2,8 +2,9 @@
 """
 nlu.py — Lõi hiểu ngôn ngữ tiếng Việt offline, thuần Python, không phụ thuộc LLM.
 Xử lý:
-- Tiếng Việt có dấu, không dấu, Unicode tổ hợp (NFC/NFD).
-- Đọc số và mã cổng: 'a ba', 'bê hai', 'cổng số mười lăm', 'a tư'.
+- Chuẩn hóa tiếng Việt thống nhất (NFC -> chữ thường -> bỏ dấu câu -> bỏ đúng 5 dấu thanh,
+  giữ nguyên â, ă, ê, ô, ơ, ư và đ).
+- Đọc số và mã cổng theo ngữ cảnh: 'a ba', 'bê một', 'bê hai', 'cổng số mười lăm', 'a tư'.
 - Ranh giới từ trọn vẹn (word boundary): chống A123 bị cắt thành A12, alias A1 không khớp A10.
 - Kiểm tra tính tồn tại của địa điểm trong danh mục trước khi phát lệnh điều hướng.
 - Nhận diện phủ định: 'đừng dẫn...', 'không dừng lại' (không pause), 'không cần nữa' (cancel).
@@ -23,68 +24,145 @@ import unicodedata
 # Dấu thanh điệu tiếng Việt (huyền, sắc, ngã, hỏi, nặng) trong Unicode tổ hợp (NFD)
 _TONE_MARKS = {0x0300, 0x0301, 0x0303, 0x0309, 0x0323}
 
+# Bảng ánh xạ chữ cái và chữ số đọc bằng tiếng Việt (đã chuẩn hóa chỉ bỏ dấu thanh)
+_SPOKEN_LETTERS_GATE = {
+    'a': 'a',
+    'b': 'b',
+    'bê': 'b',
+    'c': 'c',
+    'xê': 'c',
+    'cê': 'c',
+    'd': 'd',
+    'đê': 'd',
+    'dê': 'd',
+}
+
+# Khi đứng độc lập không có tiền tố "cổng/cửa/gate", không ánh xạ "đê/dê" để tránh nhầm từ "để"
+_SPOKEN_LETTERS_STANDALONE = {
+    'a': 'a',
+    'b': 'b',
+    'bê': 'b',
+    'c': 'c',
+    'xê': 'c',
+    'cê': 'c',
+    'd': 'd',
+}
+
+_SPOKEN_DIGITS = {
+    'không': '0',
+    'môt': '1',
+    'hai': '2',
+    'ba': '3',
+    'bôn': '4',
+    'tư': '4',
+    'năm': '5',
+    'lăm': '5',
+    'sau': '6',
+    'bay': '7',
+    'tam': '8',
+    'chin': '9',
+}
+
+_SPOKEN_TEEN_UNITS = {
+    'môt': '1',
+    'hai': '2',
+    'ba': '3',
+    'bôn': '4',
+    'tư': '4',
+    'năm': '5',
+    'lăm': '5',
+    'sau': '6',
+    'bay': '7',
+    'tam': '8',
+    'chin': '9',
+}
+
+_TEEN_UNIT_ALT = 'môt|hai|ba|bôn|tư|năm|lăm|sau|bay|tam|chin'
+_NUM_EXPR_ALL = rf'(?:mươi\s+(?:{_TEEN_UNIT_ALT})|mươi|không|{_TEEN_UNIT_ALT}|\d{{1,2}})'
+# Không cho "không" khi đứng độc lập sau chữ cái để tránh "à không" -> "a0"
+_NUM_EXPR_POSITIVE = rf'(?:mươi\s+(?:{_TEEN_UNIT_ALT})|mươi|{_TEEN_UNIT_ALT}|\d{{1,2}})'
+
+_RE_GATE_LETTER_NUM = re.compile(
+    rf'\b(công|cưa|gate)\s+(?:sô\s+)?(a|b|bê|c|xê|cê|d|đê|dê)\s+({_NUM_EXPR_ALL})\b'
+)
+_RE_GATE_SO_JOINED = re.compile(r'\b(công|cưa|gate)\s+sô\s+([a-d]\d{1,2})\b')
+_RE_GATE_NUM_ONLY = re.compile(rf'\b(công|cưa|gate)\s+(?:sô\s+)?({_NUM_EXPR_ALL})\b')
+_RE_STANDALONE_LETTER_NUM = re.compile(
+    rf'\b(a|b|bê|c|xê|cê|d)\s+({_NUM_EXPR_POSITIVE})\b'
+)
+
 
 def strip_tones(text: str) -> str:
-    """Xoá dấu thanh điệu, giữ nguyên âm gốc ô/ơ/ê/ư/ă/đ."""
-    nfd = unicodedata.normalize('NFD', text)
+    """Loại bỏ đúng 5 dấu thanh điệu tiếng Việt (huyền, sắc, ngã, hỏi, nặng),
+    giữ nguyên các chữ cái â, ă, ê, ô, ơ, ư và đ.
+    """
+    nfd = unicodedata.normalize('NFD', text or '')
     kept = ''.join(c for c in nfd if ord(c) not in _TONE_MARKS)
     return unicodedata.normalize('NFC', kept)
 
 
-def strip_all(text: str) -> str:
-    """Xoá toàn bộ dấu tiếng Việt (kể cả ô/ơ/ê/ư/ă, đ->d)."""
-    text = text.replace('đ', 'd').replace('Đ', 'D')
-    nfd = unicodedata.normalize('NFD', text)
-    kept = ''.join(c for c in nfd if unicodedata.category(c) != 'Mn')
-    return unicodedata.normalize('NFC', kept)
-
-
 def normalize(text: str) -> str:
-    """Chuẩn hóa chuỗi cơ bản: NFC, chữ thường, xoá ký tự đặc biệt, chuẩn khoảng trắng."""
+    """Chuẩn hóa chuỗi cơ bản: NFC, chữ thường, thay dấu câu bằng khoảng trắng, chuẩn khoảng trắng."""
     text = unicodedata.normalize('NFC', text or '').lower().strip()
-    text = re.sub(r'[^\w\s]', ' ', text, flags=re.UNICODE)
+    text = re.sub(r'[^\w\s]|_', ' ', text, flags=re.UNICODE)
     return re.sub(r'\s+', ' ', text).strip()
 
 
-def is_accented(text: str) -> bool:
-    """Kiểm tra chuỗi có ký tự tiếng Việt có dấu hay không."""
-    return any(ord(c) > 127 for c in normalize(text))
-
-
 def clean(text: str) -> str:
-    """Dùng cho chấm điểm ý định: giữ nguyên âm gốc, xoá dấu thanh điệu."""
+    """Hàm chuẩn hóa văn bản tiếng Việt thống nhất toàn NLU:
+    1. Chuẩn hóa Unicode NFC.
+    2. Chuyển chữ thường.
+    3. Thay dấu câu và ký tự không phù hợp bằng khoảng trắng.
+    4. Chuẩn hóa khoảng trắng.
+    5. Chỉ loại bỏ 5 dấu thanh tiếng Việt (sắc, huyền, hỏi, ngã, nặng).
+    6. Giữ nguyên các chữ cái â, ă, ê, ô, ơ, ư và đ.
+    """
     return strip_tones(normalize(text))
 
 
-def clean_ascii(text: str) -> str:
-    """Dùng cho dò slot / tên địa điểm: xoá toàn bộ dấu để có dung sai cao."""
-    return strip_all(normalize(text))
+def _parse_spoken_number(expr: str) -> str:
+    """Chuyển biểu thức số tiếng Việt (đã chuẩn hóa bỏ dấu thanh) sang chữ số."""
+    parts = expr.split()
+    if len(parts) == 1:
+        tok = parts[0]
+        if tok.isdigit():
+            return tok
+        if tok == 'mươi':
+            return '10'
+        return _SPOKEN_DIGITS[tok]
+    if len(parts) == 2 and parts[0] == 'mươi':
+        return '1' + _SPOKEN_TEEN_UNITS[parts[1]]
+    return expr
 
 
 def expand_spoken_codes(text: str) -> str:
-    """Chuyển các cách đọc mã cổng/số tiếng Việt thành dạng chuẩn hóa.
-    VD: 'a ba' -> 'a3', 'bê hai' -> 'b2', 'mười lăm' -> '15', 'cổng số mười lăm' -> 'cổng 15'.
+    """Chuyển các cách đọc mã cổng/số tiếng Việt sang dạng chuẩn hóa chỉ bỏ dấu thanh.
+    Chỉ thay thế trong ngữ cảnh mã cổng để tránh làm biến dạng từ tiếng Việt thông thường
+    (như 'từ', 'để', 'máy bay', 'một chút', 'không').
+    VD: 'cổng a ba' -> 'công a3', 'cổng bê một' -> 'công b1', 'cổng số mười lăm' -> 'công 15'.
     """
-    t = clean_ascii(text)
-    # Ghép từ ngữ phức
-    t = re.sub(r'\bmuoi\s+lam\b', '15', t)
-    t = re.sub(r'\bmuoi\s+nam\b', '15', t)
-    t = re.sub(r'\bmuoi\b', '10', t)
-    t = re.sub(r'\bso\s+(\d+)\b', r'\1', t)
+    t = clean(text)
 
-    # Chuyển chữ cái đọc cổng: a, b (be), c (ce/xe), d (de)
-    t = re.sub(r'\bbe\b', 'b', t)
-    t = re.sub(r'\bxe\b', 'c', t)
-    t = re.sub(r'\bde\b', 'd', t)
+    # 1. Tiền tố cổng + (tùy chọn "số") + chữ cái + số đọc bằng lời/chữ số
+    t = _RE_GATE_LETTER_NUM.sub(
+        lambda m: f'{m.group(1)} {_SPOKEN_LETTERS_GATE[m.group(2)]}{_parse_spoken_number(m.group(3))}',
+        t,
+    )
 
-    # Các từ số đơn lẻ
-    for word, digit in [('khong', '0'), ('mot', '1'), ('hai', '2'), ('ba', '3'),
-                        ('bon', '4'), ('tu', '4'), ('nam', '5'), ('lam', '5'),
-                        ('sau', '6'), ('bay', '7'), ('tam', '8'), ('chin', '9')]:
-        t = re.sub(rf'\b{word}\b', digit, t)
+    # 2. Tiền tố cổng + "số" + mã chữ-số đã ghép sẵn (VD: 'cổng số A3' -> 'công a3')
+    t = _RE_GATE_SO_JOINED.sub(r'\1 \2', t)
 
-    # Ghép các cặp như 'a 3' -> 'a3', 'b 2' -> 'b2', 'c 1' -> 'c1', 'gate a 1' -> 'gate a1'
-    t = re.sub(r'\b([a-d])\s+(\d{1,2})\b', r'\1\2', t)
+    # 3. Tiền tố cổng + (tùy chọn "số") + số cổng (VD: 'cổng số mười lăm' -> 'công 15')
+    t = _RE_GATE_NUM_ONLY.sub(
+        lambda m: f'{m.group(1)} {_parse_spoken_number(m.group(2))}',
+        t,
+    )
+
+    # 4. Cặp chữ cái + số dương đứng độc lập (VD: 'a ba' -> 'a3', 'bê hai' -> 'b2', 'a 3' -> 'a3')
+    t = _RE_STANDALONE_LETTER_NUM.sub(
+        lambda m: f'{_SPOKEN_LETTERS_STANDALONE[m.group(1)]}{_parse_spoken_number(m.group(2))}',
+        t,
+    )
     return t
 
 
@@ -96,23 +174,14 @@ sẽ đã đang rồi muốn cần nên phải luôn chỉ cũng cả mọi tấ
 nha nè vâng dạ ừ trước sau ra vào lên xuống đi tới nơi chỗ cứ
 """
 STOPWORDS = set(clean(w) for w in _STOPWORDS_RAW.split())
-STOPWORDS_ASCII = set(clean_ascii(w) for w in _STOPWORDS_RAW.split())
 
 
 def tokenize(text: str):
     return [w for w in clean(text).split() if w]
 
 
-def tokenize_ascii(text: str):
-    return [w for w in clean_ascii(text).split() if w]
-
-
 def content_words(text: str):
     return [w for w in tokenize(text) if w not in STOPWORDS]
-
-
-def content_words_ascii(text: str):
-    return [w for w in tokenize_ascii(text) if w not in STOPWORDS_ASCII]
 
 
 class NluEngine:
@@ -149,27 +218,20 @@ class NluEngine:
         n = len(intents)
 
         for it in intents:
-            vocab, vocab_ascii = set(), set()
+            vocab = set()
             for ex in it['examples']:
                 vocab.update(content_words(ex))
-                vocab_ascii.update(content_words_ascii(ex))
             for kw in it.get('boost_keywords', []):
                 vocab.update(content_words(kw))
-                vocab_ascii.update(content_words_ascii(kw))
             it['_vocab'] = vocab
-            it['_vocab_ascii'] = vocab_ascii
             it['_boost_norm'] = [clean(k) for k in it.get('boost_keywords', [])]
-            it['_boost_ascii'] = [clean_ascii(k) for k in it.get('boost_keywords', [])]
 
-        df, df_ascii = {}, {}
+        df = {}
         for it in intents:
             for w in it['_vocab']:
                 df[w] = df.get(w, 0) + 1
-            for w in it['_vocab_ascii']:
-                df_ascii[w] = df_ascii.get(w, 0) + 1
 
         self.idf = {w: math.log((1 + n) / (1 + d)) + 1.0 for w, d in df.items()}
-        self.idf_ascii = {w: math.log((1 + n) / (1 + d)) + 1.0 for w, d in df_ascii.items()}
 
     def _build_alias_map(self):
         self.alias_map = {}
@@ -177,7 +239,7 @@ class NluEngine:
         for key, p in self.places.items():
             names = [key, p.get('name', '')] + p.get('aliases', [])
             for name in names:
-                norm_name = clean_ascii(str(name))
+                norm_name = clean(str(name))
                 if norm_name:
                     self.alias_map[norm_name] = {'type': 'place', 'key': key}
 
@@ -185,13 +247,12 @@ class NluEngine:
         for cat_key, cat in self.categories.items():
             names = [cat_key, cat.get('name', '')] + cat.get('aliases', [])
             for name in names:
-                norm_name = clean_ascii(str(name))
+                norm_name = clean(str(name))
                 if norm_name:
                     self.alias_map[norm_name] = {'type': 'category', 'key': cat_key}
 
-    def _word_weight(self, w, ascii_mode=False):
-        table = self.idf_ascii if ascii_mode else self.idf
-        return table.get(w, 1.0)
+    def _word_weight(self, w):
+        return self.idf.get(w, 1.0)
 
     def _in_vocab(self, word, vocab):
         if word in vocab:
@@ -205,19 +266,19 @@ class NluEngine:
                 return True
         return False
 
-    def _score_one(self, query_words, vocab, ascii_mode):
+    def _score_one(self, query_words, vocab):
         if not query_words:
             return 0.0
-        matched = sum(self._word_weight(w, ascii_mode) for w in query_words
+        matched = sum(self._word_weight(w) for w in query_words
                       if self._in_vocab(w, vocab))
-        total = sum(self._word_weight(w, ascii_mode) for w in query_words)
+        total = sum(self._word_weight(w) for w in query_words)
         return 100.0 * matched / total if total else 0.0
 
-    def score_intent(self, words, norm_query, it, ascii_mode):
-        vocab = it['_vocab_ascii'] if ascii_mode else it['_vocab']
-        boost = it['_boost_ascii'] if ascii_mode else it['_boost_norm']
+    def score_intent(self, words, norm_query, it):
+        vocab = it['_vocab']
+        boost = it['_boost_norm']
 
-        base = self._score_one(words, vocab, ascii_mode)
+        base = self._score_one(words, vocab)
         matched_boost = [kw for kw in boost if kw and re.search(r'\b' + re.escape(kw) + r'\b', norm_query)]
         if matched_boost:
             max_boost_len = max(len(kw.split()) for kw in matched_boost)
@@ -225,11 +286,10 @@ class NluEngine:
         return base
 
     def match_intent(self, raw: str):
-        ascii_mode = not is_accented(raw)
-        norm = clean_ascii(raw) if ascii_mode else clean(raw)
-        words = content_words_ascii(raw) if ascii_mode else content_words(raw)
+        norm = clean(raw)
+        words = content_words(raw)
 
-        scored = [(it, self.score_intent(words, norm, it, ascii_mode))
+        scored = [(it, self.score_intent(words, norm, it))
                   for it in self.cfg['intents']]
         passed = [(it, s) for it, s in scored if s >= self.threshold]
         pool = passed if passed else scored
@@ -249,7 +309,7 @@ class NluEngine:
     # ------------------------------------------------------------------
     def extract_all_targets(self, raw: str):
         """Trích xuất toàn bộ đích được đề cập trong câu:
-        - Dùng ranh giới từ r'\b' chặt chẽ.
+        - Dùng ranh giới từ r'\b' chặt chẽ trên chuỗi chuẩn hóa bỏ dấu thanh.
         - Trả về danh sách dict: [{'type': 'place'|'category', 'key': ..., 'matched_text': ...}]
         """
         expanded = expand_spoken_codes(raw)
@@ -258,7 +318,7 @@ class NluEngine:
         matched_spans = []
 
         # 1. Tìm cổng theo mã quy chuẩn: A1, A2, A3, A4, B1, B2, C1...
-        gate_pattern = r'\b(?:cong|cua|gate)?\s*([a-d])(\d{1,2})\b'
+        gate_pattern = r'\b(?:công|cưa|gate)?\s*([a-d])(\d{1,2})\b'
         for m in re.finditer(gate_pattern, expanded):
             letter = m.group(1).lower()
             num = m.group(2)
@@ -276,7 +336,7 @@ class NluEngine:
                 })
 
         # Cổng chỉ có số: ví dụ 'cổng 15', 'cửa 15', 'gate 15'
-        num_gate_pattern = r'\b(?:cong|cua|gate)\s+(\d{1,2})\b'
+        num_gate_pattern = r'\b(?:công|cưa|gate)\s+(\d{1,2})\b'
         for m in re.finditer(num_gate_pattern, expanded):
             num = m.group(1)
             gate_code = num
@@ -311,8 +371,8 @@ class NluEngine:
                         'matched_text': alias
                     })
 
-        # 3. Kiểm tra các số cổng không hợp lệ / ngoài tầm (ví dụ A123, B99...)
-        invalid_gate_pattern = r'\b(?:cong|cua|gate)?\s*([a-z])(\d{3,})\b'
+        # 3. Kiểm tra các số cổng không hợp lệ / ngoài tầm (ví dụ A123, B999...)
+        invalid_gate_pattern = r'\b(?:công|cưa|gate)?\s*([a-z])(\d{3,})\b'
         for m in re.finditer(invalid_gate_pattern, expanded):
             bad_code = f'{m.group(1).upper()}{m.group(2)}'
             bad_key = f'gate_{m.group(1).lower()}{m.group(2)}'
@@ -336,25 +396,42 @@ class NluEngine:
     # Kiểm tra phủ định
     # ------------------------------------------------------------------
     def check_negation(self, raw: str):
-        """Phân biệt phủ định:
+        """Phân biệt phủ định trên chuỗi chuẩn hóa chỉ bỏ dấu thanh:
         - Cancel: 'không cần nữa', 'không đi nữa', 'thôi không đi', 'hủy chuyến' -> True, 'cancel'
-        - Negated pause: 'không dừng lại', 'đừng dừng' -> True, 'negated_pause'
-        - Negated navigate: 'đừng dẫn', 'không dẫn', 'đừng đưa', 'không đi cổng a1' -> True, 'negated_nav'
+        - Negated pause: 'không dừng lại', 'đừng dừng', 'chớ dừng lại' -> True, 'negated_pause'
+        - Negated navigate: 'đừng dẫn', 'không dẫn', 'chớ dẫn', 'đừng đưa', 'không đi cổng a1' -> True, 'negated_nav'
+
+        Lưu ý chuẩn hóa:
+        - 'đừng' -> 'đưng' tách biệt hoàn toàn với 'dừng' -> 'dưng'.
+        - 'cho' -> 'cho' tách biệt hoàn toàn với 'chớ'/'chờ' -> 'chơ'.
+        - 'chớ' và 'chờ' trùng thành 'chơ': khi ghép trực tiếp với động từ dẫn đường/dừng
+          (VD 'chơ dân', 'chơ dưng lai'), hệ thống ưu tiên xử lý thận trọng như phủ định
+          để không tự phát lệnh ngoài ý muốn.
         """
-        norm = clean_ascii(raw)
+        norm = clean(raw)
 
         # Lệnh hủy (Cancel)
-        if re.search(r'\b(khong\s+can\s+nua|khong\s+di\s+nua|thoi\s+khong\s+di|huy\s+chuyen|huy\s+nhiem\s+vu|khong\s+can\s+dan|khong\s+can)\b', norm):
+        if re.search(
+            r'\b(không\s+cân\s+nưa|không\s+đi\s+nưa|thôi\s+không\s+đi|'
+            r'huy\s+chuyên|huy\s+nhiêm\s+vu|không\s+cân\s+dân|không\s+cân)\b',
+            norm,
+        ):
             return True, 'cancel'
 
         # Phủ định dừng lại (Không được pause!)
-        if re.search(r'\b(khong|dung|cho)\s+(dung|dung\s+lai|pause|cho)\b', norm):
+        if re.search(
+            r'\b(không|đưng|chơ)\s+(dưng|dưng\s+lai|đưng\s+lai|pause|chơ)\b',
+            norm,
+        ):
             return True, 'negated_pause'
 
         # Phủ định dẫn đường
-        if re.search(r'\b(dung|khong|cho)\s+(dan|dua|chi\s+duong|di\s+toi|di\s+den|di\s+theo)\b', norm):
+        if re.search(
+            r'\b(đưng|không|chơ)\s+(dân|đưa|chi\s+đương|đi\s+tới|đi\s+đên|đi\s+theo)\b',
+            norm,
+        ):
             return True, 'negated_nav'
-        if re.search(r'\bkhong\s+di\b', norm):
+        if re.search(r'\bkhông\s+đi\b', norm):
             return True, 'negated_nav'
 
         return False, None
@@ -484,9 +561,13 @@ class NluEngine:
                 'is_valid_target': False
             }
 
-        # Phát hiện tiền tố đổi đích (replace prefix)
-        norm_ascii = clean_ascii(raw)
-        is_replace_prefix = bool(re.search(r"\b(doi\s+sang|doi\s+diem\s+den|chuyen\s+sang|doi\s+dich|doi\s+huong|doi\s+lo\s+trinh|thay\s+doi\s+diem\s+den)\b", norm_ascii))
+        # Phát hiện tiền tố đổi đích (replace prefix) trên chuỗi chuẩn hóa thống nhất
+        norm = clean(raw)
+        is_replace_prefix = bool(re.search(
+            r'\b(đôi\s+sang|đôi\s+điêm\s+đên|chuyên\s+sang|đôi\s+đich|'
+            r'đôi\s+hương|đôi\s+lô\s+trinh|thay\s+đôi\s+điêm\s+đên)\b',
+            norm,
+        ))
         if is_replace_prefix and action == 'navigate':
             action = 'replace'
             intent_name = 'replace_target'

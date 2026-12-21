@@ -714,8 +714,12 @@ def test_case28_vietnamese_voice_nlu_real_catalog_22_10_c7():
     r_nav = nlu.process("Dẫn tôi đến cổng B1")
     assert r_nav["action"] == "navigate" and r_nav["target"] == "gate_b1" and r_nav["is_valid_target"] is True
 
+    r_tone_only = nlu.process("đưa tôi đên quây thông tin")
+    assert r_tone_only["action"] == "navigate" and r_tone_only["target"] == "info_desk" and r_tone_only["is_valid_target"] is True
+
+    # Sau khi bỏ bộ từ vựng ASCII riêng, câu không dấu hoàn toàn không có từ khóa khớp đủ ngưỡng -> unknown
     r_nodiac = nlu.process("dua toi den quay thong tin")
-    assert r_nodiac["action"] == "navigate" and r_nodiac["target"] == "info_desk" and r_nodiac["is_valid_target"] is True
+    assert r_nodiac["intent"] == "unknown" and r_nodiac["action"] is None and r_nodiac["is_valid_target"] is False
 
     r_rep = nlu.process("Đổi điểm đến sang cổng B2")
     assert r_rep["action"] in ("replace", "navigate") and r_rep["target"] == "gate_b2"
