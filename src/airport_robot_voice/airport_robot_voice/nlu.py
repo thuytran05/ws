@@ -14,7 +14,6 @@ Xử lý:
 - Hỗ trợ chọn nhóm địa điểm (category: 'toilet') theo thuật toán đường đi.
 """
 
-import difflib
 import json
 import math
 import re
@@ -254,23 +253,10 @@ class NluEngine:
     def _word_weight(self, w):
         return self.idf.get(w, 1.0)
 
-    def _in_vocab(self, word, vocab):
-        if word in vocab:
-            return True
-        if len(word) < 5:
-            return False
-        for v in vocab:
-            if len(v) < 5 or abs(len(v) - len(word)) > 2:
-                continue
-            if difflib.SequenceMatcher(None, word, v).ratio() >= 0.88:
-                return True
-        return False
-
     def _score_one(self, query_words, vocab):
         if not query_words:
             return 0.0
-        matched = sum(self._word_weight(w) for w in query_words
-                      if self._in_vocab(w, vocab))
+        matched = sum(self._word_weight(w) for w in query_words if w in vocab)
         total = sum(self._word_weight(w) for w in query_words)
         return 100.0 * matched / total if total else 0.0
 
