@@ -7,7 +7,7 @@
 | **Ubuntu Host** | Ubuntu 22.04 LTS (có thể có ROS 2 Humble cài sẵn tại `/opt/ros/humble`) | Humble **không phải** distro mục tiêu của project. Toàn bộ hệ thống robot (bao gồm cả micro-ROS firmware) dùng **ROS 2 Jazzy**. Không chạy lệnh ROS 2 Jazzy trực tiếp trên host. |
 | **PlatformIO (Host)** | `/home/thuytran/.platformio/penv/bin/pio` — PlatformIO Core `6.2.0` | Không mặc định firmware đang build bằng Humble. Khi có nhiệm vụ build/upload sau này, xác minh `ROS_DISTRO=jazzy` cùng dependency và cache micro-ROS thực tế. |
 | **Docker Dev Container** | Container `thirsty_ishizaka` (từ `ws/.devcontainer/devcontainer.json`), Ubuntu 24.04, ROS 2 **Jazzy**, Python 3.12 | Mount `/home/thuytran/ws` <-> `/home/ws`, `--net=host`, `--privileged`, mount `/dev`, `/dev/dri`, `/tmp/.X11-unix`. |
-| **Biến ROS 2 Container** | `ROS_DOMAIN_ID=0`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` | Overlay chung: `/home/ws/install/setup.bash`. Overlay tracking cô lập: `/home/ws/install_tracking/setup.bash`. |
+| **Biến ROS 2 Container** | `ROS_DOMAIN_ID=0`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` | Overlay thống nhất duy nhất: `/home/ws/install/setup.bash` (đã hợp nhất `person_tracking` và các gói khác vào `build/`, `install/`, `log/`). |
 | **Container phụ trợ khác** | `airport_guide_backend`, `airport_guide_frontend` | Dịch vụ UI, không phải container ROS 2 Dev Container. |
 
 ### Lưu ý về Rule cũ `ws/src/.agent/rules/workspace.md`

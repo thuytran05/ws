@@ -26,7 +26,7 @@ description: >-
    - Xác minh container Dev Container khớp mount `/home/thuytran/ws` -> `/home/ws` và trạng thái (`Up` hay `Exited`).
 3. **ROS Distro & Overlay:**
    - Trên host: kiểm tra `/opt/ros/*` (kỳ vọng `humble`, không dùng để chạy ROS Jazzy).
-   - Trong container (nếu đang chạy): kiểm tra `ROS_DISTRO` (`jazzy`), `ROS_DOMAIN_ID` (`0`), `install/setup.bash` và `install_tracking/setup.bash`.
+   - Trong container (nếu đang chạy): kiểm tra `ROS_DISTRO` (`jazzy`), `ROS_DOMAIN_ID` (`0`) và overlay thống nhất `/home/ws/install/setup.bash`.
 4. **PlatformIO (`pio`):**
    - Kiểm tra `/home/thuytran/.platformio/penv/bin/pio --version` và sự tồn tại của `.pio/build/esp32s3/firmware.bin` (phân biệt rõ với flash thật).
 5. **Quyền & Thiết bị (chỉ đọc metadata):**

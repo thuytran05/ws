@@ -11,7 +11,7 @@
 1. **Hai repository độc lập:** `/home/thuytran/ws` (`master`) và `/home/thuytran/ros2_ws` (`Mobile-robot`, `main`) không gộp repo, không đổi tên folder/remote.
 2. **Độc quyền điều hướng:** Chỉ `airport_robot_voice/nav_command_node` sở hữu `NavigateToPose` và `ComputePathToPose`; `person_tracking` chỉ gửi `/tracking/session_state` và `/tracking/safety_request`.
 3. **Độc quyền khóa hành khách:** Chỉ `escort_tracking_manager` sinh `session_id`; `escort_velocity_guard` thực hiện Active Continuous Zeroing 20 Hz độc lập khi mất khách/lỗi.
-4. **Build cô lập cho Tracking:** `person_tracking` dùng `build_tracking/` và `install_tracking/` để tránh ghi đè artifact của phân hệ khác.
+4. **Workspace ROS 2 thống nhất:** Toàn bộ package (bao gồm `person_tracking` và `airport_robot_voice`) build về `build/`, `install/`, `log/` tiêu chuẩn; dùng `--packages-select <pkg> --symlink-install` để tránh rebuild không cần thiết.
 5. **Cấu hình Antigravity mới tại root `.agents/`:** Tận dụng và tham chiếu trực tiếp `ws/src/.agent/` (không sửa, xóa hay sao chép cấu hình cũ).
 
 ## 3. Known Issues & Điểm cần Kiểm chứng (Phân tách rõ `CONFIRMED` vs `UNVERIFIED`)

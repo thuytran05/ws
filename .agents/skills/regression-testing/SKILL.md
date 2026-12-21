@@ -15,7 +15,7 @@ description: >-
 1. Chạy `git -C <ROOT> status --short` và `git -C <ROOT> diff --stat` trên từng repo có thay đổi.
 2. Ánh xạ file đã sửa sang phân hệ & consumer bị ảnh hưởng:
    - `ws/src/airport_robot_voice/**` -> NLU, STT/TTS, `nav_command_node`, tích hợp Escort Phase 9 (`test_audio.py`, `test_ros_lifecycle.py`, `test_places_22_10_c7.py`, pytest toàn bộ package).
-   - `ws/src/person_tracking/**` -> `passenger_perception`, `escort_tracking_manager`, `escort_velocity_guard`, giao tiếp `/tracking/session_state` & `/tracking/safety_request` với Voice (build cô lập `build_tracking`/`install_tracking` + test theo `TEST_PLAN.md`).
+   - `ws/src/person_tracking/**` -> `passenger_perception`, `escort_tracking_manager`, `escort_velocity_guard`, giao tiếp `/tracking/session_state` & `/tracking/safety_request` với Voice (build chọn lọc vào overlay thống nhất `build/`/`install/` + test theo `TEST_PLAN.md`).
    - `ws/src/linorobot2/linorobot2_bringup/**` hoặc `linorobot2_base/config/ekf.yaml` -> chuỗi micro-ROS -> EKF -> TF `odom -> base_footprint` -> Nav2.
    - `ws/src/linorobot2/linorobot2_navigation/**` -> AMCL, MPPI Omni, costmap, cả `sim:=true` (`turtlebot3_world` + `places_sim.json`) lẫn `sim:=false` (`22_10_c7` + `places.json`).
    - `ros2_ws/src/linorobot2_hardware/**` -> biên dịch `pio run -e esp32s3`, micro-ROS session/topics, EKF input, động học mecanum.

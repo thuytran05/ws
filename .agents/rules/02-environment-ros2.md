@@ -10,8 +10,7 @@ description: Áp dụng khi cần chạy lệnh ROS 2, build colcon, kiểm tra 
 - **Docker Dev Container (ROS 2 Jazzy, Ubuntu 24.04):**
   - Workspace mount: host `/home/thuytran/ws` <-> container `/home/ws`.
   - Biến môi trường chuẩn: `ROS_DOMAIN_ID=0`, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` (xem `.devcontainer/devcontainer.json`).
-  - Overlay chuẩn: `source /opt/ros/jazzy/setup.bash` rồi `source /home/ws/install/setup.bash`.
-  - Riêng phân hệ `person_tracking` dùng build cô lập `build_tracking/` và `install_tracking/` (xem `src/.agent/skills/ros2-person-tracking/SKILL.md`).
+  - Overlay chuẩn thống nhất (bao gồm cả `person_tracking`, `airport_robot_voice`, `linorobot2`, `astra_camera`, `sllidar_ros2`, `teleop_pkg`): `source /opt/ros/jazzy/setup.bash` rồi `source /home/ws/install/setup.bash` (không còn dùng `build_tracking/` hay `install_tracking/`).
 - **Tương thích với rule cũ `src/.agent/rules/workspace.md`:**
   - Khi đang ở trong terminal của VS Code Dev Container: chạy lệnh ROS 2 trực tiếp.
   - Khi làm việc từ Ubuntu host cho tác vụ tích hợp và được phép dùng Docker: xác minh container đang chạy có mount đúng `/home/thuytran/ws` tại `/home/ws` bằng `docker ps`, sau đó mới dùng `docker exec`. Lưu ý `src/.agent/rules/workspace.md` (áp dụng cho nhánh voice cũ) từng yêu cầu không dùng `docker exec`; không ghi đè hoặc sửa file cũ, cần báo rõ bối cảnh chạy (trong container hay từ host) khi thực thi.

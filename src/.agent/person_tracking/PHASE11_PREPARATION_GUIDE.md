@@ -20,17 +20,15 @@
 - **Ghép nối hệ thống chính (Main System Integration):** Bắt buộc sử dụng `ROS_DOMAIN_ID=0` (đồng bộ với Voice, Nav2 và Base Controller).
 - **Kiểm thử cô lập hoặc chẩn đoán riêng (Isolated Diagnostic Tests):** Sử dụng `ROS_DOMAIN_ID=43` (Perception/ROS runtime) hoặc `ROS_DOMAIN_ID=44` (Gazebo/Simulation baseline).
 
-### 1.2 Phân lập Build Workspace
-Luôn build và nạp môi trường phân hệ `person_tracking` cách ly:
+### 1.2 Build Workspace Thống nhất
+Build và nạp môi trường phân hệ `person_tracking` trong overlay chuẩn `/home/ws/install`:
 ```bash
 cd /home/ws
 source /opt/ros/jazzy/setup.bash
 colcon build \
   --packages-select person_tracking \
-  --build-base build_tracking \
-  --install-base install_tracking \
   --symlink-install
-source /home/ws/install_tracking/setup.bash
+source /home/ws/install/setup.bash
 ```
 
 ### 1.3 Nguyên tắc Phân quyền Điều khiển & Chuỗi Escort Hoàn chỉnh
@@ -320,14 +318,14 @@ ros2 run tf2_ros tf2_echo camera_link camera_color_optical_frame
    ```bash
    export ROS_DOMAIN_ID=0
    source /opt/ros/jazzy/setup.bash
-   source /home/ws/install_tracking/setup.bash
+   source /home/ws/install/setup.bash
    ros2 launch person_tracking perception_pipeline.launch.py source_mode:=live_astra
    ```
 4. **Terminal 4 — Escort Navigation Stack (Tracking Overlay Launch):**
    ```bash
    export ROS_DOMAIN_ID=0
    source /opt/ros/jazzy/setup.bash
-   source /home/ws/install_tracking/setup.bash
+   source /home/ws/install/setup.bash
    ros2 launch person_tracking escort_navigation_real.launch.py \
      map:=/path/to/airport_map.yaml \
      use_sim_time:=false \

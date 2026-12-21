@@ -2,7 +2,7 @@
 name: ros2-jazzy
 description: >-
   Quy trình thao tác, build và chẩn đoán hệ thống ROS 2 Jazzy trong Dev Container (/home/ws):
-  colcon build chọn package, source overlay (install vs install_tracking), ros2 doctor, node, topic, service,
+  colcon build chọn package, source overlay thống nhất (/home/ws/install/setup.bash), ros2 doctor, node, topic, service,
   action, lifecycle, QoS, DDS/ROS_DOMAIN_ID, TF và rosbag.
   Kích hoạt khi người dùng nhắc tới: ROS 2, Jazzy, colcon build, source overlay, ros2 topic/node/service/action/lifecycle,
   QoS mismatch, TF tree, ros2 doctor, rosbag, ROS_DOMAIN_ID hoặc lỗi build/chạy package trong ws.
@@ -20,14 +20,12 @@ description: >-
 ## 2. Bước kiểm tra chỉ đọc trước khi thao tác
 1. Xác minh đúng môi trường ROS 2 Jazzy:
    - `echo $ROS_DISTRO` (phải là `jazzy`), `echo $ROS_DOMAIN_ID` (mặc định `0`), `echo $ROS_AUTOMATIC_DISCOVERY_RANGE`.
-2. Xác minh đúng overlay theo phân hệ:
-   - Chung (`linorobot2`, `airport_robot_voice`, ...): `source /opt/ros/jazzy/setup.bash && source /home/ws/install/setup.bash`.
-   - Riêng `person_tracking` (cô lập): dùng `build_tracking/` và `install_tracking/` theo `src/.agent/skills/ros2-person-tracking/SKILL.md`, **không** chạy `colcon build` trần ở root làm ghi đè artifact phân hệ khác.
+2. Xác minh overlay chuẩn thống nhất của workspace:
+   - Toàn bộ phân hệ (`linorobot2`, `airport_robot_voice`, `person_tracking`, ...): `source /opt/ros/jazzy/setup.bash && source /home/ws/install/setup.bash`.
 
 ## 3. Thao tác chuẩn (khi được yêu cầu)
 1. **Build chọn lọc (không build toàn workspace nếu không cần):**
-   - Chung: `colcon build --packages-select <pkg> --symlink-install`
-   - Riêng `person_tracking`: `colcon build --packages-select person_tracking --build-base build_tracking --install-base install_tracking --symlink-install`
+   - `colcon build --packages-select <pkg> --symlink-install` (build vào `build/`, `install/`, `log/` thống nhất).
 2. **Chẩn đoán đồ thị ROS 2 (chỉ đọc):**
    - Tổng quan: `ros2 doctor --report`
    - Node/Topic/QoS: `ros2 node list`, `ros2 topic list -t`, `ros2 topic info -v <topic>` (kiểm tra `Reliability`, `Durability` — ví dụ `TRANSIENT_LOCAL` vs `VOLATILE`), `ros2 topic hz <topic>`.

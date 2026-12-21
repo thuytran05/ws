@@ -6,9 +6,6 @@ source /opt/ros/jazzy/setup.bash
 if [ -f /home/ws/install/setup.bash ]; then
     source /home/ws/install/setup.bash
 fi
-if [ -f /home/ws/install_tracking/setup.bash ]; then
-    source /home/ws/install_tracking/setup.bash
-fi
 
 LOG_DIR="/home/ws/src/.agent/person_tracking/evidence/phase_10"
 mkdir -p "$LOG_DIR"

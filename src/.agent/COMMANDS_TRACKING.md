@@ -58,15 +58,13 @@ cd /home/ws
 # Source môi trường ROS 2 Jazzy nền tảng
 source /opt/ros/jazzy/setup.bash
 
-# [ĐÃ KIỂM CHỨNG TẠI PHASE 2] Build cô lập riêng cho package person_tracking
+# Build package person_tracking vào overlay thống nhất của workspace (/home/ws/build, /home/ws/install)
 colcon build \
   --packages-select person_tracking \
-  --build-base build_tracking \
-  --install-base install_tracking \
   --symlink-install
 
-# Source overlay riêng của tracking sau khi build
-source /home/ws/install_tracking/setup.bash
+# Source overlay thống nhất sau khi build
+source /home/ws/install/setup.bash
 ```
 
 ---
@@ -77,7 +75,7 @@ source /home/ws/install_tracking/setup.bash
 ```bash
 cd /home/ws
 source /opt/ros/jazzy/setup.bash
-source /home/ws/install_tracking/setup.bash
+source /home/ws/install/setup.bash
 export ROS_DOMAIN_ID=42
 
 # Chạy toàn bộ 16 tests của adapter, đồng bộ stamp và source node (100% PASS)
@@ -173,7 +171,7 @@ ros2 launch person_tracking escort.launch.py use_sim_time:=true
 ```bash
 cd /home/ws
 source /opt/ros/jazzy/setup.bash
-source /home/ws/install_tracking/setup.bash
+source /home/ws/install/setup.bash
 export ROS_DOMAIN_ID=43
 ```
 
@@ -314,7 +312,7 @@ python3 /home/ws/src/person_tracking/test/check_astra_hardware_topics.py \
 ```bash
 cd /home/ws
 source /opt/ros/jazzy/setup.bash
-source /home/ws/install_tracking/setup.bash
+source /home/ws/install/setup.bash
 export ROS_DOMAIN_ID=43
 ros2 launch person_tracking astra_tracking_debug.launch.py \
   device:=cuda:0 \

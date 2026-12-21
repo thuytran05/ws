@@ -16,9 +16,6 @@ __pycache__/
 build/
 install/
 log/
-build_tracking/
-install_tracking/
-log_tracking/
 
 # Runtime sockets & temporary files
 .voice-audio/

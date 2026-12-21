@@ -640,3 +640,115 @@ Chạy cùng tập 76 câu kiểm thử trên cả 3 danh mục riêng biệt (`
   1. Dựa trên quy tắc/biểu thức chính quy cục bộ quanh cụm từ phủ định và động từ hành động nên không phân tích cú pháp đầy đủ cho phủ định tách xa động từ (ví dụ nhiều mệnh đề xen giữa), phủ định kép hoặc cách nói khẩu ngữ/ẩn dụ ngoài bộ mẫu đã định nghĩa.
   2. Các câu chứa hàm ý phủ định nhưng không dùng từ khóa trong tập mẫu vẫn phụ thuộc vào điểm ngưỡng `35.0` và có thể cần hành khách nói lại rõ ràng.
   3. Cặp đồng dạng sau bỏ dấu thanh `"chờ"` / `"chớ"` $\rightarrow$ `"chơ"` trước động từ hành động tiếp tục được xử lý thận trọng theo nhánh phủ định (`action=None`, yêu cầu xác nhận).
+
+
+---
+
+## 16. Rà soát Tổng thể, Đơn giản hóa NLU, Tạm dừng/Tiếp tục Escort và Thống nhất Workspace ROS 2 (2026-12-22)
+
+- **Commit nền:** `19477de2d6fce70ba0415f742066b990c23a95aa` (`test(nlu): khảo sát tham số so khớp gần đúng bằng SequenceMatcher`)
+- **Overlay build & kiểm thử mới (đã thống nhất):** `/opt/ros/jazzy/setup.bash` + `/home/ws/install/setup.bash` (`ROS_DOMAIN_ID=42`, đã gỡ bỏ hoàn toàn `build_tracking/`, `install_tracking/`, `log_tracking/`).
+- **Trạng thái Git:** Thay đổi đang giữ tại working tree chờ người dùng kiểm tra (**CHƯA commit, CHƯA push**).
+- **Trạng thái Giai đoạn 2 (tham số chấm điểm NLU):** **CHƯA áp dụng vào `nlu.py` / `intents.json`** — chờ người dùng phê duyệt phương án khuyến nghị trước khi chỉnh mã nguồn sản phẩm.
+
+### 16.1. Giai đoạn 1 — Loại bỏ `difflib.SequenceMatcher` khỏi `nlu.py` (`CONFIRMED`)
+
+- **Thay đổi trong `src/airport_robot_voice/airport_robot_voice/nlu.py`:**
+  - Xóa `import difflib`, xóa phương thức `_in_vocab()`, loại bỏ các ngưỡng so khớp gần đúng (`len >= 5`, `abs(len(w)-len(v)) <= 2`, `ratio >= 0.88`).
+  - Trong `_score_one(words, vocab)`: chỉ so khớp chính xác `if w in vocab` sau chuẩn hóa tiếng Việt thống nhất (NFC, chữ thường, bỏ dấu câu, chỉ bỏ 5 dấu thanh, giữ `â, ă, ê, ô, ơ, ư, đ`).
+  - Bảo toàn nguyên vẹn: bộ từ vựng thống nhất, công thức IDF, trích xuất mã cổng/địa điểm, quy tắc phủ định/hủy/đổi đích/nhiều điểm đến, 23 ý định và mọi ngưỡng hiện tại.
+- **Đối chứng BEFORE (`(5, 2, 0.88)`) vs AFTER (`EXACT_ONLY`) trên tập 400 câu của commit `19477de`:**
+  - Tập câu sạch đúng chính tả (`100` câu): **0 câu bị giảm** (`100%` bảo toàn).
+  - Tập 4 mẫu nhận dạng giọng nói Faster-Whisper thực tế (`faster_whisper_verification.log:L487-L490`): **4/4 giữ nguyên** (`0` câu bị giảm).
+  - Tập biến thể lỗi ký tự nhân tạo (`150` câu thiếu/thừa/sai ký tự): **18 câu không còn khớp** (`8` câu `dev`: `U101, U102, U103, U151, U152, U153, U163, U173`; `10` câu `test`: `U105, U110, U130, U155, U159, U160, U162, U205, U210, U230`), trong đó `15/18` câu là lỗi gõ từ mượn tiếng Anh (`checkin`, `toilet`, `wifi`, `lounge`) và `3/18` câu là lặp ký tự tiếng Việt — minh chứng trung thực cho quyết định ưu tiên độ đơn giản và khả năng giải thích khi đầu vào chính là giọng nói Faster-Whisper.
+
+### 16.2. Giai đoạn 2 — Khảo sát Công thức Cộng điểm, Ngưỡng và Priority (`CONFIRMED` — Chờ Phê duyệt)
+
+- **Thư mục thực nghiệm tự khép kín:** `src/airport_robot_voice/experiments/nlu_scoring_eval/`
+  - `build_scoring_dataset.py` (`SEED=2026`) sinh `dataset_voice_23intents.json` (`364` câu: `254 dev` / `110 test`, phủ 23/23 ý định, không rò rỉ biến thể) và `dataset_real_22_10_c7.json` (`80` câu cho bản đồ thật `places.json` — `22_10_c7`).
+  - `run_scoring_survey.py` khảo sát `160` cấu hình Stage 1 (`A/B/C/D × 10 ngưỡng 25..80`) + `30` cấu hình Stage 2 (`noprio`, `pm ∈ {0, 5, 10, 15}`), xuất `stage1_formula_threshold.csv`, `stage2_priority_ablation.csv`, `summary.json`, `plot_scoring_survey.png` và `REPORT_NLU_SCORING_EXPERIMENT.md`.
+- **Nguyên nhân gốc 3 câu OOS bị hiểu nhầm ở cấu hình hiện tại (`B(90,5)_th35_pm10`):**
+  1. `"Huy hiệu này đẹp thật đấy"` $\rightarrow$ `cancel_robot` (`cancel`, `95.0`): cụm boost 1 từ `"huy"` cộng với hàm sàn $\max(S_{\text{base}}, 90) + 5\cdot 1 = 95.0$.
+  2. `"Kể cho tôi một câu chuyện cười đi"` $\rightarrow$ `cancel_robot` (`cancel`, `46.1`): `"chuyện"` $\to$ `"chuyên"` trùng `"chuyến"` trong `cancel_robot`, vượt ngưỡng thấp `35.0`.
+  3. `"Khách sạn nào gần đây giá rẻ"` $\rightarrow$ `place_not_found` (từ `ask_toilet`, `46.6`): `"gần"` $\to$ `"gân"` ($df=1$, $\text{IDF}=3.485$) vượt ngưỡng `35.0`.
+- **So sánh Biên Pareto (phân tách hành động chuyển động sai `wm` và hành động thông tin sai `wi`):**
+
+| Cấu hình | DEV Exact (`254`) | DEV Valid (`156`) | DEV FAR_OOS | DEV `wm` | TEST Exact (`110`) | TEST FAR_OOS | TEST `wm` | REAL `22_10_c7` (`80`) | REAL FAR_OOS | REAL `wm` | 3 câu OOS ví dụ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `B(90,5)_th35_pm10` (Hiện tại) | 75.20% | 97.44% | **38.78%** | 34 | 74.55% | **33.33%** | 13 | 87.50% | **43.75%** | 6 | 0/3 đúng |
+| `A(0,0)_th60_pm10` (Không boost) | 91.34% | 89.74% | 4.08% | 6 | 89.09% | 0.00% | 1 | 90.00% | 6.25% | 1 | 3/3 đúng |
+| `D(0,20)_th70_pm10` ($L \ge 2$) | 95.67% | 94.87% | 2.04% | 4 | 96.36% | 0.00% | 0 | 92.50% | 6.25% | 1 | 3/3 đúng (nhưng tụt lệnh đơn từ `"Đổi sang cổng B2"`) |
+| `B(90,5)_th70_pm10` (Chỉ nâng ngưỡng) | 96.85% | 97.44% | 3.06% | 4 | 94.55% | 0.00% | 0 | 96.25% | 12.50% | 2 | 2/3 đúng (vẫn lỗi `"Huy hiệu..."` `95.0`) |
+| **`C(0,15)_th70_pm10` (Khuyến nghị)** | **96.06%** | **95.51%** | **2.04%** | **4** | **95.45%** | **0.00%** | **0** | **95.00%** | **6.25%** | **1** | **3/3 đúng** |
+| `C(0,20)_th80_pm10` (Siết tối đa) | 94.49% | 91.67% | **0.00%** | 2 | 95.45% | **0.00%** | 0 | 95.00% | **0.00%** | 0 | 3/3 đúng (nhưng từ chối `"Tôi muốn đến cổng B3"` `75.5`) |
+
+- **Khuyến nghị trình duyệt (CHƯA áp dụng vào `nlu.py`):** **`C(0,15)_th70_pm10`** ($S_{\text{new}} = S_{\text{base}} + 15L$, `threshold = 70.0`, giữ `priority = True` với `priority_margin = 10.0`). Bỏ được hàm sàn `max(S_base, 90)`, giải quyết cả 3 câu OOS ví dụ, giảm `FAR_OOS` từ `33–44%` xuống `0–6.25%` trong khi giữ độ phủ câu hợp lệ `95.3–95.6%` trên cả 3 tập.
+
+### 16.3. Giai đoạn 3 — Tạm dừng Chủ động (`PAUSED`) và Tiếp tục (`RESUME`) trong Chế độ Escort (`CONFIRMED`)
+
+- **Phân tách rõ hai cơ chế dừng:**
+  - **Dừng tự động (`WAITING_FOR_PASSENGER` / `auto_stop_active=True`):** phát sinh bởi khoảng cách, mất quan sát ngắn hạn, lỗi depth/position/camera hoặc Velocity Guard; tự tiếp tục khi điều kiện hồi phục **nếu không có tạm dừng chủ động**.
+  - **Tạm dừng chủ động (`TrackingState.PAUSED`, `user_paused=True`, `MissionState.PAUSED`):** phát sinh bởi lệnh người dùng (`pause`); hủy goal Nav2 hiện hành nhưng **bảo toàn** `session_id`, `mission_id`, đích đến, đóng motion gate của `VelocityGuard` (`GATE_CLOSED_PAUSED` $\rightarrow$ `(0.0, 0.0, 0.0)`), chặn manual teleop, và **tuyệt đối không tự chạy lại** khi hành khách bước lại gần hay quay lại FOV.
+  - **Đồng tồn tại:** `PassengerLockManager` duy trì độc lập `user_paused` và `auto_stop_active`/`auto_stop_reason`; gỡ một nguyên nhân không gỡ nguyên nhân còn lại.
+- **Điều kiện bắt buộc để `RESUME` trong `NavCommandNode.check_escort_resume_gating()`:**
+  1. Không có `unresolved_goals` hay `_unconfirmed_terminal`; `state == MissionState.PAUSED`, `_active_goal_handle is None`.
+  2. Heartbeat `/tracking/session_state` tươi cả monotonic lẫn ROS clock ($\le 1.0\,\text{s}$), khớp `session_id`, `locked=True`, `state ∈ {PAUSED, LOCKED_WAIT_DESTINATION}`.
+  3. `camera_ready != False`, `obs_fresh=True`, `auto_stop_active != True`, `position_valid=True`, `near_edge != True`, `depth_proven=True`, $0 < d \le 2.2\,\text{m}$.
+  4. `/tracking/guard_status` tươi (nếu có), `resume_ready != False`, không có mã chặn an toàn (`ESCORT_STOP_*`, `CAMERA_*`, `OBSERVATION_*`, `DEGRADED_*`, ...).
+  5. `/tracking/watchdog_status` tươi (nếu có), `tripped != True` và `active_zeroing != True`.
+  6. Nếu bị từ chối: giữ nguyên `PAUSED`, phát phản hồi `REJECTED / ESCORT_RESUME_<REASON>`, **không xếp hàng để tự chạy lại sau**.
+- **File mã nguồn đã sửa:**
+  - `src/person_tracking/person_tracking/passenger_lock_manager.py` (`TrackingState.PAUSED`, `user_paused`, `auto_stop_active`, `near_edge`, `camera_ready`, xử lý `ESCORT_PAUSED` non-terminal và resume từ `PAUSED`).
+  - `src/person_tracking/person_tracking/tracking_manager_node.py` (chấp nhận `NAVIGATING` từ `PAUSED`).
+  - `src/person_tracking/person_tracking/velocity_guard.py` & `velocity_guard_node.py` (chặn manual teleop ở `PAUSED`, xóa `latest_cmd_vel` khi đóng gate, thêm `evaluate_resume_readiness()` và xuất `resume_ready`/`resume_block_reason` lên `/tracking/guard_status`).
+  - `src/person_tracking/person_tracking/velocity_watchdog_node.py` (bổ sung topic chẩn đoán `/tracking/watchdog_status`).
+  - `src/airport_robot_voice/airport_robot_voice/nav_command_node.py` (bật `pause`/`resume` trong `enable_escort=True`, thêm vào `supported_actions`, phát `ESCORT_PAUSED` non-terminal thay vì `GOAL_COMPLETED/CANCELED` khi pause, thêm `check_escort_resume_gating()`, giữ `PAUSED` khi `replace`, xóa sạch khi `cancel`, bảo toàn non-escort).
+  - `src/.agent/UI_THIN_CLIENT_CONTRACT.md` (cập nhật mục hỗ trợ `pause`/`resume` trong `enable_escort: true`).
+- **Kiểm thử:**
+  - Thêm mới `src/airport_robot_voice/test/test_escort_pause_resume.py` gồm **16/16 ca** (`test_01`..`test_15` bắt buộc với dữ liệu thật qua `PassengerLockManager` / `VelocityGuard` / `VelocityWatchdog` không override giả, cộng `test_16_real_ros2_multinode_pause_resume_pipeline` chạy 4 node ROS 2 thật `TrackingManagerNode`, `VelocityGuardNode`, `VelocityWatchdogNode`, `NavCommandNode` qua topic ROS 2 thật).
+  - Cập nhật `src/airport_robot_voice/test/test_ui_contract.py` (trước đây khẳng định `PAUSE_UNSUPPORTED_IN_ESCORT` theo đặc tả cũ; nay xác minh `pause` chuyển sang `PAUSED`, `supported_actions` có `pause`/`resume`, và `resume` không có phiên hợp lệ bị từ chối bằng `ESCORT_RESUME_*`).
+
+### 16.4. Giai đoạn 4 — Thống nhất Workspace ROS 2 (`CONFIRMED`)
+
+- Clean build trong shell sạch của container ROS 2 Jazzy (`source /opt/ros/jazzy/setup.bash` — không source `install_tracking`):
+  - `colcon build --packages-select person_tracking airport_robot_voice --symlink-install`: **`PASS`** (`1.32s`).
+- Xác minh trên overlay thống nhất duy nhất (`/home/ws/install/setup.bash`):
+  - `ros2 pkg prefix person_tracking` $\rightarrow$ `/home/ws/install/person_tracking`
+  - `ros2 pkg prefix airport_robot_voice` $\rightarrow$ `/home/ws/install/airport_robot_voice`
+  - Các package khác (`linorobot2_navigation`, `astra_camera`, `sllidar_ros2`, `teleop_pkg`) đều trỏ về `/home/ws/install/<pkg>`, không bị ảnh hưởng.
+  - Toàn bộ 6 executable của `person_tracking`, 5 executable của `airport_robot_voice`, các launch file và config JSON/YAML phân giải đầy đủ từ `/home/ws/install/`.
+- Đã cập nhật 4 script `src/person_tracking/test/execute_*.sh`, `.gitignore`, `COMMANDS_TRACKING.md`, `COMMANDS_VOICE.md`, `PHASE11_PREPARATION_GUIDE.md` và các file `.agents/` (`02-environment-ros2.md`, `02-environment-and-hardware.md`, `04-known-issues-decisions-and-status.md`, `ros2-jazzy/SKILL.md`, `project-audit/SKILL.md`, `regression-testing/SKILL.md`), sau đó **đã xóa hoàn toàn** `build_tracking/`, `install_tracking/`, `log_tracking/`.
+
+### 16.5. Giai đoạn 5 — Dọn dẹp Repository và Kiểm toán Thư mục Gốc (`CONFIRMED`)
+
+- **Đã xóa khỏi working tree:** `src/airport_robot_voice/experiments/fuzzy_matching_eval/` (7 file); toàn bộ dữ liệu và báo cáo thí nghiệm `SequenceMatcher` vẫn được bảo toàn vĩnh viễn trong lịch sử Git tại commit **`19477de2d6fce70ba0415f742066b990c23a95aa`**.
+- **Giữ gọn:** `src/airport_robot_voice/experiments/nlu_scoring_eval/` (thí nghiệm Giai đoạn 2).
+- **Kiểm toán file tại thư mục gốc `/home/ws/`:**
+  - `yolo26n-pose.pt` (`7.87 MB`, tracked): **GIỮ NGUYÊN** — được tham chiếu trực tiếp làm `model_path` mặc định tại 8 file mã nguồn/launch/test của `person_tracking` (`person_detector_node.py:47`, `multi_person_tracker.py:112`, `perception_pipeline.launch.py:23`, `astra_tracking_debug.launch.py:22`, `webcam_debug.launch.py:20`, ...).
+  - `kiem_tra_bringup.py` (`10.7 KB`, tracked): **GIỮ NGUYÊN** — script chẩn đoán bringup phần cứng cá nhân của người dùng.
+  - `voice-test.wav` (`119 KB`, tracked): **GIỮ NGUYÊN** — tệp WAV mẫu thử STT thủ công.
+- **Bảo toàn bắt buộc:** `src/airport_robot_voice/resource/airport_robot_voice`, `src/person_tracking/resource/person_tracking`, `src/person_tracking/fixtures/synthetic_video.mp4` và repository độc lập `src/sllidar_ros2/` (không sửa, không xóa, không stage).
+
+### 16.6. Giai đoạn 6 — Dữ liệu Chuẩn Báo cáo Đồ án II (Bản đồ Thật `22_10_c7`) & Phân loại Bằng chứng
+
+- **Bản đồ thật `22_10_c7` (`places.json`, 6 điểm đích):** `gate_b1`, `gate_b2`, `gate_b3`, `restroom`, `waiting_lounge`, `info_desk`.
+- **Phân tích định lượng câu `"Dẫn tôi đến cổng B1"` trên `places.json`:**
+  - Chuẩn hóa: `"dân tôi đên công b1"` $\rightarrow$ từ nội dung: `['dân', 'công', 'b1']`.
+  - DF / IDF ($N=23$): `'dân'` ($df=5, \text{IDF}=2.3863$), `'công'` ($df=2, \text{IDF}=3.0794$), `'b1'` ($df=1, \text{IDF}=3.4849$); tổng mẫu số $W_{\text{total}} = 8.9506$.
+  - Điểm 23 ý định: `guide_me` đạt $S_{\text{base}} = 100.00$ (khớp boost `"dân tôi đên"`, $L=3$: `115.00` theo `B(90,5)`, `145.00` theo `C(0,15)`); `ask_gate_location` (`34.40`); `capability`/`ask_checkin`/`cancel_robot`/`ask_status` (`26.66`); 17 ý định còn lại (`0.00`). Trích xuất đích: `target='gate_b1'`, `action='navigate'`.
+- **Phân loại bằng chứng nghiêm ngặt:**
+  - **Văn bản offline:** Tập `364` câu `dataset_voice_23intents.json`, tập `80` câu `dataset_real_22_10_c7.json`, `4` transcript Faster-Whisper đã lưu.
+  - **Kiểm thử ROS 2 trong container (`ROS_DOMAIN_ID=42`, `/home/ws/install`):** `359` ca kiểm thử unit/integration/stress của `airport_robot_voice` và `person_tracking`.
+  - **Mô phỏng Gazebo:** Đã kiểm chứng ở các đợt nghiệm thu trước (chưa chạy lại lượt Gazebo mới trong phiên này — `NOT RUN` cho phiên hiện tại).
+  - **Phần cứng robot thật (Astra S + LiDAR + ESP32-S3 + Micro ThinkPad + loa thật):** **`CHƯA THU THẬP` / `NOT RUN`** trong phiên này (bao gồm: tỷ lệ WER/tốc độ STT thực địa trong tiếng ồn sân bay, thời gian phản hồi pause/resume end-to-end trên bánh xe thật, sai số khoảng cách Astra S thực tế theo cự ly và độ ổn định bám hành khách nhiều người thực địa).
+
+### 16.7. Giai đoạn 7 — Tổng hợp Kết quả Kiểm thử Toàn diện (`ROS_DOMAIN_ID=42`, Overlay Thống nhất `/home/ws/install`)
+
+| Nhóm kiểm thử | Trước (`19477de`) | Sau (overlay `/home/ws/install`) | Trạng thái |
+|---|---:|---:|---|
+| `airport_robot_voice` (`pytest -q src/airport_robot_voice/test`) | `152 PASS` | **`168 PASS`, `0 FAIL`, `0 SKIP`** (`+16` ca Escort pause/resume, gồm đa-node ROS 2 thật) | **PASS** |
+| `person_tracking` non-stress (`pytest -q src/person_tracking/test --ignore=...stress.py`) | `185 PASS` | **`185 PASS`, `0 FAIL`, `0 SKIP`** | **PASS** |
+| `person_tracking` runtime stress (`test_t25_ros_runtime_stress.py`) | `6 PASS` | **`6 PASS`, `0 FAIL`, `0 SKIP`** | **PASS** |
+| **Tổng cộng 2 package (`airport_robot_voice` + `person_tracking`)** | **`343 PASS`** | **`359 PASS`, `0 FAIL`, `0 SKIP`** | **PASS** |
+| Các package khác trong workspace (`linorobot2`, `astra_camera`, `sllidar_ros2`, `teleop_pkg`) | — | Chưa chạy test riêng (đã xác minh prefix overlay) | **NOT RUN** |
+| Kiểm thử phần cứng trên robot thật | — | Không phát lệnh chuyển động tới xe thật | **NOT RUN** |

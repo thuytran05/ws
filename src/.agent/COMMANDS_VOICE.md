@@ -1085,7 +1085,6 @@ bash /home/ws/src/airport_robot_voice/scripts/execute_phase9_verification.sh
 # Terminal 1: Khởi chạy Gazebo + Nav2 + Escort Tracking:
 source /opt/ros/jazzy/setup.bash
 [ -f /home/ws/install/setup.bash ] && source /home/ws/install/setup.bash
-[ -f /home/ws/install_tracking/setup.bash ] && source /home/ws/install_tracking/setup.bash
 ros2 launch person_tracking gazebo_escort_integration.launch.py gui:=false enable_test_scan:=true enable_watchdog:=true
 
 # Terminal 2: Khởi chạy Voice với enable_escort:=true:
