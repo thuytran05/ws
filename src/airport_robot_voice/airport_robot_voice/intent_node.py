@@ -117,15 +117,22 @@ class IntentNode(Node):
             cid = c.get('id')
             if not cid:
                 continue
+            existing_cat = self.engine.categories.get(cid, {})
+            raw_aliases = c.get('aliases')
+            aliases = list(raw_aliases) if isinstance(raw_aliases, list) else list(existing_cat.get('aliases', []))
+            raw_policy = c.get('policy')
+            policy = raw_policy if raw_policy is not None else existing_cat.get('policy', 'shortest_path')
             cats_dict[cid] = {
                 'name': c.get('name', cid),
-                'desc': c.get('description', ''),
+                'desc': c.get('description', existing_cat.get('desc', '')),
+                'aliases': aliases,
+                'policy': policy,
                 'enabled': bool(c.get('enabled', True)),
-                'members': list(c.get('members', [])),
+                'members': list(c.get('members', existing_cat.get('members', []))),
             }
         self.engine.reload_places({
             'places': places_dict,
-            'categories': cats_dict or self.engine.categories,
+            'categories': cats_dict if 'categories' in cat else self.engine.categories,
             'services': self.engine.services,
         })
         self._catalog_revision = rev
@@ -216,7 +223,14 @@ class IntentNode(Node):
             intent_payload['allow_replace'] = allow_replace
             if action in ('none', 'unknown', None):
                 intent_payload['action'] = 'nlu_rejected'
-                intent_payload['reason'] = 'NEGATED_COMMAND' if r['intent'] == 'negated' else 'UNKNOWN_INTENT'
+                if r['intent'] == 'negated' or str(r['intent']).startswith('negated_'):
+                    intent_payload['reason'] = 'NEGATED_COMMAND'
+                elif r['intent'] == 'category_disabled':
+                    intent_payload['reason'] = 'CATEGORY_DISABLED'
+                elif r['intent'] == 'unsupported_category_policy':
+                    intent_payload['reason'] = 'UNSUPPORTED_CATEGORY_POLICY'
+                else:
+                    intent_payload['reason'] = 'UNKNOWN_INTENT'
 
         # Luôn publish /voice/intent cho các thành phần điều hướng / giám sát
         self.pub_intent.publish(String(data=json.dumps(intent_payload, ensure_ascii=False)))

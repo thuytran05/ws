@@ -2,7 +2,7 @@
   "_comment": "Danh mục địa điểm cho bản đồ thật 22_10_c7 đã xoay ngang. Tọa độ x, y, yaw theo frame map.",
   "_demo_data": true,
   "map_id": "22_10_c7",
-  "revision": 2,
+  "revision": 4,
   "places": {
     "info_desk": {
       "name": "quầy thông tin",
@@ -94,13 +94,15 @@
       "frame_id": "map"
     },
     "toilet_1": {
-      "name": "nhà vệ sinh",
+      "name": "nhà vệ sinh 1",
       "desc": "trên hành lang chính, gần nhánh ngắn phía trên",
       "aliases": [
-        "nhà vệ sinh",
-        "toilet",
-        "phòng vệ sinh",
-        "vệ sinh"
+        "nhà vệ sinh 1",
+        "nhà vệ sinh một",
+        "toilet 1",
+        "toilet một",
+        "phòng vệ sinh 1",
+        "wc 1"
       ],
       "category": "toilet",
       "enabled": true,
@@ -108,6 +110,99 @@
       "y": 45.675,
       "yaw": 1.570796,
       "frame_id": "map"
+    },
+    "toilet_2": {
+      "name": "nhà vệ sinh 2",
+      "desc": "trên hành lang chính, phía bên trái quầy thông tin",
+      "aliases": [
+        "nhà vệ sinh 2",
+        "nhà vệ sinh hai",
+        "toilet 2",
+        "toilet hai",
+        "phòng vệ sinh 2",
+        "wc 2"
+      ],
+      "category": "toilet",
+      "enabled": true,
+      "x": 31.8,
+      "y": 45.8,
+      "yaw": 1.570796,
+      "frame_id": "map"
+    },
+    "food_court": {
+      "name": "khu ăn uống",
+      "desc": "ở nhánh phía trên bên trái hành lang chính",
+      "aliases": [
+        "khu ăn uống",
+        "ăn uống",
+        "nhà hàng",
+        "quán ăn",
+        "quán cà phê",
+        "cà phê",
+        "food court"
+      ],
+      "category": "food",
+      "enabled": true,
+      "x": 23.7,
+      "y": 48.0,
+      "yaw": 3.141593,
+      "frame_id": "map"
+    },
+    "baggage": {
+      "name": "băng chuyền hành lý",
+      "desc": "gần lối mở phía dưới đoạn cuối hành lang bên trái",
+      "aliases": [
+        "băng chuyền hành lý",
+        "băng chuyền",
+        "baggage",
+        "baggage claim",
+        "lấy hành lý",
+        "nhận hành lý"
+      ],
+      "category": "baggage",
+      "enabled": true,
+      "x": 12.8,
+      "y": 44.7,
+      "yaw": -1.570796,
+      "frame_id": "map"
+    },
+    "security": {
+      "name": "cửa an ninh",
+      "desc": "cuối hành lang chính phía bên phải, sau cổng B3",
+      "aliases": [
+        "cửa an ninh",
+        "an ninh",
+        "soi chiếu",
+        "soi chiếu an ninh",
+        "kiểm tra an ninh",
+        "security"
+      ],
+      "category": "security",
+      "enabled": true,
+      "x": 89.65,
+      "y": 45.55,
+      "yaw": 0.0,
+      "frame_id": "map"
+    }
+  },
+  "categories": {
+    "toilet": {
+      "name": "nhà vệ sinh",
+      "desc": "Chọn nhà vệ sinh khả dụng có đường đi ngắn nhất theo planner Nav2",
+      "aliases": [
+        "nhà vệ sinh",
+        "toilet",
+        "wc",
+        "phòng vệ sinh",
+        "restroom",
+        "vệ sinh"
+      ],
+      "enabled": true,
+      "policy": "shortest_path",
+      "members": [
+        "toilet_1",
+        "toilet_2"
+      ]
     }
   }
 }

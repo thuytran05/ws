@@ -4,6 +4,7 @@ Unit tests cho lõi NLU tiếng Việt của airport_robot_voice.
 Chạy độc lập bằng pytest hoặc python3.
 """
 
+import json
 import os
 import unicodedata
 import pytest
@@ -505,11 +506,70 @@ class TestUnifiedNluBusinessAndRegressions:
         assert real_engine.process("Đổi sang cổng B2")['target'] == 'gate_b2'
         assert real_engine.process("Dẫn tôi đến quầy thông tin")['target'] == 'info_desk'
         assert real_engine.process("Dẫn tôi đến quầy làm thủ tục")['target'] == 'checkin'
-        assert real_engine.process("Dẫn tôi đến nhà vệ sinh")['target'] == 'toilet_1'
+        # Gọi nhóm nhà vệ sinh -> category toilet + shortest_path; gọi đích cụ thể -> toilet_1 + direct
+        r_toilet_grp = real_engine.process("Dẫn tôi đến nhà vệ sinh")
+        assert r_toilet_grp['action'] == 'navigate'
+        assert r_toilet_grp['target'] is None
+        assert r_toilet_grp['category'] == 'toilet'
+        assert r_toilet_grp['selection_policy'] == 'shortest_path'
+        r_wc = real_engine.process("WC ở đâu")
+        assert r_wc['action'] == 'navigate'
+        assert r_wc['target'] is None
+        assert r_wc['category'] == 'toilet'
+        assert r_wc['selection_policy'] == 'shortest_path'
+        r_toilet_1 = real_engine.process("Dẫn tôi đến nhà vệ sinh 1")
+        assert r_toilet_1['action'] == 'navigate'
+        assert r_toilet_1['target'] == 'toilet_1'
+        assert r_toilet_1['selection_policy'] == 'direct'
+        r_toilet_2 = real_engine.process("Dẫn tôi đến nhà vệ sinh 2")
+        assert r_toilet_2['action'] == 'navigate'
+        assert r_toilet_2['target'] == 'toilet_2'
+        assert r_toilet_2['selection_policy'] == 'direct'
+        assert real_engine.process("Khu ăn uống ở đâu")['target'] == 'food_court'
+        assert real_engine.process("Băng chuyền hành lý ở đâu")['target'] == 'baggage'
+        assert real_engine.process("Cửa an ninh ở đâu")['target'] == 'security'
         # Điểm chỉ có trên mô phỏng không được trộn vào 22_10_c7
         r_a3_real = real_engine.process("Dẫn tôi đến cổng A3")
         assert r_a3_real['intent'] == 'place_not_found'
         assert r_a3_real['action'] is None
+
+    def test_category_disabled_and_unsupported_policy_in_nlu(self):
+        cur_dir = os.path.dirname(os.path.abspath(__file__))
+        cfg_dir = os.path.join(os.path.dirname(cur_dir), 'config')
+        eng = NluEngine(
+            os.path.join(cfg_dir, 'intents.json'),
+            os.path.join(cfg_dir, 'places.json'),
+        )
+        # 1. Category bị tắt (enabled=False) -> không phát action navigate
+        data_disabled = json.loads(json.dumps(eng.places_data))
+        data_disabled['categories']['toilet']['enabled'] = False
+        eng.reload_places(data_disabled)
+        r_dis = eng.process("WC ở đâu")
+        assert r_dis['intent'] == 'category_disabled'
+        assert r_dis['action'] is None
+        assert r_dis['selection_policy'] is None
+        assert r_dis['is_valid_target'] is False
+
+        # 2. Policy không được hỗ trợ -> báo rõ, không âm thầm dùng shortest_path
+        data_bad_pol = json.loads(json.dumps(eng.places_data))
+        data_bad_pol['categories']['toilet']['enabled'] = True
+        data_bad_pol['categories']['toilet']['policy'] = 'nearest_euclidean'
+        eng.reload_places(data_bad_pol)
+        r_pol = eng.process("Nhà vệ sinh ở đâu")
+        assert r_pol['intent'] == 'unsupported_category_policy'
+        assert r_pol['action'] is None
+        assert r_pol['selection_policy'] is None
+        assert r_pol['is_valid_target'] is False
+        assert r_pol['slots'].get('policy') == 'nearest_euclidean'
+
+        # 3. Policy chuỗi rỗng -> cũng từ chối rõ
+        data_empty_pol = json.loads(json.dumps(eng.places_data))
+        data_empty_pol['categories']['toilet']['policy'] = ''
+        eng.reload_places(data_empty_pol)
+        r_empty = eng.process("Restroom ở đâu")
+        assert r_empty['intent'] == 'unsupported_category_policy'
+        assert r_empty['action'] is None
+        assert r_empty['is_valid_target'] is False
 
     def test_missing_diacritics_negation_and_replace_regressions(self, engine):
         # Hồi quy 1: 'khong dung lai' và biến thể thiếu dấu từ Faster-Whisper không được thành pause

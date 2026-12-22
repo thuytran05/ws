@@ -40,6 +40,9 @@ from unique_identifier_msgs.msg import UUID as MsgUUID
 from ament_index_python.packages import get_package_share_directory
 
 
+SUPPORTED_CATEGORY_POLICIES = frozenset({'shortest_path'})
+
+
 class MissionState:
     IDLE = 'IDLE'
     RESOLVING = 'RESOLVING'
@@ -943,6 +946,8 @@ class NavCommandNode(Node):
                 'id': cid,
                 'name': c.get('name', cid),
                 'description': c.get('desc', ''),
+                'aliases': list(c.get('aliases', [])),
+                'policy': c.get('policy', 'shortest_path'),
                 'enabled': bool(c.get('enabled', True)),
                 'members': list(c.get('members', [])),
             })
@@ -2461,9 +2466,16 @@ class NavCommandNode(Node):
 
         # 4. Đích theo category (nhóm điểm)
         if category:
-            if category not in self.categories:
-                self.say('Không tìm thấy danh mục yêu cầu.')
-                self._publish_feedback_with_req('REJECTED', 'UNKNOWN_CATEGORY', request_id=req_id, client_request_id=client_req_id)
+            cat_ok, cat_reason, cat_msg = self.validate_category(
+                category,
+                requested_policy=data.get('selection_policy'),
+            )
+            if not cat_ok:
+                self.say(cat_msg)
+                self._publish_feedback_with_req(
+                    'REJECTED', cat_reason, cat_msg,
+                    request_id=req_id, client_request_id=client_req_id
+                )
                 return
             self._current_client_request_id = client_req_id
             self.resolve_category_and_start(category, req_id)
@@ -2472,9 +2484,43 @@ class NavCommandNode(Node):
         self.say('Không xác định được điểm đến hợp lệ.')
         self._publish_feedback_with_req('REJECTED', 'NO_TARGET_SPECIFIED', request_id=req_id, client_request_id=client_req_id)
 
+    def validate_category(self, category: str, requested_policy=None):
+        """Xác minh danh mục tồn tại, đang bật (enabled=True) và dùng chính sách được hỗ trợ."""
+        if not category or category not in self.categories:
+            return False, 'UNKNOWN_CATEGORY', 'Không tìm thấy danh mục yêu cầu.'
+        cat_obj = self.categories[category]
+        cat_name = cat_obj.get('name', category)
+        if not bool(cat_obj.get('enabled', True)):
+            return False, 'CATEGORY_DISABLED', f'Danh mục {cat_name} hiện đang tạm khóa.'
+        raw_policy = cat_obj.get('policy')
+        if raw_policy is None:
+            policy = 'shortest_path'
+        elif isinstance(raw_policy, str):
+            policy = raw_policy.strip()
+        else:
+            policy = ''
+        if policy not in SUPPORTED_CATEGORY_POLICIES:
+            return (
+                False,
+                'UNSUPPORTED_CATEGORY_POLICY',
+                f'Chính sách chọn điểm "{raw_policy}" của danh mục {cat_name} hiện chưa được hỗ trợ.',
+            )
+        if requested_policy is not None:
+            req_pol = requested_policy.strip() if isinstance(requested_policy, str) else ''
+            if req_pol not in SUPPORTED_CATEGORY_POLICIES:
+                return (
+                    False,
+                    'UNSUPPORTED_CATEGORY_POLICY',
+                    f'Chính sách chọn điểm "{requested_policy}" của danh mục {cat_name} hiện chưa được hỗ trợ.',
+                )
+        return True, 'OK', ''
+
     def get_valid_candidates(self, category: str):
         candidates = []
-        member_keys = self.categories.get(category, {}).get('members')
+        cat_obj = self.categories.get(category)
+        if not isinstance(cat_obj, dict) or not bool(cat_obj.get('enabled', True)):
+            return candidates
+        member_keys = cat_obj.get('members')
         if not member_keys:
             member_keys = [k for k, p in self.places.items() if p.get('category') == category]
         for key in member_keys:
@@ -2501,6 +2547,19 @@ class NavCommandNode(Node):
             speech = 'Chưa xác nhận được chuyến đi cũ đã kết thúc.'
             self.say(speech)
             self.publish_feedback('REJECTED', 'UNRESOLVED_GOALS_PENDING', speech)
+            return
+
+        cat_ok, cat_reason, cat_msg = self.validate_category(category)
+        if not cat_ok:
+            self.get_logger().warn(f'Từ chối resolve_category({category}): {cat_reason}')
+            self.say(cat_msg)
+            if is_resume and self.enable_escort:
+                self._paused_resolution = {'category': category, 'req_id': req_id}
+                self._resuming_from_pause = False
+                self._escort_user_paused = True
+                self.state = MissionState.PAUSED
+                self.publish_state()
+            self.publish_feedback('REJECTED', cat_reason, cat_msg)
             return
 
         if is_resume and self.enable_escort:
@@ -3929,11 +3988,28 @@ class NavCommandNode(Node):
 
         # 1. Xác minh điểm đến mới trước (phản hồi rõ khi không hợp lệ, bảo toàn nhiệm vụ hiện tại)
         valid_key = self.validate_target(new_target_id)
-        valid_cat = new_cat if (new_cat and new_cat in self.categories and self.get_valid_candidates(new_cat)) else None
+        valid_cat = None
+        cat_reject_reason = None
+        cat_reject_msg = None
+        if not valid_key and new_cat:
+            cat_ok, cat_reason, cat_msg = self.validate_category(
+                new_cat,
+                requested_policy=data.get('selection_policy'),
+            )
+            if not cat_ok:
+                cat_reject_reason = cat_reason
+                cat_reject_msg = cat_msg
+            elif self.get_valid_candidates(new_cat):
+                valid_cat = new_cat
+            else:
+                cat_reject_reason = 'NO_CANDIDATES'
+                cat_reject_msg = 'Không tìm thấy địa điểm nào phù hợp trong danh mục.'
 
         if not valid_key and not valid_cat:
-            self.say('Điểm đến mới không hợp lệ. Tôi tiếp tục lộ trình hiện tại.')
-            self.publish_feedback('REJECTED', 'INVALID_NEW_TARGET')
+            reason = cat_reject_reason or 'INVALID_NEW_TARGET'
+            speech = cat_reject_msg or 'Điểm đến mới không hợp lệ. Tôi tiếp tục lộ trình hiện tại.'
+            self.say(speech)
+            self.publish_feedback('REJECTED', reason, speech)
             return
 
         if getattr(self, '_unconfirmed_terminal', False):

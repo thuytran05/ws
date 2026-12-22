@@ -199,6 +199,9 @@ def intent_content_words(text: str):
     return [w for w in delexicalize_gate_codes(text).split() if w and w not in STOPWORDS]
 
 
+SUPPORTED_CATEGORY_POLICIES = frozenset({'shortest_path'})
+
+
 class NluEngine:
     def __init__(self, intents_file: str, places_file: str):
         with open(intents_file, 'r', encoding='utf-8') as f:
@@ -716,8 +719,41 @@ class NluEngine:
             cat_key = target_info['key']
             cat_obj = self.categories.get(cat_key, {})
             slots['category'] = cat_key
-            policy = cat_obj.get('policy', 'shortest_path')
-            cat_name = cat_obj.get("name", "địa điểm")
+            cat_name = cat_obj.get('name', 'địa điểm')
+            if not bool(cat_obj.get('enabled', True)):
+                return {
+                    'raw': raw,
+                    'text': f'Nhóm địa điểm {cat_name} hiện đang tạm khóa.',
+                    'intent': 'category_disabled',
+                    'score': score,
+                    'action': None,
+                    'target': None,
+                    'category': cat_key,
+                    'selection_policy': None,
+                    'slots': slots,
+                    'is_valid_target': False
+                }
+            raw_policy = cat_obj.get('policy')
+            if raw_policy is None:
+                policy = 'shortest_path'
+            elif isinstance(raw_policy, str):
+                policy = raw_policy.strip()
+            else:
+                policy = ''
+            if policy not in SUPPORTED_CATEGORY_POLICIES:
+                slots['policy'] = raw_policy
+                return {
+                    'raw': raw,
+                    'text': f'Chính sách chọn điểm "{raw_policy}" của nhóm {cat_name} hiện chưa được hỗ trợ.',
+                    'intent': 'unsupported_category_policy',
+                    'score': score,
+                    'action': None,
+                    'target': None,
+                    'category': cat_key,
+                    'selection_policy': None,
+                    'slots': slots,
+                    'is_valid_target': False
+                }
             resp = f'Tôi sẽ tìm đường tới {cat_name} phù hợp nhất cho bạn.' if action != 'replace' else f'Đã đổi lộ trình, tôi sẽ tìm đường tới {cat_name} phù hợp nhất cho bạn.'
             return {
                 'raw': raw,

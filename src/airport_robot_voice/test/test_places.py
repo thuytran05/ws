@@ -112,13 +112,21 @@ class TestRealMapPlacesSchema:
     def test_real_map_22_10_c7_catalog_schema(self, real_places_data):
         assert real_places_data.get('map_id') == '22_10_c7'
         places = real_places_data['places']
-        for pid in ['info_desk', 'checkin', 'gate_b1', 'gate_b2', 'gate_b3', 'toilet_1']:
+        for pid in [
+            'info_desk', 'checkin', 'gate_b1', 'gate_b2', 'gate_b3',
+            'toilet_1', 'toilet_2', 'food_court', 'baggage', 'security',
+        ]:
             assert pid in places, f"Thiếu địa điểm {pid} trong places.json (22_10_c7)"
             assert places[pid]['enabled'] is True
             assert places[pid]['frame_id'] == 'map'
             assert isinstance(places[pid]['x'], (int, float))
             assert isinstance(places[pid]['y'], (int, float))
             assert isinstance(places[pid]['yaw'], (int, float))
+        categories = real_places_data.get('categories', {})
+        assert 'toilet' in categories
+        assert categories['toilet'].get('enabled', True) is True
+        assert categories['toilet'].get('policy') == 'shortest_path'
+        assert categories['toilet'].get('members') == ['toilet_1', 'toilet_2']
 
     def test_real_map_no_duplicate_aliases(self, real_places_data):
         alias_to_place = {}

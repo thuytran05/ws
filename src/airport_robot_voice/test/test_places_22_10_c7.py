@@ -25,8 +25,17 @@ def test_places_22_10_c7_schema_and_isolation():
 
     assert real_data["map_id"] == "22_10_c7"
     assert set(real_data["places"].keys()) == {
-        "info_desk", "checkin", "gate_b1", "gate_b2", "gate_b3", "toilet_1"
+        "info_desk", "checkin", "gate_b1", "gate_b2", "gate_b3",
+        "toilet_1", "toilet_2", "food_court", "baggage", "security",
     }
+    # Category toilet must exist with shortest_path and both confirmed restrooms
+    categories = real_data.get("categories", {})
+    assert "toilet" in categories
+    toilet_cat = categories["toilet"]
+    assert toilet_cat["enabled"] is True
+    assert toilet_cat["policy"] == "shortest_path"
+    assert toilet_cat["members"] == ["toilet_1", "toilet_2"]
+    assert {"nhà vệ sinh", "toilet", "wc", "restroom"}.issubset(set(toilet_cat["aliases"]))
     # Ensure simulation places_sim.json was not overwritten
     assert sim_data.get("map_id") != "22_10_c7"
     assert sim_data["places"]["info_desk"]["x"] != real_data["places"]["info_desk"]["x"]
@@ -64,16 +73,59 @@ def test_places_22_10_c7_occupancy_and_clearance():
 def test_places_22_10_c7_nlu_resolution_no_ambiguity():
     clf = NluEngine(intents_file=str(INTENTS_PATH), places_file=str(PLACES_REAL_PATH))
 
-    cases = [
+    direct_cases = [
         ("Dẫn tôi đến cổng B1.", "gate_b1"),
         ("Cho tôi đến cổng B2.", "gate_b2"),
         ("Tôi muốn đến cổng B3.", "gate_b3"),
         ("Dẫn tôi đến quầy thông tin.", "info_desk"),
         ("Tôi muốn làm thủ tục.", "checkin"),
-        ("Đưa tôi đến nhà vệ sinh.", "toilet_1"),
+        ("Nộp hành lý ký gửi ở chỗ nào?", "checkin"),
+        ("Đưa tôi đến nhà vệ sinh 1.", "toilet_1"),
+        ("Toilet 1 ở đâu?", "toilet_1"),
+        ("Dẫn tôi đến nhà vệ sinh, cụ thể là nhà vệ sinh 1.", "toilet_1"),
+        ("Đưa tôi đến nhà vệ sinh 2.", "toilet_2"),
+        ("Toilet 2 ở đâu?", "toilet_2"),
+        ("Nhà vệ sinh hai ở đâu?", "toilet_2"),
+        ("Khu ăn uống ở đâu?", "food_court"),
+        ("Đưa tôi đi ăn uống.", "food_court"),
+        ("Băng chuyền hành lý ở đâu?", "baggage"),
+        ("Dẫn tôi đến băng chuyền.", "baggage"),
+        ("Cửa an ninh ở đâu?", "security"),
+        ("Soi chiếu an ninh ở đâu?", "security"),
     ]
-    for utterance, expected_pid in cases:
+    for utterance, expected_pid in direct_cases:
         res = clf.process(utterance)
         assert res["action"] == "navigate", f"Unexpected action for '{utterance}': {res}"
         assert res.get("target") == expected_pid, f"Expected {expected_pid} for '{utterance}', got {res}"
+        assert res.get("selection_policy") == "direct"
         assert res.get("is_valid_target") is True
+
+    group_cases = [
+        "Đưa tôi đến nhà vệ sinh.",
+        "Nhà vệ sinh ở đâu?",
+        "WC ở đâu?",
+        "Restroom ở đâu?",
+        "Phòng vệ sinh gần nhất.",
+    ]
+    for utterance in group_cases:
+        res = clf.process(utterance)
+        assert res["action"] == "navigate", f"Unexpected action for '{utterance}': {res}"
+        assert res.get("target") is None, f"Expected group resolution (target=None) for '{utterance}', got {res}"
+        assert res.get("category") == "toilet", f"Expected category='toilet' for '{utterance}', got {res}"
+        assert res.get("selection_policy") == "shortest_path", f"Expected shortest_path for '{utterance}', got {res}"
+        assert res.get("is_valid_target") is True
+
+    # Multi-target ambiguity
+    for amb_q in [
+        "Dẫn tôi đến nhà vệ sinh 1 hay nhà vệ sinh 2?",
+        "Dẫn tôi đến khu ăn uống và cửa an ninh.",
+    ]:
+        res = clf.process(amb_q)
+        assert res["intent"] == "ambiguous_target", f"Expected ambiguous_target for '{amb_q}', got {res}"
+        assert res["action"] is None
+
+    # Places not present on 22_10_c7 must return place_not_found
+    for missing_q in ["Cây ATM ở đâu?", "Về trạm sạc đi.", "Dẫn tôi đến cổng A3."]:
+        res = clf.process(missing_q)
+        assert res["intent"] == "place_not_found", f"Expected place_not_found for '{missing_q}', got {res}"
+        assert res["action"] is None
