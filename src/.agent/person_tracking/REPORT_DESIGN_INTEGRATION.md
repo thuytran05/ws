@@ -823,3 +823,33 @@ Chạy cùng tập 76 câu kiểm thử trên cả 3 danh mục riêng biệt (`
 - `person_tracking` non-stress: **`187 PASS, 0 FAIL, 0 SKIP`** (`26.03s`, thêm 2 unit test fail-closed `pause_confirmed` trong `test_tracking_manager.py` và `test_velocity_guard.py`).
 - `person_tracking` runtime stress (`test_t25_ros_runtime_stress.py`): **`6 PASS, 0 FAIL, 0 SKIP`** (`33.79s`).
 - **Tổng cộng 2 package:** **`377 PASS, 0 FAIL, 0 SKIP`**. Phần cứng robot thật và giao diện web: **`NOT TESTED`**.
+
+---
+
+## 19. Đồng bộ vị trí lắp đặt thực tế camera sau (`camera_x_offset = +0.20 m`, hướng về sau, `HFOV = 60°`) (`CONFIRMED`, nền `83462f35`)
+
+### 19.1. Phạm vi đồng bộ mã nguồn, TF, launch và trực quan hóa
+- **Mô hình dự báo FOV (`velocity_guard.py`, `velocity_guard_node.py`, `escort_navigation_real.launch.py`, `gazebo_escort_integration.launch.py`):**
+  - Đổi `GuardLimits.camera_x_offset` từ `-0.20` sang `+0.20` m; giữ nguyên công thức `x_base = camera_x_offset - depth`, `z_pred = -(xb - camera_x_offset)` và `camera_hfov_deg = 60.0`.
+  - Khai báo tường minh tham số ROS `camera_x_offset` (`0.20`) và `camera_hfov_deg` (`60.0`) trong `VelocityGuardNode` và truyền qua launch arguments ở `escort_navigation_real.launch.py` và `gazebo_escort_integration.launch.py`.
+- **Cấu hình TF URDF (`linorobot2_description/urdf/mecanum_properties.urdf.xacro`):**
+  - Cập nhật `depth_sensor_pose` từ `xyz="0.2375 0 0.06" rpy="0 0 0"` sang `xyz="0.20 0 0.06" rpy="0 0 ${pi}"` (áp dụng đồng bộ cho cả URDF robot thật lẫn URDF Gazebo). Ghép với `camera_link -> camera_color_optical_frame` chuẩn REP-103 của driver Astra (`rpy=(-pi/2, 0, -pi/2)`) tạo đúng phép biến đổi ADR-10: `X_base = +0.20 - Z_opt`, `Y_base = +X_opt`, `Z_base = z_cam - Y_opt`. (Cao độ `z = 0.06 m` giữ theo URDF hiện có; cần đo thực tế nếu sử dụng tọa độ trục Z.)
+- **Phép chiếu hình học & mô phỏng/RViz (`rear_camera_geometry.py`, `sim_passenger_viz.py`, `fake_passenger_cli.py`, `corridor_turn_benchmark.py`):**
+  - Đổi `create_synthetic_rear_mount()` default `translation` từ `(-0.20, 0.0, 0.25)` sang `(0.20, 0.0, 0.25)`; cập nhật `cam_x_offset = 0.20` và `CAM_X_OFFSET = 0.20` đồng bộ ở RViz marker (`rear_camera`, `camera_fov`), CLI khách giả lập và benchmark hành lang.
+
+### 19.2. Tính lại ví dụ và đồ thị dự báo FOV (`-0.20 m` vs `+0.20 m`, `HFOV = 60°`)
+- Vì `x_0 = camera_x_offset - d`, khi đổi từ `-0.20 m` sang `+0.20 m`, cánh tay đòn quay quanh tâm `base_link` (`|x_0| = d - 0.20`) giảm `0.40 m`, giúp độ lệch ngang dự báo `|e_pred(t)|` khi robot quay nhỏ hơn đáng kể:
+  - **VD1** (`d=1.50 m, e_0=0.00, vx=0.30, wz=+0.40`): `max |e_pred|` trên `0.8 s` giảm từ **`0.612`** (`-0.20 m`) xuống **`0.474`** (`+0.20 m`, `-22.5%`).
+  - **VD2** (`d=1.50 m, e_0=+0.35, vx=0.30, wz=+0.40`): `-0.20 m` cho thô `0.971 > 0.88` (Guard bóp `wz` còn `0.278 rad/s`); `+0.20 m` cho `0.819 <= 0.88` (giữ nguyên `wz = 0.400 rad/s`).
+  - **VD3** (Quay tại chỗ `d=1.20 m, e_0=+0.30, vx=0.00, wz=+0.40`): `-0.20 m` cho `1.039` (`ESCORT_PREDICTIVE_FOV_WAIT`, dừng hẳn); `+0.20 m` cho `0.818 <= 0.88` (`ESCORT_PREDICTIVE_PASS`, `wz = 0.400 rad/s`).
+  - **VD4** (`d=1.40 m, e_0=+0.55, vx=0.35, wz=+0.35`): cả hai giảm `wz` về `0.175 rad/s`, `max |e_pred|` sau điều tiết giảm từ `0.744` xuống `0.682`.
+  - **Ngưỡng `wz` chạm `0.88`** (`d=1.50 m, e_0=+0.20, vx=0.30`): mở rộng từ `0.440 rad/s` lên `0.560 rad/s` (`+27.3%`).
+- Đồ thị đối chứng: `src/.agent/person_tracking/evidence/predictive_fov_camera_offset_comparison.png`.
+
+### 19.3. Kết quả build và regression test (`ROS_DOMAIN_ID=42`, `/home/ws/install`)
+- `colcon build --packages-select linorobot2_description person_tracking airport_robot_voice --symlink-install`: **PASS** (`1.29s`).
+- `xacro` kiểm chứng `linorobot2_description/urdf/robots/mecanum.urdf.xacro` & `person_tracking/urdf/robots/mecanum.urdf.xacro`: **PASS** (`origin rpy="0 0 3.141592653589793" xyz="0.20 0 0.06"`).
+- `person_tracking` non-stress: **`188 PASS, 0 FAIL, 0 SKIP`** (`26.11s`).
+- `person_tracking` runtime stress: **`6 PASS, 0 FAIL, 0 SKIP`** (`33.82s`).
+- `airport_robot_voice`: **`184 PASS, 0 FAIL, 0 SKIP`** (`145.41s`).
+- **Tổng cộng:** **`378 PASS, 0 FAIL, 0 SKIP`**. Robot thật & Gazebo GUI chạy mới: **`NOT TESTED`**.

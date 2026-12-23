@@ -20,7 +20,7 @@ from visualization_msgs.msg import MarkerArray
 
 from person_tracking.sim_passenger_viz import GazeboPassengerVisual, TAN_HALF_HFOV, build_debug_markers
 
-CAM_X_OFFSET = -0.20
+CAM_X_OFFSET = 0.20
 
 SCENARIO_CONFIG = {
     'turtlebot3_world': {
@@ -204,7 +204,7 @@ class FakePassengerController(Node):
     def place_relative_to_robot(self, dist_m: float = 1.6, offset_x_norm: float = 0.0):
         self.clear_kb_cmd()
         rx, ry, ryaw = self._get_robot_map_pose()
-        x_base = -dist_m + CAM_X_OFFSET
+        x_base = CAM_X_OFFSET - dist_m
         y_base = dist_m * offset_x_norm * TAN_HALF_HFOV
         px = rx + x_base * math.cos(ryaw) - y_base * math.sin(ryaw)
         py = ry + x_base * math.sin(ryaw) + y_base * math.cos(ryaw)
@@ -237,7 +237,7 @@ class FakePassengerController(Node):
         rx, ry, ryaw = self._get_robot_map_pose()
 
         if self.auto_follow:
-            x_base_f = -1.6 + CAM_X_OFFSET
+            x_base_f = CAM_X_OFFSET - 1.6
             self.world_px = rx + x_base_f * math.cos(ryaw)
             self.world_py = ry + x_base_f * math.sin(ryaw)
             self.gz_viz.set_pose(self.world_px, self.world_py, ryaw, one_shot=False)
@@ -328,7 +328,7 @@ class FakePassengerController(Node):
         mode_str = 'follow' if self.auto_follow else 'Gazebo/KB world'
         lbl = f'Passenger ({mode_str}) [{status_tag}]' + (' [HAND]' if self.hand_raised else '')
         self.pub_markers.publish(
-            build_debug_markers(now, 'map', rx, ry, ryaw, self.world_px, self.world_py, visible, lbl, self.hand_raised, passenger_frame_id='map')
+            build_debug_markers(now, 'map', rx, ry, ryaw, self.world_px, self.world_py, visible, lbl, self.hand_raised, cam_x_offset=CAM_X_OFFSET, passenger_frame_id='map')
         )
 
 

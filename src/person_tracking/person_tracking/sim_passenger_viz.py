@@ -175,14 +175,14 @@ def build_debug_markers(
     visible: bool,
     label: str,
     hand_raised: bool = False,
-    cam_x_offset: float = -0.20,
+    cam_x_offset: float = 0.20,
     passenger_frame_id: Optional[str] = None,
 ) -> MarkerArray:
     """Build RViz markers: rear_camera & camera_fov rigidly in base_link; passenger & los_ray in passenger_frame_id."""
     arr = MarkerArray()
     p_frame = passenger_frame_id or frame_id
 
-    # 1. Rear camera arrow rigidly attached to base_link (verified mount: x=-0.20m, y=0, z=0.35m, yaw=pi)
+    # 1. Rear camera arrow rigidly attached to base_link (verified mount: x=+0.20m, y=0, z=0.35m, yaw=pi)
     m_cam = Marker()
     zero_stamp = RosTime(sec=0, nanosec=0)
     m_cam.header.frame_id = "base_link"
@@ -202,7 +202,7 @@ def build_debug_markers(
     m_cam.color = ColorRGBA(r=0.1, g=0.85, b=1.0, a=0.95)
     arr.markers.append(m_cam)
 
-    # 2. Rear camera FOV cone rigidly attached to base_link (apex at x=-0.20, y=0, yaw=pi, +-30 deg)
+    # 2. Rear camera FOV cone rigidly attached to base_link (apex at x=+0.20, y=0, yaw=pi, +-30 deg)
     m_fov = Marker()
     m_fov.header.frame_id = "base_link"
     m_fov.header.stamp = zero_stamp

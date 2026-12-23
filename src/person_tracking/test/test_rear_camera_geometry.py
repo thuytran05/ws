@@ -86,7 +86,8 @@ def test_camera_intrinsics_extraction_and_validation():
 
 def test_rear_mount_transform_orthonormality():
     """Verify ADR-10 mounting transform rotation matrix is orthonormal with det(R) = +1."""
-    mount = CameraMountTransform.create_synthetic_rear_mount(translation=(-0.20, 0.0, 0.25))
+    mount = CameraMountTransform.create_synthetic_rear_mount()
+    assert math.isclose(mount.translation[0], 0.20, abs_tol=1e-6)
     r = mount.rotation_matrix
 
     # Check determinant is +1 (proper rotation, no reflection)
@@ -97,11 +98,16 @@ def test_rear_mount_transform_orthonormality():
     ident = r @ r.T
     assert np.allclose(ident, np.eye(3), atol=1e-6)
 
+    # Verify composition with URDF base_link->camera_link (rpy=(0,0,pi)) and REP-103 optical frame (rpy=(-pi/2,0,-pi/2))
+    r_base_cam = np.array([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    r_cam_opt = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]], dtype=np.float64)
+    assert np.allclose(r_base_cam @ r_cam_opt, r, atol=1e-6)
+
     # Test transformation of forward-looking optical ray [0, 0, 1] (out of rear lens)
     p_opt_forward = np.array([0.0, 0.0, 1.0])
     p_base = mount.transform_point(p_opt_forward)
-    # Optical Z=+1 must point towards -X in base_link (behind robot): -1.0 + (-0.20) = -1.20
-    assert math.isclose(p_base[0], -1.20, abs_tol=1e-5)
+    # Optical Z=+1 must point towards -X in base_link: x_base = +0.20 - 1.0 = -0.80
+    assert math.isclose(p_base[0], -0.80, abs_tol=1e-5)
     assert math.isclose(p_base[1], 0.0, abs_tol=1e-5)
     assert math.isclose(p_base[2], 0.25, abs_tol=1e-5)
 
@@ -110,7 +116,7 @@ def test_adr10_target_left_center_right_geometry():
     """Verify signed angles and coordinates for targets on image left, center, right per ADR-10."""
     geom_engine = RearCameraGeometry()
     intrinsics = CameraIntrinsics.from_camera_info(_create_mock_camera_info(fx=500.0, cx=320.0, cy=240.0))
-    mount_tf = CameraMountTransform.create_synthetic_rear_mount(translation=(-0.20, 0.0, 0.25))
+    mount_tf = CameraMountTransform.create_synthetic_rear_mount(translation=(0.20, 0.0, 0.25))
     target_depth = 2.0  # 2 meters
 
     # --- 1. TARGET IN CENTER (u = 320) ---
@@ -124,10 +130,10 @@ def test_adr10_target_left_center_right_geometry():
     assert math.isclose(res_center.optical_bearing_rad, 0.0, abs_tol=1e-5)
     # Optical position: [0.0, 0.0, 2.0]
     assert np.allclose(res_center.position_optical, [0.0, 0.0, 2.0], atol=1e-5)
-    # Base position: X = -2.2m (behind), Y = 0.0m (center), Z = 0.25m
-    assert math.isclose(res_center.position_base[0], -2.20, abs_tol=1e-5)
+    # Base position: X = +0.20 - 2.0 = -1.80m (behind), Y = 0.0m (center), Z = 0.25m
+    assert math.isclose(res_center.position_base[0], -1.80, abs_tol=1e-5)
     assert math.isclose(res_center.position_base[1], 0.0, abs_tol=1e-5)
-    # Base bearing for point directly behind robot: atan2(0, -2.2) = +/- pi
+    # Base bearing for point directly behind robot: atan2(0, -1.80) = +/- pi
     assert math.isclose(abs(res_center.base_bearing_rad), math.pi, abs_tol=1e-5)
 
     # --- 2. TARGET ON RIGHT OF IMAGE (u = 420 > cx = 320) ---
@@ -400,7 +406,7 @@ def test_rear_mount_transform_frame_id_mismatch():
 
     # 1. Wrong parent frame (e.g. odom instead of base_link)
     bad_parent_tf = CameraMountTransform(
-        translation=np.array([-0.2, 0, 0.25]),
+        translation=np.array([0.20, 0, 0.25]),
         rotation_matrix=np.eye(3),
         parent_frame="odom",
         child_frame="camera_color_optical_frame",
@@ -418,7 +424,7 @@ def test_rear_mount_transform_frame_id_mismatch():
 
     # 2. Wrong child frame (e.g. camera_link instead of camera_color_optical_frame)
     bad_child_tf = CameraMountTransform(
-        translation=np.array([-0.2, 0, 0.25]),
+        translation=np.array([0.20, 0, 0.25]),
         rotation_matrix=np.eye(3),
         parent_frame="base_link",
         child_frame="camera_link",

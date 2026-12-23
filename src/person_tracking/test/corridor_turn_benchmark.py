@@ -42,7 +42,7 @@ WALLS = [
 HFOV_DEG = 60.0
 HALF_HFOV_RAD = math.radians(HFOV_DEG / 2.0)
 TAN_HALF_HFOV = math.tan(HALF_HFOV_RAD)
-CAM_X_OFFSET = -0.20  # meters behind base_link
+CAM_X_OFFSET = 0.20  # meters forward of base_link (rear-facing)
 
 
 def segment_intersects_aabb(x1: float, y1: float, x2: float, y2: float, cx: float, cy: float, sx: float, sy: float) -> bool:
@@ -356,7 +356,7 @@ class CorridorBenchmarkNode(Node):
         rx, ry, ryaw = self.robot_pose
         px, py = self.person_xy
 
-        # Camera world position (0.20m behind base_link)
+        # Camera world position (+0.20m forward of base_link, facing backward)
         cx_w = rx + CAM_X_OFFSET * math.cos(ryaw)
         cy_w = ry + CAM_X_OFFSET * math.sin(ryaw)
 
@@ -365,7 +365,7 @@ class CorridorBenchmarkNode(Node):
         x_base = dx * math.cos(ryaw) + dy * math.sin(ryaw)
         y_base = -dx * math.sin(ryaw) + dy * math.cos(ryaw)
 
-        # ADR-10 optical frame: Z_opt = -(X_base - (-0.20)), X_opt = Y_base
+        # ADR-10 optical frame: Z_opt = -(X_base - 0.20), X_opt = Y_base
         z_opt = -(x_base - CAM_X_OFFSET)
         x_opt = y_base
 
@@ -444,7 +444,7 @@ class CorridorBenchmarkNode(Node):
         rx_m, ry_m, ryaw_m = self.robot_pose
         px_m, py_m = self.person_xy
         self.gz_viz.set_pose(px_m, py_m, ryaw_m)
-        self.pub_markers.publish(build_debug_markers(self.get_clock().now().to_msg(), "map", rx_m, ry_m, ryaw_m, px_m, py_m, visible, f"Passenger (World GT) [{cause}]", self.hand_raised))
+        self.pub_markers.publish(build_debug_markers(self.get_clock().now().to_msg(), "map", rx_m, ry_m, ryaw_m, px_m, py_m, visible, f"Passenger (World GT) [{cause}]", self.hand_raised, cam_x_offset=CAM_X_OFFSET))
         # Publish /tracking/observation
         now = self.get_clock().now().to_msg()
         sec, nanosec = now.sec, now.nanosec

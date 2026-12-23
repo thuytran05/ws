@@ -72,7 +72,7 @@ class GuardLimits:
     heartbeat_timeout_sec: float = 1.0
     predictive_fov_enabled: bool = False
     camera_hfov_deg: float = 60.0
-    camera_x_offset: float = -0.20
+    camera_x_offset: float = 0.20
     predictive_horizon_sec: float = 0.80
     predictive_fov_limit: float = 0.88
     predictive_fov_soft_zone: float = 0.55
@@ -831,7 +831,7 @@ class VelocityGuard:
     def _update_passenger_kinematics(self, depth: float, offset: float, obs_t: float, now_mono: float):
         tan_half = math.tan(math.radians(self.limits.camera_hfov_deg / 2.0))
         x_opt = depth * offset * tan_half
-        x_base = -depth + self.limits.camera_x_offset
+        x_base = self.limits.camera_x_offset - depth
         y_base = x_opt
 
         if self._prev_p_base is not None:
@@ -864,7 +864,7 @@ class VelocityGuard:
         self, v_x_allowed: float, angular_z_in: float, depth: float, offset: float, v_y_allowed: float = 0.0
     ) -> Tuple[float, float, float, float, str]:
         tan_half = math.tan(math.radians(self.limits.camera_hfov_deg / 2.0))
-        x0 = -depth + self.limits.camera_x_offset
+        x0 = self.limits.camera_x_offset - depth
         y0 = depth * offset * tan_half
         pvx, pvy = self._person_vel_base
 

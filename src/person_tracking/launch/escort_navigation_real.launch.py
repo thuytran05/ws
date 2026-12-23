@@ -38,6 +38,8 @@ def setup_escort_navigation(context, *args, **kwargs):
     allow_lateral_y = LaunchConfiguration('allow_lateral_y')
     max_angular_z = LaunchConfiguration('max_angular_z')
     predictive_fov_enabled = LaunchConfiguration('predictive_fov_enabled')
+    camera_hfov_deg = LaunchConfiguration('camera_hfov_deg')
+    camera_x_offset = LaunchConfiguration('camera_x_offset')
     wait_for_loc_str = LaunchConfiguration('wait_for_localization').perform(context).lower()
     wait_for_localization = wait_for_loc_str in ('true', '1')
 
@@ -172,6 +174,8 @@ def setup_escort_navigation(context, *args, **kwargs):
                 'allow_lateral_y': allow_lateral_y,
                 'max_angular_z': max_angular_z,
                 'predictive_fov_enabled': predictive_fov_enabled,
+                'camera_hfov_deg': camera_hfov_deg,
+                'camera_x_offset': camera_x_offset,
             }]
         ),
 
@@ -243,6 +247,16 @@ def generate_launch_description():
             name='predictive_fov_enabled',
             default_value='true',
             description='Enable predictive rear-camera FOV velocity regulation'
+        ),
+        DeclareLaunchArgument(
+            name='camera_hfov_deg',
+            default_value='60.0',
+            description='Rear camera horizontal field of view in degrees'
+        ),
+        DeclareLaunchArgument(
+            name='camera_x_offset',
+            default_value='0.20',
+            description='Rear camera x offset in base_link frame in meters (+0.20m forward of robot center, rear-facing)'
         ),
         DeclareLaunchArgument(
             name='enable_watchdog',

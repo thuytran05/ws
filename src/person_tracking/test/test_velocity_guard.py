@@ -551,7 +551,7 @@ def test_closed_loop_rear_camera_yaw_geometry():
     * Target at CENTER (e_x = 0) -> trim is 0.0.
     """
     intrinsics = CameraIntrinsics(fx=500.0, fy=500.0, cx=320.0, cy=240.0, width=640, height=480)
-    mount = CameraMountTransform.create_synthetic_rear_mount(translation=(-0.20, 0.0, 0.25))
+    mount = CameraMountTransform.create_synthetic_rear_mount(translation=(0.20, 0.0, 0.25))
 
     def project_world_target_to_rear_camera(p_world: np.ndarray, robot_yaw: float) -> Tuple[float, float]:
         """Project world point behind robot to rear camera normalized offset and depth."""
@@ -784,4 +784,63 @@ def test_evaluate_resume_readiness_rejects_missing_null_or_wrong_type_pause_conf
     guard.update_session_state(sess_ok, now_mono=t + 0.01 * step)
     ready_ok, reason_ok = guard.evaluate_resume_readiness(now_mono=t + 0.01 * step + 0.005)
     assert ready_ok is True and reason_ok == "READY"
+
+
+def test_camera_x_offset_plus_020_predictive_fov_and_tf_sync():
+    """Verify physical rear camera mount at camera_x_offset=+0.20m (facing backward, HFOV=60 deg):
+    - Default GuardLimits uses camera_x_offset=+0.20 and camera_hfov_deg=60.0.
+    - x_base = camera_x_offset - depth preserved (d=1.50m -> x_base=-1.30m).
+    - Turning prediction reduces lateral drift vs -0.20m because |x_base| lever arm is smaller.
+    - RViz marker apex and URDF depth_sensor_pose match +0.20m rear-facing mount."""
+    import os
+    from builtin_interfaces.msg import Time as RosTime
+    from person_tracking.sim_passenger_viz import build_debug_markers
+
+    default_limits = GuardLimits()
+    assert default_limits.camera_x_offset == pytest.approx(0.20, abs=1e-6)
+    assert default_limits.camera_hfov_deg == pytest.approx(60.0, abs=1e-6)
+
+    # 1. Kinematics x_base = camera_x_offset - depth
+    g_new = VelocityGuard(GuardLimits(predictive_fov_enabled=True))
+    g_new._update_passenger_kinematics(depth=1.50, offset=0.0, obs_t=1.0, now_mono=10.0)
+    assert g_new._prev_p_base is not None
+    assert g_new._prev_p_base[0] == pytest.approx(-1.30, abs=1e-6)
+    assert g_new._prev_p_base[1] == pytest.approx(0.0, abs=1e-6)
+
+    # 2. VD1: d=1.50m, e0=0.00, vx=0.30, wz=+0.40 -> +0.20m produces smaller predicted offset than -0.20m
+    g_old = VelocityGuard(GuardLimits(predictive_fov_enabled=True, camera_x_offset=-0.20))
+    vc_old, _, wc_old, max_old, r_old = g_old._select_predictive_twist(0.30, 0.40, 1.50, 0.00, 0.0)
+    vc_new, _, wc_new, max_new, r_new = g_new._select_predictive_twist(0.30, 0.40, 1.50, 0.00, 0.0)
+    assert r_old == "ESCORT_PREDICTIVE_PASS" and r_new == "ESCORT_PREDICTIVE_PASS"
+    assert max_old == pytest.approx(0.612, abs=0.005)
+    assert max_new == pytest.approx(0.474, abs=0.005)
+    assert max_new < max_old
+
+    # 3. VD3: Pure in-place turn (d=1.20m, e0=+0.30, vx=0.0, wz=+0.40)
+    # With -0.20m: exceeds 0.88 -> ESCORT_PREDICTIVE_FOV_WAIT; with +0.20m: <= 0.88 -> PASS
+    vc3_old, _, wc3_old, _, r3_old = g_old._select_predictive_twist(0.0, 0.40, 1.20, 0.30, 0.0)
+    vc3_new, _, wc3_new, max3_new, r3_new = g_new._select_predictive_twist(0.0, 0.40, 1.20, 0.30, 0.0)
+    assert (vc3_old, wc3_old) == (0.0, 0.0) and r3_old == "ESCORT_PREDICTIVE_FOV_WAIT"
+    assert wc3_new == pytest.approx(0.40, abs=1e-6) and r3_new == "ESCORT_PREDICTIVE_PASS"
+    assert max3_new == pytest.approx(0.818, abs=0.005)
+
+    # 4. RViz markers default apex at x=+0.20m in base_link, pointing toward -X
+    markers = build_debug_markers(RosTime(sec=1, nanosec=0), "map", 0.0, 0.0, 0.0, -1.30, 0.0, True, "test")
+    cam_arrow = next(m for m in markers.markers if m.ns == "rear_camera")
+    fov_cone = next(m for m in markers.markers if m.ns == "camera_fov")
+    assert cam_arrow.header.frame_id == "base_link"
+    assert cam_arrow.points[0].x == pytest.approx(0.20, abs=1e-6)
+    assert cam_arrow.points[1].x == pytest.approx(-0.25, abs=1e-6)  # +0.20 - 0.45
+    assert fov_cone.header.frame_id == "base_link"
+    assert fov_cone.points[0].x == pytest.approx(0.20, abs=1e-6)
+
+    # 5. URDF depth_sensor_pose synced to x=+0.20m, yaw=pi
+    urdf_props = os.path.join(
+        os.path.dirname(__file__), "..", "..", "linorobot2", "linorobot2_description", "urdf", "mecanum_properties.urdf.xacro"
+    )
+    with open(urdf_props, "r", encoding="utf-8") as f:
+        urdf_txt = f.read()
+    assert 'xyz="0.20 0 0.06"' in urdf_txt
+    assert 'rpy="0 0 ${pi}"' in urdf_txt
+
 

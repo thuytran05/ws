@@ -69,6 +69,8 @@ class VelocityGuardNode(Node):
         self.declare_parameter('odom_topic', '/odom')
         self.declare_parameter('scan_topic', '/scan')
         self.declare_parameter('predictive_fov_enabled', False)
+        self.declare_parameter('camera_hfov_deg', 60.0)
+        self.declare_parameter('camera_x_offset', 0.20)
         self.declare_parameter('manual_teleop_topic', '/tracking/manual_teleop_cmd')
         self.declare_parameter('manual_hold_timeout_sec', 0.35)
         self.declare_parameter('manual_reverse_enabled', True)
@@ -103,6 +105,8 @@ class VelocityGuardNode(Node):
             passenger_timeout_sec=float(self.get_parameter('passenger_timeout_sec').value),
             heartbeat_timeout_sec=float(self.get_parameter('heartbeat_timeout_sec').value),
             predictive_fov_enabled=bool(self.get_parameter('predictive_fov_enabled').value),
+            camera_hfov_deg=float(self.get_parameter('camera_hfov_deg').value),
+            camera_x_offset=float(self.get_parameter('camera_x_offset').value),
             manual_hold_timeout_sec=float(self.get_parameter('manual_hold_timeout_sec').value),
             manual_reverse_enabled=bool(self.get_parameter('manual_reverse_enabled').value),
             manual_max_reverse_linear_x=float(self.get_parameter('manual_max_reverse_linear_x').value),

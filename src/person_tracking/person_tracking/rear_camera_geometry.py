@@ -66,17 +66,17 @@ class CameraMountTransform:
     @classmethod
     def create_synthetic_rear_mount(
         cls,
-        translation: Tuple[float, float, float] = (-0.20, 0.0, 0.25),
+        translation: Tuple[float, float, float] = (0.20, 0.0, 0.25),
         child_frame: str = "camera_color_optical_frame",
     ) -> 'CameraMountTransform':
         """Create rear camera mounting transform per ADR-10.
         
-        Mounting: Camera faces backward (yaw = pi relative to base_link).
+        Mounting: Camera mounted at x=+0.20m forward of base_link center, facing backward (yaw = pi relative to base_link).
         Optical frame: +X right, +Y down, +Z out of lens.
         base_link: +X forward, +Y left, +Z up.
         
         Transformation:
-          X_base = -Z_opt + x_offset
+          X_base = x_offset - Z_opt
           Y_base =  X_opt + y_offset
           Z_base = -Y_opt + z_offset
           

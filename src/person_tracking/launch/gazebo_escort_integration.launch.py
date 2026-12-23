@@ -206,6 +206,8 @@ def generate_launch_description():
                 'cmd_vel_out_topic': '/tracking/cmd_vel_guarded',
                 'session_state_topic': '/tracking/session_state',
                 'observation_topic': '/tracking/observation',
+                'camera_hfov_deg': 60.0,
+                'camera_x_offset': 0.20,
             }]
         ),
 
