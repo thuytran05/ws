@@ -282,8 +282,9 @@ class TrackingManagerNode(Node):
                 self.unresolved_goal_attempt_id = None
                 self.manager.reason_code = "NO_LOCK"
                 return
-        # Resume từ PAUSED/PAUSING CHỈ được chấp nhận qua /voice/nav_status (NAVIGATION_STARTED)
-        # với goal_attempt_id mới; heartbeat /voice/nav_state đến trễ không được xóa trạng thái user_paused!
+        # Resume từ PAUSED CHỈ được chấp nhận qua /voice/nav_status (NAVIGATION_STARTED)
+        # với goal_attempt_id mới sau khi pause_confirmed=True; heartbeat /voice/nav_state đến trễ
+        # không được xóa trạng thái user_paused!
         if m_state == "NAVIGATING" and self.manager.state == TrackingState.LOCKED_WAIT_DESTINATION and not self.manager.user_paused:
             now_mono = time.monotonic()
             sess_id = state_data.get("session_id")

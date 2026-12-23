@@ -459,7 +459,7 @@ class VelocityGuard:
         if self.latest_session_state:
             locked = bool(self.latest_session_state.get("locked", False))
             st = str(self.latest_session_state.get("state", "IDLE")).upper()
-            if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "PAUSING", "PAUSED", "ABORTING", "LOCKED_WAIT_DESTINATION"):
+            if locked or st in ("NAVIGATING", "WAITING_FOR_PASSENGER", "PAUSED", "ABORTING", "LOCKED_WAIT_DESTINATION"):
                 self.latest_manual_cmd = None
                 return 0.0, 0.0, 0.0, "MANUAL_BLOCKED_BY_ESCORT_SESSION"
         lx = float(self.latest_manual_cmd["linear_x"])
@@ -612,6 +612,14 @@ class VelocityGuard:
             return False, "HEARTBEAT_STALE"
         if not self.latest_session_state.get("locked", False):
             return False, "NOT_LOCKED"
+        if str(self.latest_session_state.get("state", "")).upper() == "PAUSED":
+            if "pause_confirmed" not in self.latest_session_state:
+                return False, "PAUSE_CONFIRMED_MISSING"
+            raw_pc = self.latest_session_state.get("pause_confirmed")
+            if not isinstance(raw_pc, bool):
+                return False, "PAUSE_CONFIRMED_INVALID"
+            if raw_pc is not True:
+                return False, "PAUSE_NOT_CONFIRMED"
         if not self.camera_ready:
             return False, self.camera_readiness_reason or "CAMERA_NOT_READY"
         if self.valid_obs_count == 0 or self.last_valid_observation is None or self.last_passenger_seen_mono_time <= 0.0:

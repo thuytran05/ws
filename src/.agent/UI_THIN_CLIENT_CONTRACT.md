@@ -128,8 +128,11 @@ Mọi yêu cầu bắt buộc có `client_request_id` (chuỗi duy nhất phía 
 ```
 
 ### 5.4 Tạm dừng / Tiếp tục (`pause` / `resume`)
-- Ở chế độ `enable_escort: false`: `pause` và `resume` hoạt động bình thường.
-- Ở chế độ `enable_escort: true`: `pause` và `resume` được hỗ trợ đầy đủ (`supported_actions` bao gồm `pause`, `resume`). Lệnh `pause` chuyển nhiệm vụ sang `PAUSED` mà vẫn giữ phiên khóa hành khách, đóng motion gate về vận tốc 0 và không tự chạy lại khi hành khách quay lại; lệnh `resume` chỉ được chấp nhận khi phiên khóa, quan sát, khoảng cách, FOV, Velocity Guard và Velocity Watchdog đều hợp lệ (nếu không thỏa, bị từ chối với `event="REJECTED"`, `status="ESCORT_RESUME_<REASON>"` và giữ nguyên `PAUSED`). Danh sách hành động khả dụng được công bố động trong `supported_actions` của `/voice/ui_status`.
+- Chỉ sử dụng **một trạng thái `PAUSED`** cho tạm dừng chủ động (không dùng `PAUSING`), kèm trường `pause_confirmed` (`boolean`) trong `/voice/ui_status`, `/voice/nav_state` và `/tracking/session_state`:
+  - `mission_state == "PAUSED"` và `pause_confirmed == false`: robot đã chặn chuyển động ngay nhưng đang chờ mục tiêu Nav2 cũ kết thúc hoàn toàn; **chưa được phép tiếp tục** (mọi lệnh `resume` bị từ chối với `PAUSE_NOT_CONFIRMED` hoặc `UNCONFIRMED_TERMINAL_PENDING` và không tự lưu để chạy sau).
+  - `mission_state == "PAUSED"` và `pause_confirmed == true`: mục tiêu Nav2 cũ đã kết thúc xác nhận; cho phép xét lệnh `resume`.
+- Ở chế độ `enable_escort: false`: `pause` và `resume` hoạt động bình thường theo `PAUSED` + `pause_confirmed`.
+- Ở chế độ `enable_escort: true`: `pause` và `resume` được hỗ trợ đầy đủ (`supported_actions` bao gồm `pause`, `resume`). Lệnh `pause` chuyển nhiệm vụ sang `PAUSED` (`pause_confirmed=false` → `true` sau terminal) mà vẫn giữ phiên khóa hành khách, đóng motion gate về vận tốc 0 ngay lập tức và không tự chạy lại khi hành khách quay lại; đổi đích trong lúc `PAUSED` giữ nguyên trạng thái `PAUSED`; lệnh `resume` chỉ được chấp nhận khi `pause_confirmed == true` và phiên khóa, quan sát, khoảng cách, FOV, Velocity Guard và Velocity Watchdog đều hợp lệ (nếu không thỏa, bị từ chối với `event="REJECTED"`, `status="ESCORT_RESUME_<REASON>"` và giữ nguyên `PAUSED`). Danh sách hành động khả dụng được công bố động trong `supported_actions` của `/voice/ui_status`.
 
 ---
 
@@ -321,7 +324,7 @@ Cả hai topic `TRANSIENT_LOCAL` đều công bố khối `manual_drive`:
 }
 ```
 - **Các giá trị `lock_reason` khi `available == false`:**
-  - `MISSION_RESOLVING`, `MISSION_ANNOUNCING`, `MISSION_STARTING`, `MISSION_NAVIGATING`, `MISSION_PAUSING`, `MISSION_PAUSED`, `MISSION_CANCELING`: đang trong chuyến (kể cả khi đang dừng chờ khách, `odom == 0`).
+  - `MISSION_RESOLVING`, `MISSION_ANNOUNCING`, `MISSION_STARTING`, `MISSION_NAVIGATING`, `MISSION_PAUSED`, `MISSION_CANCELING`: đang trong chuyến (kể cả khi đang tạm dừng hoặc dừng chờ khách, `odom == 0`).
   - `UNRESOLVED_GOALS_PENDING`: goal cũ chưa xác nhận terminal.
   - `ESCORT_SESSION_ACTIVE`: hành khách đã giơ tay khóa phiên hoặc đang chọn đích (`LOCKED_WAIT_DESTINATION`).
   - `ROBOT_STILL_MOVING`: chuyến vừa kết thúc nhưng `/odom` chưa dừng hẳn (`> 0.03 m/s`).

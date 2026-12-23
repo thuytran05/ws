@@ -738,3 +738,50 @@ def test_final_xy_reached_no_cmd_vel_and_stale_cmd_vel():
     vx, vy, wz, reason = guard.process_velocity(now_mono=t + 0.30)
     assert (vx, vy, wz) == (0.0, 0.0, 0.0)
     assert reason == "CMD_VEL_STALE"
+
+
+def test_evaluate_resume_readiness_rejects_missing_null_or_wrong_type_pause_confirmed():
+    """Regression: VelocityGuard.evaluate_resume_readiness must fail-closed when state==PAUSED
+    and pause_confirmed is missing, None, non-bool, or False."""
+    guard = VelocityGuard()
+    t = 100.0
+    obs = _make_observation(track_id=1, offset_x_norm=0.05, depth_m=1.5, depth_valid=True, near_edge=False)
+    base_paused = _make_navigating_session(dist_m=1.5)
+    base_paused["state"] = "PAUSED"
+    base_paused["locked"] = True
+    base_paused["user_paused"] = True
+    base_paused["pause_confirmed"] = True
+    guard.update_session_state(base_paused, now_mono=t)
+    guard.update_observation(obs, now_mono=t)
+
+    step = 0
+    for label, val, delete_key in [
+        ("missing", None, True),
+        ("null", None, False),
+        ("str_true", "true", False),
+        ("str_false", "false", False),
+        ("int_1", 1, False),
+        ("int_0", 0, False),
+        ("bool_false", False, False),
+    ]:
+        step += 1
+        sess = dict(base_paused)
+        sess["stamp"] = {"sec": 1, "nanosec": step * 10000000}
+        if delete_key:
+            sess.pop("pause_confirmed", None)
+        else:
+            sess["pause_confirmed"] = val
+        guard.update_session_state(sess, now_mono=t + 0.01 * step)
+        ready, reason = guard.evaluate_resume_readiness(now_mono=t + 0.01 * step + 0.005)
+        assert ready is False, f"Unexpectedly ready for {label}"
+        assert reason in ("PAUSE_CONFIRMED_MISSING", "PAUSE_CONFIRMED_INVALID", "PAUSE_NOT_CONFIRMED")
+
+    # Only explicit bool True passes
+    step += 1
+    sess_ok = dict(base_paused)
+    sess_ok["stamp"] = {"sec": 1, "nanosec": step * 10000000}
+    sess_ok["pause_confirmed"] = True
+    guard.update_session_state(sess_ok, now_mono=t + 0.01 * step)
+    ready_ok, reason_ok = guard.evaluate_resume_readiness(now_mono=t + 0.01 * step + 0.005)
+    assert ready_ok is True and reason_ok == "READY"
+

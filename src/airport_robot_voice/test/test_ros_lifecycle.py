@@ -233,15 +233,19 @@ def test_pause_before_goal_acceptance(ros_context):
         harness.wait_state(MissionState.STARTING, timeout=2.0)
         assert harness.nav_node.state == MissionState.STARTING
 
-        # Gửi pause khi goal chưa accept
+        # Gửi pause khi goal chưa accept -> PAUSED với _pause_confirmed=False
         harness.nav_node.handle_pause_request('req_pause_pre')
-        assert harness.nav_node.state == MissionState.PAUSING
+        assert harness.nav_node.state == MissionState.PAUSED
+        assert harness.nav_node._pause_confirmed is False
 
-        # Server chấp nhận goal
+        # Server chấp nhận goal -> hủy ngay -> xác nhận PAUSED (_pause_confirmed=True)
         harness.server.hold_acceptance.set()
 
-        harness.wait_state(MissionState.PAUSED, timeout=3.0)
+        t0 = time.time()
+        while not (harness.nav_node.state == MissionState.PAUSED and harness.nav_node._pause_confirmed) and time.time() - t0 < 3.0:
+            time.sleep(0.02)
         assert harness.nav_node.state == MissionState.PAUSED
+        assert harness.nav_node._pause_confirmed is True
         assert len(harness.server.received_cancels) >= 1
     finally:
         harness.shutdown()
@@ -367,16 +371,22 @@ def test_cancel_accepted_waits_for_terminal_result_before_paused_or_idle(ros_con
             time.sleep(0.02)
         assert len(harness.server.received_cancels) >= 1
 
-        # Node PHẢI đang ở PAUSING, KHÔNG ĐƯỢC ở PAUSED
+        # Node PHẢI đang ở PAUSED nhưng _pause_confirmed=False (chưa cho phép resume!)
         time.sleep(0.1)
-        assert harness.nav_node.state == MissionState.PAUSING
+        assert harness.nav_node.state == MissionState.PAUSED
+        assert harness.nav_node._pause_confirmed is False
+        harness.nav_node.handle_resume_request('req_td_resume_early')
+        assert any(fb.get('status') == 'PAUSE_NOT_CONFIRMED' for fb in harness.feedback_messages)
 
         # Giải phóng terminal result
         harness.server.hold_terminal.set()
 
-        # Bây giờ mới sang PAUSED
-        harness.wait_state(MissionState.PAUSED, timeout=3.0)
+        # Bây giờ mới xác nhận pause_confirmed=True
+        t1 = time.time()
+        while not harness.nav_node._pause_confirmed and time.time() - t1 < 3.0:
+            time.sleep(0.02)
         assert harness.nav_node.state == MissionState.PAUSED
+        assert harness.nav_node._pause_confirmed is True
     finally:
         harness.shutdown()
 
@@ -415,11 +425,12 @@ def test_cancel_received_while_pausing_transitions_to_canceling(ros_context):
         harness.nav_node.on_intent(String(data=json.dumps({'action': 'navigate', 'target_id': 'gate_a3', 'request_id': 'req_cwp_1'})))
         harness.wait_state(MissionState.NAVIGATING, timeout=3.0)
 
-        # Yêu cầu pause
+        # Yêu cầu pause -> PAUSED (pause_confirmed=False)
         harness.nav_node.handle_pause_request('req_cwp_pause')
-        assert harness.nav_node.state == MissionState.PAUSING
+        assert harness.nav_node.state == MissionState.PAUSED
+        assert harness.nav_node._pause_confirmed is False
 
-        # Yêu cầu cancel khi đang PAUSING
+        # Yêu cầu cancel khi đang PAUSED chưa xác nhận dừng -> nâng cấp sang CANCELING
         harness.nav_node.handle_cancel_request('req_cwp_cancel')
         assert harness.nav_node.state == MissionState.CANCELING
 
@@ -476,10 +487,10 @@ def test_replace_waits_for_old_goal_terminal_result_before_sending_new_goal(ros_
         # Gửi lệnh đổi đích sang A4
         harness.nav_node.handle_replace_target({'target_id': 'gate_a4', 'request_id': 'req_rw_rep'})
 
-        # Trong khi goal 1 chưa kết thúc terminal, server CHƯA ĐƯỢC NHẬN goal 2
+        # Trong khi goal 1 chưa kết thúc terminal, server CHƯA ĐƯỢC NHẬN goal 2 (đang CANCELING để đổi đích, không phải PAUSED)
         time.sleep(0.15)
         assert len(harness.server.received_goals) == 1
-        assert harness.nav_node.state == MissionState.PAUSING
+        assert harness.nav_node.state == MissionState.CANCELING
 
         # Giải phóng terminal result cho goal 1
         harness.server.hold_terminal.set()
@@ -624,7 +635,10 @@ def test_speech_single_emission_per_event(ros_context):
         # 2. Pause
         harness.spoken_messages.clear()
         harness.nav_node.handle_pause_request('req_sp_p1')
-        harness.wait_state(MissionState.PAUSED, timeout=3.0)
+        t_p = time.time()
+        while not (harness.nav_node.state == MissionState.PAUSED and harness.nav_node._pause_confirmed) and time.time() - t_p < 3.0:
+            time.sleep(0.02)
+        assert harness.nav_node.state == MissionState.PAUSED and harness.nav_node._pause_confirmed is True
         pause_speeches = [s for s in harness.spoken_messages if 'tạm dừng' in s]
         assert len(pause_speeches) == 1
 
@@ -827,15 +841,17 @@ def test_cancel_terminal_timeout_and_late_terminal(ros_context):
         harness.nav_node.on_intent(String(data=json.dumps({'action': 'navigate', 'target_id': 'gate_a3', 'request_id': 'req_ctt_1'})))
         harness.wait_state(MissionState.NAVIGATING, timeout=3.0)
 
-        # Gửi pause -> server chấp nhận cancel nhưng kẹt ở hold_terminal
+        # Gửi pause -> server chấp nhận cancel nhưng kẹt ở hold_terminal -> PAUSED (pause_confirmed=False)
         harness.nav_node.handle_pause_request('req_pause_term')
-        harness.wait_state(MissionState.PAUSING, timeout=2.0)
+        harness.wait_state(MissionState.PAUSED, timeout=2.0)
+        assert harness.nav_node._pause_confirmed is False
 
         # Chờ terminal timeout kích hoạt
         t0 = time.time()
         while not harness.nav_node._unconfirmed_terminal and time.time() - t0 < 2.0:
             time.sleep(0.02)
         assert harness.nav_node._unconfirmed_terminal is True
+        assert harness.nav_node._pause_confirmed is False
         assert any(fb.get('status') == 'TIMEOUT' and fb.get('event') == 'CANCEL_TERMINAL_TIMEOUT' for fb in harness.feedback_messages)
 
         # Lệnh resume bị từ chối do chưa xác nhận dừng
@@ -844,9 +860,12 @@ def test_cancel_terminal_timeout_and_late_terminal(ros_context):
 
         # Server nhả terminal result
         harness.server.hold_terminal.set()
-        harness.wait_state(MissionState.PAUSED, timeout=3.0)
+        t1 = time.time()
+        while not harness.nav_node._pause_confirmed and time.time() - t1 < 3.0:
+            time.sleep(0.02)
         assert harness.nav_node._unconfirmed_terminal is False
         assert harness.nav_node.state == MissionState.PAUSED
+        assert harness.nav_node._pause_confirmed is True
     finally:
         harness.shutdown()
 
@@ -952,11 +971,11 @@ def test_end_to_end_voice_text_navigate_phrase_while_navigating(ros_context):
         # Người dùng nói câu dẫn đường thông thường trong lúc robot đang chạy
         harness.send_voice_text('dẫn tôi đến cổng A4')
 
-        # Node phải ở PAUSING chờ goal cũ dừng
+        # Node phải ở CANCELING chờ goal cũ dừng để đổi đích (không phải PAUSED)
         t0 = time.time()
-        while harness.nav_node.state != MissionState.PAUSING and time.time() - t0 < 2.0:
+        while harness.nav_node.state != MissionState.CANCELING and time.time() - t0 < 2.0:
             time.sleep(0.02)
-        assert harness.nav_node.state == MissionState.PAUSING
+        assert harness.nav_node.state == MissionState.CANCELING
         assert len(harness.server.received_goals) == 1
 
         # Giải phóng terminal cho goal 1
@@ -1242,15 +1261,15 @@ def test_cancel_during_replace_clears_pending_replace_and_cancels(ros_context):
         # 2. Khách yêu cầu đổi sang A4
         harness.send_voice_text('đổi sang cổng A4')
         t0 = time.time()
-        while harness.nav_node.state != MissionState.PAUSING and (time.time() - t0 < 2.0):
+        while harness.nav_node.state != MissionState.CANCELING and (time.time() - t0 < 2.0):
             time.sleep(0.02)
-        assert harness.nav_node.state == MissionState.PAUSING
+        assert harness.nav_node.state == MissionState.CANCELING
         assert harness.nav_node._pending_replace_target == 'gate_a4'
 
         # 3. Khách nói 'hủy chuyến' ngay khi goal 1 đang hủy
         harness.send_voice_text('hủy chuyến')
         t1 = time.time()
-        while harness.nav_node.state != MissionState.CANCELING and (time.time() - t1 < 2.0):
+        while harness.nav_node._pending_replace_target is not None and (time.time() - t1 < 2.0):
             time.sleep(0.02)
         assert harness.nav_node.state == MissionState.CANCELING
         assert harness.nav_node._pending_replace_target is None, "Pending replace target phải bị xóa ngay"
@@ -1293,15 +1312,15 @@ def test_cancel_during_category_replace_clears_pending_category(ros_context):
         # Yêu cầu đổi sang nhà vệ sinh
         harness.send_voice_text('đổi sang nhà vệ sinh')
         t0 = time.time()
-        while harness.nav_node.state != MissionState.PAUSING and (time.time() - t0 < 2.0):
+        while harness.nav_node.state != MissionState.CANCELING and (time.time() - t0 < 2.0):
             time.sleep(0.02)
-        assert harness.nav_node.state == MissionState.PAUSING
+        assert harness.nav_node.state == MissionState.CANCELING
         assert harness.nav_node._pending_replace_category == 'toilet'
 
         # Nói 'hủy chuyến'
         harness.send_voice_text('hủy chuyến')
         t1 = time.time()
-        while harness.nav_node.state != MissionState.CANCELING and (time.time() - t1 < 2.0):
+        while harness.nav_node._pending_replace_category is not None and (time.time() - t1 < 2.0):
             time.sleep(0.02)
         assert harness.nav_node.state == MissionState.CANCELING
         assert harness.nav_node._pending_replace_category is None
@@ -1429,7 +1448,7 @@ def test_delayed_cancel_terminal_result_statuses(ros_context):
         node._current_goal_attempt_id = 'att_current_new'
         node._current_target_key = 'gate_a3'
         node._pending_replace_target = 'gate_a4'
-        node.state = MissionState.PAUSING
+        node.state = MissionState.CANCELING
         node._unresolved_attempts = {'att_old_revoked', 'att_current_new'}
 
         spoken.clear()
@@ -1441,7 +1460,7 @@ def test_delayed_cancel_terminal_result_statuses(ros_context):
         # Nhưng att_current_new vẫn còn
         assert 'att_current_new' in node._unresolved_attempts
         # Và trạng thái hiện tại KHÔNG bị thay đổi
-        assert node.state == MissionState.PAUSING
+        assert node.state == MissionState.CANCELING
         assert node._current_goal_attempt_id == 'att_current_new'
         assert node._pending_replace_target == 'gate_a4'
         assert node._current_target_key == 'gate_a3'

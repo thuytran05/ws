@@ -26,7 +26,6 @@ class TrackingState(str, Enum):
     IDLE = "IDLE"
     LOCKED_WAIT_DESTINATION = "LOCKED_WAIT_DESTINATION"
     NAVIGATING = "NAVIGATING"
-    PAUSING = "PAUSING"
     PAUSED = "PAUSED"
     WAITING_FOR_PASSENGER = "WAITING_FOR_PASSENGER"
     ABORTING = "ABORTING"
@@ -63,6 +62,7 @@ class SessionStateSnapshot:
     final_xy_reached: bool = False
     position_valid: bool = True
     user_paused: bool = False
+    pause_confirmed: bool = False
     auto_stop_active: bool = False
     auto_stop_reason: str = ""
     near_edge: bool = False
@@ -129,6 +129,7 @@ class PassengerLockManager:
         self.bound_nav2_uuid: Optional[str] = None
         self.final_xy_reached: bool = False
         self.user_paused: bool = False
+        self.pause_confirmed: bool = False
         self.paused_goal_attempt_ids: set = set()
 
     def reset_session(self, reason: str = "SESSION_RESET"):
@@ -152,6 +153,7 @@ class PassengerLockManager:
         self.bound_nav2_uuid = None
         self.final_xy_reached = False
         self.user_paused = False
+        self.pause_confirmed = False
         self.paused_goal_attempt_ids.clear()
         self.camera_ready = True
         self.camera_readiness_reason = ""
@@ -311,10 +313,10 @@ class PassengerLockManager:
             else:
                 self.reason_code = "VISIBILITY_TIMEOUT_STOP"
 
-        elif self.state in (TrackingState.PAUSING, TrackingState.PAUSED):
-            # Active user pause (in progress or complete): NEVER auto-transition to NAVIGATING
-            # and NEVER override user_paused. Keep monitoring sensor/passenger conditions.
-            prefix = "USER_PAUSING" if self.state == TrackingState.PAUSING else "USER_PAUSED"
+        elif self.state == TrackingState.PAUSED:
+            # Active user pause (pending stop or confirmed): NEVER auto-transition to NAVIGATING
+            # and NEVER override user_paused/pause_confirmed. Keep monitoring sensor/passenger conditions.
+            prefix = "USER_PAUSED" if self.pause_confirmed else "USER_PAUSED_PENDING_STOP"
             if not self.camera_ready:
                 self.reason_code = self.camera_readiness_reason or "CAMERA_NOT_READY"
             elif self.last_observation_mono_time > 0.0 and (current_time_sec - self.last_observation_mono_time) >= self.visibility_stop_sec:
@@ -487,9 +489,9 @@ class PassengerLockManager:
                         # Only auto-resume to NAVIGATING from automatic stop when NOT actively user-paused
                         self.state = TrackingState.NAVIGATING
                         self.reason_code = "PASSENGER_RETURNED_RESUMED"
-                    elif self.state in (TrackingState.PAUSING, TrackingState.PAUSED):
-                        # Active user pause: stay strictly PAUSING/PAUSED even when passenger returns/recovers
-                        self.reason_code = "USER_PAUSING" if self.state == TrackingState.PAUSING else "USER_PAUSED"
+                    elif self.state == TrackingState.PAUSED:
+                        # Active user pause: stay strictly PAUSED even when passenger returns/recovers
+                        self.reason_code = "USER_PAUSED" if self.pause_confirmed else "USER_PAUSED_PENDING_STOP"
                     elif self.state in (TrackingState.NAVIGATING, TrackingState.LOCKED_WAIT_DESTINATION):
                         self.reason_code = "LOCKED_TRACKING_ACTIVE"
                 else:
@@ -704,6 +706,8 @@ class PassengerLockManager:
             return False, "MISSING_GOAL_IDENTIFIERS"
         if goal_attempt_id in self.paused_goal_attempt_ids:
             return False, "STALE_PAUSED_GOAL_ATTEMPT_REJECTED"
+        if self.state == TrackingState.PAUSED and self.pause_confirmed is not True:
+            return False, "PAUSE_NOT_CONFIRMED"
         if self.state == TrackingState.PAUSED and self.bound_mission_id and mission_id != self.bound_mission_id:
             return False, "MISMATCHED_MISSION_ID"
         if self.unconfirmed_terminal:
@@ -719,6 +723,7 @@ class PassengerLockManager:
 
         was_paused = (self.state == TrackingState.PAUSED)
         self.user_paused = False
+        self.pause_confirmed = False
         self.bound_mission_id = mission_id
         self.bound_goal_attempt_id = goal_attempt_id
         self.bound_nav2_uuid = nav2_uuid
@@ -771,43 +776,72 @@ class PassengerLockManager:
             else:
                 return False, f"TERMINAL_INVALID_STATUS_{status}"
 
-        if not is_terminal and (nav_event == "ESCORT_PAUSING" or status == "PAUSING"):
-            if self.state in (TrackingState.ABORTING, TrackingState.FAULT, TrackingState.IDLE):
-                return False, f"PAUSING_REJECTED_IN_{self.state.value}"
-            m_id = status_payload.get("mission_id")
-            if self.bound_mission_id and m_id and m_id != self.bound_mission_id:
-                return False, "MISMATCHED_MISSION_ID"
-            if self.bound_goal_attempt_id:
-                self.paused_goal_attempt_ids.add(self.bound_goal_attempt_id)
-            if status_payload.get("goal_attempt_id"):
-                self.paused_goal_attempt_ids.add(status_payload.get("goal_attempt_id"))
-            self.user_paused = True
-            self.state = TrackingState.PAUSING
-            self.final_xy_reached = False
-            if m_id and not self.bound_mission_id:
-                self.bound_mission_id = m_id
-            self.reason_code = "USER_PAUSING"
-            return True, "USER_PAUSING"
-
-        if not is_terminal and (nav_event == "ESCORT_PAUSED" or status == "PAUSED"):
+        if not is_terminal and (nav_event in ("ESCORT_PAUSED", "ESCORT_PAUSING") or status == "PAUSED"):
             if self.state in (TrackingState.ABORTING, TrackingState.FAULT, TrackingState.IDLE):
                 return False, f"PAUSE_REJECTED_IN_{self.state.value}"
             m_id = status_payload.get("mission_id")
             if self.bound_mission_id and m_id and m_id != self.bound_mission_id:
                 return False, "MISMATCHED_MISSION_ID"
+            g_id = status_payload.get("goal_attempt_id")
+            if self.bound_goal_attempt_id and g_id and g_id != self.bound_goal_attempt_id:
+                return False, "MISMATCHED_GOAL_ATTEMPT_ID"
+
+            # Fail-closed validation of pause_confirmed:
+            # Missing, null (None), or non-bool values ("true", "false", 1, ...) MUST NEVER be
+            # treated as confirmed pause. Legacy publishers omitting pause_confirmed cannot prove
+            # old Nav2 goal termination, so they still engage immediate PAUSED stop (pause_confirmed=False)
+            # while blocking resume until explicit boolean pause_confirmed=True or terminal arrives.
+            has_pc = "pause_confirmed" in status_payload
+            raw_pc = status_payload.get("pause_confirmed") if has_pc else None
+            pc_is_valid_bool = has_pc and isinstance(raw_pc, bool)
+            if not pc_is_valid_bool:
+                if self.state == TrackingState.PAUSED and self.pause_confirmed is True:
+                    return False, "INVALID_PAUSE_CONFIRMED_FIELD"
+                if self.bound_goal_attempt_id:
+                    self.paused_goal_attempt_ids.add(self.bound_goal_attempt_id)
+                if g_id:
+                    self.paused_goal_attempt_ids.add(g_id)
+                self.user_paused = True
+                self.pause_confirmed = False
+                self.state = TrackingState.PAUSED
+                self.final_xy_reached = False
+                if m_id and not self.bound_mission_id:
+                    self.bound_mission_id = m_id
+                invalid_reason = "USER_PAUSED_MISSING_CONFIRMATION" if not has_pc else "USER_PAUSED_INVALID_CONFIRMATION"
+                self.reason_code = invalid_reason
+                return True, invalid_reason
+
+            confirmed = (raw_pc is True)
+            if confirmed and self.bound_goal_attempt_id and not g_id:
+                return False, "MISSING_GOAL_ATTEMPT_ID"
+
+            # Ignore late/replayed unconfirmed pause event for an attempt already confirmed paused
+            if (
+                not confirmed
+                and self.state == TrackingState.PAUSED
+                and self.pause_confirmed is True
+                and g_id
+                and g_id in self.paused_goal_attempt_ids
+            ):
+                return False, "IGNORED_STALE_UNCONFIRMED_PAUSE"
+
             if self.bound_goal_attempt_id:
                 self.paused_goal_attempt_ids.add(self.bound_goal_attempt_id)
-            if status_payload.get("goal_attempt_id"):
-                self.paused_goal_attempt_ids.add(status_payload.get("goal_attempt_id"))
+            if g_id:
+                self.paused_goal_attempt_ids.add(g_id)
             self.user_paused = True
+            self.pause_confirmed = confirmed
             self.state = TrackingState.PAUSED
             self.final_xy_reached = False
-            self.bound_goal_attempt_id = None
-            self.bound_nav2_uuid = None
             if m_id and not self.bound_mission_id:
                 self.bound_mission_id = m_id
-            self.reason_code = "USER_PAUSED"
-            return True, "USER_PAUSED"
+            if confirmed:
+                self.bound_goal_attempt_id = None
+                self.bound_nav2_uuid = None
+                self.reason_code = "USER_PAUSED"
+                return True, "USER_PAUSED"
+            self.reason_code = "USER_PAUSED_PENDING_STOP"
+            return True, "USER_PAUSED_PENDING_STOP"
 
         if not is_terminal and bool(status_payload.get("final_xy_reached", False)):
             m_id = status_payload.get("mission_id")
@@ -882,6 +916,7 @@ class PassengerLockManager:
             final_xy_reached=self.final_xy_reached,
             position_valid=(self.locked_position_valid if self.locked else False),
             user_paused=(self.user_paused if self.locked else False),
+            pause_confirmed=(self.pause_confirmed if (self.locked and self.state == TrackingState.PAUSED) else False),
             auto_stop_active=auto_stop_active,
             auto_stop_reason=auto_stop_reason,
             near_edge=(self.last_locked_passenger_near_edge if self.locked else False),
@@ -911,6 +946,7 @@ class PassengerLockManager:
             "final_xy_reached": snapshot.final_xy_reached,
             "position_valid": snapshot.position_valid,
             "user_paused": snapshot.user_paused,
+            "pause_confirmed": snapshot.pause_confirmed,
             "auto_stop_active": snapshot.auto_stop_active,
             "auto_stop_reason": snapshot.auto_stop_reason,
             "near_edge": snapshot.near_edge,

@@ -69,7 +69,8 @@
       "session_id": { "type": "string", "format": "uuid" },
       "state": {
         "type": "string",
-        "enum": ["IDLE", "LOCKED_WAIT_DESTINATION", "NAVIGATING", "WAITING_FOR_PASSENGER", "ABORTING", "ARRIVED", "FAULT"]
+        "enum": ["IDLE", "LOCKED_WAIT_DESTINATION", "NAVIGATING", "PAUSED", "WAITING_FOR_PASSENGER", "ABORTING", "ARRIVED", "FAULT"],
+        "description": "Chỉ dùng một trạng thái PAUSED cho tạm dừng chủ động (không dùng PAUSING); phân biệt đang chờ goal Nav2 cũ kết thúc hay đã sẵn sàng xét resume bằng cờ pause_confirmed."
       },
       "locked": { "type": "boolean" },
       "person_track_id": { "type": "integer" },
@@ -80,7 +81,9 @@
       "source_session_id": { "type": "string" },
       "mission_id": { "type": ["string", "null"] },
       "goal_attempt_id": { "type": ["string", "null"] },
-      "nav2_uuid": { "type": ["string", "null"] }
+      "nav2_uuid": { "type": ["string", "null"] },
+      "user_paused": { "type": "boolean", "description": "True khi hành khách chủ động tạm dừng; hành khách quay lại không được tự xóa cờ này." },
+      "pause_confirmed": { "type": "boolean", "description": "Chỉ True khi state=='PAUSED' và goal Nav2 cũ đã xác nhận kết thúc terminal. Khi False, xe đã chặn vận tốc về 0 nhưng chưa cho phép tiếp tục." }
     },
     "required": ["schema_version", "stamp", "sequence_num", "session_id", "state", "locked", "person_track_id", "confidence", "source_session_id"]
   }
@@ -187,6 +190,10 @@
   2. **Goal chưa xác nhận kết thúc (Unconfirmed Terminal):** Khi Tracking gửi yêu cầu `ABORT`, nếu Voice chỉ mới gửi ACK chấp nhận yêu cầu hủy mà chưa có xác nhận terminal (`is_terminal == true`) từ Nav2 Action Server:
      - Khách mới không được phép khóa!
      - Robot tuyệt đối không được cấp quyền di chuyển lại cho đến khi Nav2 hoàn toàn xác nhận Goal cũ đã hủy xong.
+  3. **Tạm dừng chủ động (`status == "PAUSED"`, `nav_event == "ESCORT_PAUSED"`, `is_terminal == false`):**
+     - Ngay khi nhận lệnh `pause` (kể cả khi goal đang `STARTING` / in-flight chưa có `goal_handle`), Voice chuyển sang `PAUSED` và phát `ESCORT_PAUSED` với `"pause_confirmed": false` để Tracking chuyển ngay `TrackingState.PAUSED` (`user_paused=true`, `pause_confirmed=false`, `reason_code="USER_PAUSED_PENDING_STOP"`) và `VelocityGuard` lập tức chặn vận tốc về `(0, 0, 0)`. Khi này **chưa được phép tiếp tục** (kể cả khi `_active_goal_handle is None` nhưng còn goal đang chờ phản hồi, hoặc khi Nav2 đã chấp nhận hủy nhưng chưa trả kết quả terminal).
+     - Chỉ khi nhận kết quả terminal `CANCELED` (hoặc `goal_handle.accepted == False`) của đúng mục tiêu Nav2 cũ và không còn attempt unresolved nào khác (hoặc tạm dừng khi chưa gửi goal), Voice mới đặt `pause_confirmed=true` và phát `ESCORT_PAUSED` với `"pause_confirmed": true` (`reason_code="USER_PAUSED"`). Từ mốc này mới được xét điều kiện an toàn để `resume`.
+     - **Fail-closed với trường `pause_confirmed` thiếu / `null` / sai kiểu:** Mọi consumer (`PassengerLockManager`, `NavCommandNode`, `VelocityGuard`) chỉ chấp nhận xác nhận khi `pause_confirmed` tồn tại và có đúng kiểu `boolean` với giá trị `true`. Trường hợp thiếu trường (kể cả publisher cũ), `null` hoặc sai kiểu (`"true"`, `"false"`, `1`, `0`, ...) **tuyệt đối không được coi là đã xác nhận** (`pause_confirmed=False`): `PassengerLockManager` vẫn kích hoạt chặn vận tốc `PAUSED` (`USER_PAUSED_MISSING_CONFIRMATION` / `USER_PAUSED_INVALID_CONFIRMATION`) và giữ nguyên binding `goal_attempt_id`, chặn resume (`PAUSE_NOT_CONFIRMED`) cho đến khi nhận bản tin hợp lệ có `pause_confirmed: true` khớp đúng `goal_attempt_id` hoặc bản tin terminal `is_terminal: true`.
 
 ---
 

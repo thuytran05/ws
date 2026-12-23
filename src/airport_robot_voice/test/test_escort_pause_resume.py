@@ -136,9 +136,10 @@ class EscortPauseHarness:
         orig_pub_status = self.nav_node.publish_nav_status
         def hook_pub_status(status, nav_event, is_terminal, session_id=None, mission_id=None,
                             goal_attempt_id=None, nav2_uuid=None, destination_id=None,
-                            request_id=None, message=''):
+                            request_id=None, message='', final_xy_reached=None, pause_confirmed=None):
             orig_pub_status(status, nav_event, is_terminal, session_id, mission_id,
-                            goal_attempt_id, nav2_uuid, destination_id, request_id, message)
+                            goal_attempt_id, nav2_uuid, destination_id, request_id, message,
+                            final_xy_reached=final_xy_reached, pause_confirmed=pause_confirmed)
             ev = {
                 'status': status,
                 'nav_event': nav_event,
@@ -151,6 +152,10 @@ class EscortPauseHarness:
                 'request_id': request_id,
                 'message': message,
             }
+            if final_xy_reached is not None:
+                ev['final_xy_reached'] = bool(final_xy_reached)
+            if pause_confirmed is not None:
+                ev['pause_confirmed'] = bool(pause_confirmed)
             self.nav_statuses.append(ev)
             # Forward /voice/nav_status directly into PassengerLockManager just like TrackingManagerNode
             if (nav_event == 'NAVIGATION_STARTED' or status == 'NAVIGATING') and not is_terminal:
@@ -232,6 +237,7 @@ class EscortPauseHarness:
             "depth_proven": True,
             "position_valid": True,
             "user_paused": True,
+            "pause_confirmed": True,
             "auto_stop_active": False,
             "auto_stop_reason": "",
             "near_edge": False,
@@ -295,9 +301,10 @@ class EscortPauseHarness:
     def pause_now(self):
         self.send_intent('pause')
         deadline = time.time() + 2.0
-        while time.time() < deadline and self.nav_node.state != MissionState.PAUSED:
+        while time.time() < deadline and not (self.nav_node.state == MissionState.PAUSED and self.nav_node._pause_confirmed):
             time.sleep(0.02)
         assert self.nav_node.state == MissionState.PAUSED
+        assert self.nav_node._pause_confirmed is True
 
     def shutdown(self):
         try:
@@ -1024,14 +1031,16 @@ def test_17_immediate_zero_velocity_while_nav2_delays_or_rejects_cancel_multinod
         server.accept_cancels = False
 
         pub_intent.publish(String(data=json.dumps({'action': 'pause', 'request_id': 'ep17-pause'})))
-        # Chờ TrackingManagerNode nhận ESCORT_PAUSING trong khi Nav2 CHƯA HỀ trả lời hủy goal
+        # Chờ TrackingManagerNode nhận ESCORT_PAUSED(pause_confirmed=False) trong khi Nav2 CHƯA HỀ trả lời hủy goal
         deadline = time.time() + 2.0
-        while time.time() < deadline and tracking_node.manager.state != TrackingState.PAUSING:
+        while time.time() < deadline and tracking_node.manager.state != TrackingState.PAUSED:
             emit_obs()
             emit_cmd(0.40)
             time.sleep(0.03)
-        assert nav_node.state == MissionState.PAUSING
-        assert tracking_node.manager.state == TrackingState.PAUSING
+        assert nav_node.state == MissionState.PAUSED
+        assert nav_node._pause_confirmed is False
+        assert tracking_node.manager.state == TrackingState.PAUSED
+        assert tracking_node.manager.pause_confirmed is False
         assert tracking_node.manager.user_paused is True
 
         # Trong lúc Nav2 đang trì hoãn cancel và vẫn bơm cmd_vel=0.40 -> Guard & Watchdog PHẢI xuất (0,0,0)!
@@ -1042,16 +1051,19 @@ def test_17_immediate_zero_velocity_while_nav2_delays_or_rejects_cancel_multinod
             emit_obs()
             emit_cmd(0.40)
             time.sleep(0.05)
-        assert nav_node.state == MissionState.PAUSING  # KHÔNG công bố PAUSED khi goal chưa kết thúc!
+        assert nav_node.state == MissionState.PAUSED
+        assert nav_node._pause_confirmed is False  # KHÔNG xác nhận pause hoàn tất khi goal chưa kết thúc!
         assert len(guarded_cmds) > 0 and all(c == (0.0, 0.0, 0.0) for c in guarded_cmds)
         assert len(watchdog_cmds) > 0 and all(c == (0.0, 0.0, 0.0) for c in watchdog_cmds)
 
-        # Giải phóng phản hồi TỪ CHỐI hủy (accept_cancels=False) -> PHẢI giữ PAUSING + chặn (0,0,0), KHÔNG mở lại NAVIGATING!
+        # Giải phóng phản hồi TỪ CHỐI hủy (accept_cancels=False) -> PHẢI giữ PAUSED (pause_confirmed=False) + chặn (0,0,0), KHÔNG mở lại NAVIGATING!
         server.hold_cancel_response.set()
         time.sleep(0.25)
-        assert nav_node.state == MissionState.PAUSING
+        assert nav_node.state == MissionState.PAUSED
+        assert nav_node._pause_confirmed is False
         assert nav_node._unconfirmed_terminal is True
-        assert tracking_node.manager.state == TrackingState.PAUSING
+        assert tracking_node.manager.state == TrackingState.PAUSED
+        assert tracking_node.manager.pause_confirmed is False
         assert tracking_node.manager.user_paused is True
         guarded_cmds.clear()
         watchdog_cmds.clear()
@@ -1077,7 +1089,7 @@ def test_17_immediate_zero_velocity_while_nav2_delays_or_rejects_cancel_multinod
 
 def test_18_pause_slow_terminal_and_cancel_timeouts_stay_blocked():
     """18. Nav2 chậm xác nhận terminal, cancel timeout và terminal timeout:
-    giữ PAUSING + chặn vận tốc (0,0,0), không mở lại NAVIGATING và không công bố PAUSED trước khi terminal xác nhận."""
+    giữ PAUSED (pause_confirmed=False) + chặn vận tốc (0,0,0), không mở lại NAVIGATING và không cho phép resume trước khi terminal xác nhận."""
     # 18a. Slow terminal confirmation
     h = EscortPauseHarness('test_ep_18a', enable_escort=True)
     try:
@@ -1087,30 +1099,39 @@ def test_18_pause_slow_terminal_and_cancel_timeouts_stay_blocked():
 
         h.send_intent('pause')
         time.sleep(0.15)
-        # Trong lúc chờ terminal: đã PAUSING, Guard đã đóng (0,0,0), CHƯA PAUSED
-        assert h.nav_node.state == MissionState.PAUSING
-        assert h.lock_mgr.state == TrackingState.PAUSING
+        # Trong lúc chờ terminal: đã PAUSED với pause_confirmed=False, Guard đã đóng (0,0,0)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.pause_confirmed is False
         h.guard.update_cmd_vel(0.40, 0.0, 0.0, now_mono=h._mono_t + 0.01)
         assert h.guard.process_velocity(now_mono=h._mono_t + 0.02)[:3] == (0.0, 0.0, 0.0)
 
-        # Resume lúc đang PAUSING phải bị từ chối
+        # Resume lúc đang PAUSED (pause_confirmed=False) phải bị từ chối và KHÔNG tự xếp hàng chạy sau
         h.send_intent('resume')
         time.sleep(0.08)
-        assert h.nav_node.state == MissionState.PAUSING
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        assert any(f['status'] == 'PAUSE_NOT_CONFIRMED' for f in h.feedbacks)
+        goals_before = len(h.server.received_goals)
 
-        # Giải phóng terminal -> lúc này mới sang PAUSED hoàn tất
+        # Giải phóng terminal -> lúc này mới xác nhận pause_confirmed=True và KHÔNG tự resume
         h.server.hold_terminal.set()
         deadline = time.time() + 2.0
-        while time.time() < deadline and h.nav_node.state != MissionState.PAUSED:
+        while time.time() < deadline and not h.nav_node._pause_confirmed:
             time.sleep(0.02)
         assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is True
         assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.pause_confirmed is True
+        time.sleep(0.15)
+        assert len(h.server.received_goals) == goals_before  # Lệnh resume bị từ chối không tự chạy sau!
     finally:
         if h.server.hold_terminal is not None:
             h.server.hold_terminal.set()
         h.shutdown()
 
-    # 18b. Cancel response timeout & cancel terminal timeout -> fail-closed PAUSING + unconfirmed_terminal
+    # 18b. Cancel response timeout & cancel terminal timeout -> fail-closed PAUSED (pause_confirmed=False) + unconfirmed_terminal
     h2 = EscortPauseHarness('test_ep_18b', enable_escort=True)
     try:
         h2.nav_node.cancel_timeout_sec = 0.15
@@ -1122,16 +1143,19 @@ def test_18_pause_slow_terminal_and_cancel_timeouts_stay_blocked():
         h2.server.hold_cancel_response = threading.Event()
         h2.send_intent('pause')
         time.sleep(0.30)
-        assert h2.nav_node.state == MissionState.PAUSING
+        assert h2.nav_node.state == MissionState.PAUSED
+        assert h2.nav_node._pause_confirmed is False
         assert h2.nav_node._unconfirmed_terminal is True
-        assert h2.lock_mgr.state == TrackingState.PAUSING
+        assert h2.lock_mgr.state == TrackingState.PAUSED
+        assert h2.lock_mgr.pause_confirmed is False
         assert any(f['event'] == 'PAUSE_CANCEL_TIMEOUT' for f in h2.feedbacks)
         h2.guard.update_cmd_vel(0.40, 0.0, 0.0, now_mono=h2._mono_t + 0.01)
         assert h2.guard.process_velocity(now_mono=h2._mono_t + 0.02)[:3] == (0.0, 0.0, 0.0)
 
-        # Kích hoạt trực tiếp _on_cancel_terminal_timeout -> vẫn giữ PAUSING + unconfirmed_terminal + Guard 0
+        # Kích hoạt trực tiếp _on_cancel_terminal_timeout -> vẫn giữ PAUSED (pause_confirmed=False) + unconfirmed_terminal + Guard 0
         h2.nav_node._on_cancel_terminal_timeout(h2.nav_node._current_goal_attempt_id, 'pause')
-        assert h2.nav_node.state == MissionState.PAUSING
+        assert h2.nav_node.state == MissionState.PAUSED
+        assert h2.nav_node._pause_confirmed is False
         assert h2.nav_node._unconfirmed_terminal is True
         assert any(f['event'] == 'CANCEL_TERMINAL_TIMEOUT' for f in h2.feedbacks)
     finally:
@@ -1232,18 +1256,36 @@ def test_20_stale_navigating_callback_after_pause_cannot_clear_user_paused():
         assert ok is True
         assert tracking_node.manager.state == TrackingState.NAVIGATING
 
-        # 2. Chuyển sang PAUSING -> PAUSED
-        ok_p1, _ = tracking_node.manager.on_voice_nav_status({
+        # 2. Chuyển sang PAUSED (pause_confirmed=False -> pause_confirmed=True)
+        ok_p1, r_p1 = tracking_node.manager.on_voice_nav_status({
             'session_id': sess_id, 'mission_id': 'mis_20', 'goal_attempt_id': 'att_old_1',
-            'status': 'PAUSING', 'nav_event': 'ESCORT_PAUSING', 'is_terminal': False,
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'pause_confirmed': False, 'is_terminal': False,
         }, current_time_sec=now_t)
-        ok_p2, _ = tracking_node.manager.on_voice_nav_status({
-            'session_id': sess_id, 'mission_id': 'mis_20', 'goal_attempt_id': 'att_old_1',
-            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False,
-        }, current_time_sec=now_t)
-        assert ok_p1 and ok_p2
+        assert ok_p1 and r_p1 == 'USER_PAUSED_PENDING_STOP'
         assert tracking_node.manager.state == TrackingState.PAUSED
+        assert tracking_node.manager.pause_confirmed is False
+        # Resume lúc pause_confirmed=False kể cả với attempt mới PHẢI bị từ chối!
+        ok_early, reason_early = tracking_node.manager.on_destination_accepted(
+            sess_id, mission_id='mis_20', goal_attempt_id='att_new_early', nav2_uuid='uuid-early', current_time_sec=now_t
+        )
+        assert ok_early is False and reason_early == 'PAUSE_NOT_CONFIRMED'
+
+        ok_p2, r_p2 = tracking_node.manager.on_voice_nav_status({
+            'session_id': sess_id, 'mission_id': 'mis_20', 'goal_attempt_id': 'att_old_1',
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'pause_confirmed': True, 'is_terminal': False,
+        }, current_time_sec=now_t)
+        assert ok_p2 and r_p2 == 'USER_PAUSED'
+        assert tracking_node.manager.state == TrackingState.PAUSED
+        assert tracking_node.manager.pause_confirmed is True
         assert tracking_node.manager.user_paused is True
+
+        # 2b. Bản tin ESCORT_PAUSED(pause_confirmed=False) đến trễ/lặp cho cùng attempt cũ KHÔNG được hạ pause_confirmed xuống False!
+        ok_late_unconf, r_late = tracking_node.manager.on_voice_nav_status({
+            'session_id': sess_id, 'mission_id': 'mis_20', 'goal_attempt_id': 'att_old_1',
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'pause_confirmed': False, 'is_terminal': False,
+        }, current_time_sec=now_t)
+        assert ok_late_unconf is False and r_late == 'IGNORED_STALE_UNCONFIRMED_PAUSE'
+        assert tracking_node.manager.pause_confirmed is True
 
         # 3. Bắn bản tin /voice/nav_state heartbeat NAVIGATING đến trễ -> KHÔNG được mở lại NAVIGATING!
         tracking_node._on_voice_nav_state(String(data=json.dumps({
@@ -1273,7 +1315,7 @@ def test_20_stale_navigating_callback_after_pause_cannot_clear_user_paused():
 
 def test_21_safety_degrades_between_resume_check_and_nav2_goal_accept():
     """21. Điều kiện an toàn xấu đi giữa thời điểm kiểm tra resume và thời điểm Nav2 chấp nhận goal:
-    NavCommandNode phải kiểm tra lại, hủy goal vừa accept, giữ PAUSED/PAUSING và KHÔNG phát RESUMED/OK."""
+    NavCommandNode phải kiểm tra lại, hủy goal vừa accept, giữ PAUSED (pause_confirmed=False -> True sau cancel) và KHÔNG phát RESUMED/OK."""
     h = EscortPauseHarness('test_ep_21', enable_escort=True)
     try:
         h.lock_passenger(dist=1.5)
@@ -1295,11 +1337,13 @@ def test_21_safety_degrades_between_resume_check_and_nav2_goal_accept():
         h.server.hold_acceptance.set()
 
         deadline = time.time() + 2.5
-        while time.time() < deadline and h.nav_node.state != MissionState.PAUSED:
+        while time.time() < deadline and not (h.nav_node.state == MissionState.PAUSED and h.nav_node._pause_confirmed):
             time.sleep(0.03)
 
         assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is True
         assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.pause_confirmed is True
         assert h.lock_mgr.user_paused is True
         assert not any(f['event'] == 'RESUMED' for f in h.feedbacks)
         assert any(f['event'] == 'REJECTED' and 'ESCORT_RESUME_' in f['status'] for f in h.feedbacks)
@@ -1417,5 +1461,570 @@ def test_23_status_questions_never_trigger_resume_when_paused():
         assert len(h.server.received_goals) == goals_before
     finally:
         h.shutdown()
+
+
+def test_24_pause_while_starting_and_replace_while_pause_pending():
+    """24. Tạm dừng khi goal đang STARTING (chờ Nav2 accept):
+    - Vào ngay PAUSED (pause_confirmed=False) và chặn vận tốc (0,0,0) tức thời.
+    - Đổi đích khi đang PAUSED (pause_confirmed=False) cập nhật đích mới nhưng GIỮ PAUSED (không tự chạy lại).
+    - Sau khi goal cũ được accept -> hủy -> terminal CANCELED: pause_confirmed chuyển True với đích mới và chờ lệnh resume."""
+    h = EscortPauseHarness('test_ep_24', enable_escort=True)
+    try:
+        h.lock_passenger(dist=1.5)
+        h.server.hold_acceptance = threading.Event()
+        h.send_intent('navigate', target_id='gate_a3')
+        time.sleep(0.08)
+        assert h.nav_node.state == MissionState.ANNOUNCING
+        sid = h.nav_node._pending_speech_id
+        h.nav_node.on_tts_ack(String(data=json.dumps({'speech_id': sid, 'status': 'COMPLETED'})))
+        deadline = time.time() + 2.0
+        while time.time() < deadline and h.nav_node.state != MissionState.STARTING:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.STARTING
+
+        # Gửi PAUSE khi goal đang chờ accept -> PAUSED (pause_confirmed=False) & chặn vận tốc ngay
+        h.send_intent('pause')
+        time.sleep(0.08)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.pause_confirmed is False
+        assert h.lock_mgr.user_paused is True
+        h.guard.update_cmd_vel(0.35, 0.0, 0.0, now_mono=h._mono_t + 0.01)
+        assert h.guard.process_velocity(now_mono=h._mono_t + 0.02)[:3] == (0.0, 0.0, 0.0)
+
+        # Resume lúc đang pause_confirmed=False bị từ chối và KHÔNG tự chạy sau
+        h.send_intent('resume')
+        time.sleep(0.05)
+        assert any(f['status'] == 'PAUSE_NOT_CONFIRMED' for f in h.feedbacks)
+
+        # Đổi đích sang gate_a4 trong lúc PAUSED (pause_confirmed=False) -> giữ PAUSED, không auto-navigate
+        h.send_intent('replace', target_id='gate_a4')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        assert h.nav_node._current_target_key == 'gate_a4'
+
+        # Giải phóng acceptance trên Nav2 -> goal cũ (gate_a3) bị hủy ngay -> xác nhận pause_confirmed=True với đích mới gate_a4
+        h.server.hold_acceptance.set()
+        deadline = time.time() + 2.5
+        while time.time() < deadline and not h.nav_node._pause_confirmed:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is True
+        assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.pause_confirmed is True
+        assert h.nav_node._current_target_key == 'gate_a4'
+        assert len(h.server.received_goals) == 1  # Chưa gửi goal mới vì vẫn đang PAUSED!
+
+        # Gửi resume tường minh -> bắt đầu đi tới gate_a4
+        h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+        h.send_intent('resume')
+        deadline = time.time() + 2.5
+        while time.time() < deadline and h.nav_node.state != MissionState.NAVIGATING:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.NAVIGATING
+        assert h.nav_node._current_target_key == 'gate_a4'
+        assert len(h.server.received_goals) == 2
+    finally:
+        if h.server.hold_acceptance is not None:
+            h.server.hold_acceptance.set()
+        h.shutdown()
+
+
+def test_25_pause_arrival_cancel_race_and_new_session_isolation():
+    """25. Đến đích hoặc hủy chuyến xảy ra gần nhau với tạm dừng; kiểm tra sạch cờ khi bắt đầu phiên mới
+    và bỏ qua phản hồi sai phiên/sai mục tiêu."""
+    # 25a. Goal kết thúc SUCCEEDED ngay khi vừa nhấn pause (PAUSED, pause_confirmed=False) -> về IDLE & phiên mới sạch cờ
+    h = EscortPauseHarness('test_ep_25a', enable_escort=True)
+    try:
+        h.lock_passenger(dist=1.5)
+        old_sess = h.lock_mgr.session_id
+        h.start_navigating('gate_a3')
+        h.server.terminal_status = GoalStatus.STATUS_SUCCEEDED
+
+        h.send_intent('pause')
+        deadline = time.time() + 2.5
+        while time.time() < deadline and h.nav_node.state != MissionState.IDLE:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.IDLE
+        assert h.nav_node._pause_confirmed is False
+        assert h.nav_node._escort_user_paused is False
+        assert h.lock_mgr.state == TrackingState.IDLE
+        assert h.lock_mgr.locked is False
+        assert h.lock_mgr.user_paused is False
+        assert h.lock_mgr.pause_confirmed is False
+
+        # Bắt đầu phiên mới hoàn toàn -> KHÔNG bị ảnh hưởng bởi cờ phiên cũ
+        h.server.terminal_status = GoalStatus.STATUS_CANCELED
+        h.lock_passenger(dist=1.5)
+        new_sess = h.lock_mgr.session_id
+        assert new_sess != old_sess
+        assert h.lock_mgr.user_paused is False
+        assert h.lock_mgr.pause_confirmed is False
+
+        # Bản tin PAUSED mang session_id cũ hoặc mission_id/attempt_id sai bị bỏ qua
+        ok_bad_sess, r_bad_sess = h.lock_mgr.on_voice_nav_status({
+            'session_id': old_sess, 'mission_id': 'mis_old', 'goal_attempt_id': 'att_old',
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'pause_confirmed': True, 'is_terminal': False,
+        }, current_time_sec=h._mono_t)
+        assert ok_bad_sess is False and r_bad_sess == 'IGNORED_STALE_SESSION'
+        assert h.lock_mgr.state == TrackingState.LOCKED_WAIT_DESTINATION
+
+        h.start_navigating('gate_a4')
+        ok_bad_att, r_bad_att = h.lock_mgr.on_voice_nav_status({
+            'session_id': new_sess, 'mission_id': h.nav_node._current_mission_id,
+            'goal_attempt_id': 'att_wrong_999',
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'pause_confirmed': True, 'is_terminal': False,
+        }, current_time_sec=h._mono_t)
+        assert ok_bad_att is False and r_bad_att == 'MISMATCHED_GOAL_ATTEMPT_ID'
+        assert h.lock_mgr.state == TrackingState.NAVIGATING
+    finally:
+        h.shutdown()
+
+    # 25b. Nhận cancel trong lúc PAUSED (pause_confirmed=False) -> nâng cấp CANCELING -> sau terminal về IDLE sạch
+    h2 = EscortPauseHarness('test_ep_25b', enable_escort=True)
+    try:
+        h2.lock_passenger(dist=1.5)
+        h2.start_navigating('gate_a3')
+        h2.server.hold_terminal = threading.Event()
+
+        h2.send_intent('pause')
+        time.sleep(0.10)
+        assert h2.nav_node.state == MissionState.PAUSED
+        assert h2.nav_node._pause_confirmed is False
+        assert h2.lock_mgr.state == TrackingState.PAUSED
+        assert h2.lock_mgr.pause_confirmed is False
+
+        h2.send_intent('cancel')
+        time.sleep(0.08)
+        assert h2.nav_node.state == MissionState.CANCELING
+
+        h2.server.hold_terminal.set()
+        deadline = time.time() + 2.5
+        while time.time() < deadline and h2.nav_node.state != MissionState.IDLE:
+            time.sleep(0.02)
+        assert h2.nav_node.state == MissionState.IDLE
+        assert h2.nav_node._pause_confirmed is False
+        assert h2.nav_node._escort_user_paused is False
+        assert h2.lock_mgr.state == TrackingState.IDLE
+        assert h2.lock_mgr.user_paused is False
+        assert h2.lock_mgr.pause_confirmed is False
+    finally:
+        if h2.server.hold_terminal is not None:
+            h2.server.hold_terminal.set()
+        h2.shutdown()
+
+
+def test_26_pause_camera_fault_stale_obs_watchdog_and_manual_teleop_blocked():
+    """26. Khi đang PAUSED (cả pause_confirmed=False lẫn True):
+    - Camera lỗi, dữ liệu cũ, watchdog tripped đều giữ chặn resume và vận tốc 0.
+    - Manual teleop bị chặn ở cả NavCommandNode (MISSION_PAUSED) lẫn VelocityGuard (MANUAL_BLOCKED_BY_ESCORT_SESSION)."""
+    h = EscortPauseHarness('test_ep_26', enable_escort=True)
+    try:
+        h.lock_passenger(dist=1.5)
+        h.start_navigating('gate_a3')
+        h.server.hold_terminal = threading.Event()
+
+        # Pha pause_confirmed=False
+        h.send_intent('pause')
+        time.sleep(0.10)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        avail, lock_reason = h.nav_node._get_manual_drive_status()
+        assert avail is False and lock_reason == 'MISSION_PAUSED'
+        h.guard.update_manual_cmd(active=True, linear_x=0.20, angular_z=0.0, now_mono=h._mono_t)
+        vx, vy, wz, g_reason = h.guard.process_velocity(now_mono=h._mono_t + 0.01)
+        assert (vx, vy, wz) == (0.0, 0.0, 0.0)
+        assert g_reason == 'MANUAL_BLOCKED_BY_ESCORT_SESSION'
+
+        # Xác nhận pause_confirmed=True
+        h.server.hold_terminal.set()
+        deadline = time.time() + 2.5
+        while time.time() < deadline and not h.nav_node._pause_confirmed:
+            time.sleep(0.02)
+        assert h.nav_node._pause_confirmed is True
+        assert h.lock_mgr.pause_confirmed is True
+
+        # Manual teleop vẫn bị chặn khi pause_confirmed=True
+        avail2, lock_reason2 = h.nav_node._get_manual_drive_status()
+        assert avail2 is False and lock_reason2 == 'MISSION_PAUSED'
+        h.guard.update_manual_cmd(active=True, linear_x=0.20, angular_z=0.0, now_mono=h._mono_t)
+        vx2, vy2, wz2, g_reason2 = h.guard.process_velocity(now_mono=h._mono_t + 0.01)
+        assert (vx2, vy2, wz2) == (0.0, 0.0, 0.0)
+        assert g_reason2 == 'MANUAL_BLOCKED_BY_ESCORT_SESSION'
+
+        # Camera lỗi -> từ chối resume và giữ PAUSED
+        h.feed_observation(dt=0.05, camera_ready=False, dist=1.4, offset=0.0)
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('CAMERA_NOT_READY' in f['status'] for f in h.feedbacks)
+
+        # Dữ liệu cũ (obs_fresh=False) -> từ chối resume
+        h.feed_observation(dt=0.05, camera_ready=True, dist=1.4, offset=0.0)
+        h.advance_watchdog_no_obs(0.60)
+        h.publish_guard_status()
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('OBSERVATION_STALE' in f['status'] for f in h.feedbacks)
+
+        # Watchdog tripped -> từ chối resume
+        h.feed_observation(dt=0.05, camera_ready=True, dist=1.4, offset=0.0)
+        h.publish_watchdog_status(tripped=True, active_zeroing=True, reason_code='TIMEOUT_EXCEEDED_ZERO')
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert any('WATCHDOG_ACTIVE' in f['status'] for f in h.feedbacks)
+    finally:
+        if h.server.hold_terminal is not None:
+            h.server.hold_terminal.set()
+        h.shutdown()
+
+
+def test_27_pause_inflight_goal_no_handle_late_accept_cancel_and_terminal():
+    """27. Pause khi goal đã gửi nhưng chưa nhận goal response (_active_goal_handle is None):
+    - 27a: KHÔNG đặt pause_confirmed=True khi _active_goal_handle is None; khi Nav2 chấp nhận muộn ->
+      gửi hủy -> vẫn giữ pause_confirmed=False cho tới khi nhận đúng kết quả terminal STATUS_CANCELED.
+    - 27b: Nav2 chấp nhận muộn nhưng từ chối hủy -> giữ fail-closed PAUSED (pause_confirmed=False, _unconfirmed_terminal=True).
+    - 27c: Quá hạn chờ acceptance khi đang PAUSED -> giữ fail-closed PAUSED; nếu Nav2 accept muộn sau đó -> hủy & chờ terminal mới xác nhận.
+    - 27d: Trạng thái NAVIGATING nhưng _active_goal_handle is None trong khi vẫn còn unresolved attempt -> KHÔNG đặt pause_confirmed=True."""
+    # 27a. In-flight goal -> pause -> late accept -> cancel accepted (hold terminal) -> terminal CANCELED -> resume
+    h = EscortPauseHarness('test_ep_27a', enable_escort=True)
+    try:
+        h.lock_passenger(dist=1.5)
+        h.server.hold_acceptance = threading.Event()
+        h.server.hold_terminal = threading.Event()
+
+        h.send_intent('navigate', target_id='gate_a3')
+        time.sleep(0.08)
+        assert h.nav_node.state == MissionState.ANNOUNCING
+        sid = h.nav_node._pending_speech_id
+        h.nav_node.on_tts_ack(String(data=json.dumps({'speech_id': sid, 'status': 'COMPLETED'})))
+        deadline = time.time() + 2.0
+        while time.time() < deadline and h.nav_node.state != MissionState.STARTING:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.STARTING
+        assert h.nav_node._active_goal_handle is None
+        assert h.nav_node._pending_goal_future is not None
+        assert h.nav_node.has_unresolved_goals() is True
+
+        # Pause ngay khi chưa có goal handle -> MUST stay pause_confirmed=False
+        h.send_intent('pause')
+        time.sleep(0.08)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        assert h.nav_node.has_unresolved_goals() is True
+        assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.pause_confirmed is False
+
+        # Bất biến trong _transition_to_paused cũng KHÔNG cho xác nhận sớm khi còn goal in-flight
+        h.nav_node._transition_to_paused()
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+
+        # Thả acceptance nhưng VẪN giữ terminal -> Nav2 accept muộn -> Node gửi cancel -> Nav2 accept cancel
+        # nhưng CHƯA trả terminal -> pause_confirmed PHẢI tiếp tục là False và resume bị từ chối!
+        h.server.hold_acceptance.set()
+        deadline = time.time() + 2.0
+        while time.time() < deadline and len(h.server.received_cancels) < 1:
+            time.sleep(0.02)
+        assert len(h.server.received_cancels) >= 1
+        time.sleep(0.10)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        assert h.lock_mgr.pause_confirmed is False
+        assert h.nav_node.has_unresolved_goals() is True
+
+        h.send_intent('resume')
+        time.sleep(0.06)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is False
+        assert len(h.server.received_goals) == 1  # Không được gửi goal mới khi chưa có terminal!
+
+        # Thả terminal -> nhận đúng STATUS_CANCELED -> CHỈ LÚC NÀY pause_confirmed mới chuyển True
+        h.server.hold_terminal.set()
+        deadline = time.time() + 2.5
+        while time.time() < deadline and not h.nav_node._pause_confirmed:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is True
+        assert h.nav_node.has_unresolved_goals() is False
+        assert h.lock_mgr.state == TrackingState.PAUSED
+        assert h.lock_mgr.pause_confirmed is True
+
+        # Bây giờ resume tường minh mới thành công
+        h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+        h.send_intent('resume')
+        deadline = time.time() + 2.5
+        while time.time() < deadline and h.nav_node.state != MissionState.NAVIGATING:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.NAVIGATING
+        assert len(h.server.received_goals) == 2
+    finally:
+        if h.server.hold_acceptance is not None:
+            h.server.hold_acceptance.set()
+        if h.server.hold_terminal is not None:
+            h.server.hold_terminal.set()
+        h.shutdown()
+
+    # 27b. In-flight goal -> pause -> Nav2 chấp nhận muộn NHƯNG từ chối hủy -> giữ fail-closed PAUSED
+    h2 = EscortPauseHarness('test_ep_27b', enable_escort=True)
+    try:
+        h2.lock_passenger(dist=1.5)
+        h2.server.hold_acceptance = threading.Event()
+        h2.server.accept_cancels = False
+
+        h2.send_intent('navigate', target_id='gate_a3')
+        time.sleep(0.08)
+        sid = h2.nav_node._pending_speech_id
+        h2.nav_node.on_tts_ack(String(data=json.dumps({'speech_id': sid, 'status': 'COMPLETED'})))
+        deadline = time.time() + 2.0
+        while time.time() < deadline and h2.nav_node.state != MissionState.STARTING:
+            time.sleep(0.02)
+
+        h2.send_intent('pause')
+        time.sleep(0.06)
+        assert h2.nav_node.state == MissionState.PAUSED
+        assert h2.nav_node._pause_confirmed is False
+
+        h2.server.hold_acceptance.set()
+        deadline = time.time() + 2.0
+        while time.time() < deadline and not h2.nav_node._unconfirmed_terminal:
+            time.sleep(0.02)
+        assert h2.nav_node.state == MissionState.PAUSED
+        assert h2.nav_node._pause_confirmed is False
+        assert h2.nav_node._unconfirmed_terminal is True
+        assert h2.lock_mgr.state == TrackingState.PAUSED
+        assert h2.lock_mgr.pause_confirmed is False
+        h2.guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=h2._mono_t + 0.01)
+        assert h2.guard.process_velocity(now_mono=h2._mono_t + 0.02)[:3] == (0.0, 0.0, 0.0)
+        h2.send_intent('resume')
+        time.sleep(0.06)
+        assert h2.nav_node.state == MissionState.PAUSED
+        assert any(f['status'] == 'UNCONFIRMED_TERMINAL_PENDING' for f in h2.feedbacks)
+    finally:
+        if h2.server.hold_acceptance is not None:
+            h2.server.hold_acceptance.set()
+        h2.shutdown()
+
+    # 27c. Quá hạn acceptance khi đang PAUSED -> giữ PAUSED(pause_confirmed=False, _unconfirmed_terminal=True);
+    # sau đó Nav2 chấp nhận muộn -> hủy -> trả terminal CANCELED -> xác nhận pause_confirmed=True
+    h3 = EscortPauseHarness('test_ep_27c', enable_escort=True)
+    try:
+        h3.lock_passenger(dist=1.5)
+        h3.server.hold_acceptance = threading.Event()
+        h3.send_intent('navigate', target_id='gate_a3')
+        time.sleep(0.08)
+        sid = h3.nav_node._pending_speech_id
+        h3.nav_node.on_tts_ack(String(data=json.dumps({'speech_id': sid, 'status': 'COMPLETED'})))
+        deadline = time.time() + 2.0
+        while time.time() < deadline and h3.nav_node.state != MissionState.STARTING:
+            time.sleep(0.02)
+        att_id = h3.nav_node._current_goal_attempt_id
+
+        h3.send_intent('pause')
+        time.sleep(0.06)
+        assert h3.nav_node.state == MissionState.PAUSED
+        assert h3.nav_node._pause_confirmed is False
+
+        # Kích hoạt acceptance timeout trực tiếp khi đang PAUSED
+        h3.nav_node._on_acceptance_timeout(att_id)
+        assert h3.nav_node.state == MissionState.PAUSED
+        assert h3.nav_node._pause_confirmed is False
+        assert h3.nav_node._unconfirmed_terminal is True
+        assert h3.nav_node._current_goal_attempt_id == att_id
+        assert any(f['event'] == 'PAUSE_ACCEPTANCE_TIMEOUT' for f in h3.feedbacks)
+
+        # Resume bị chặn
+        h3.send_intent('resume')
+        time.sleep(0.05)
+        assert h3.nav_node.state == MissionState.PAUSED
+        assert any(f['status'] == 'UNCONFIRMED_TERMINAL_PENDING' for f in h3.feedbacks)
+
+        # Nav2 cuối cùng chấp nhận muộn -> Node tự hủy -> chờ terminal CANCELED -> xác nhận PAUSED
+        h3.server.hold_acceptance.set()
+        deadline = time.time() + 2.5
+        while time.time() < deadline and not h3.nav_node._pause_confirmed:
+            time.sleep(0.02)
+        assert h3.nav_node.state == MissionState.PAUSED
+        assert h3.nav_node._pause_confirmed is True
+        assert h3.nav_node._unconfirmed_terminal is False
+        assert h3.lock_mgr.pause_confirmed is True
+    finally:
+        if h3.server.hold_acceptance is not None:
+            h3.server.hold_acceptance.set()
+        h3.shutdown()
+
+    # 27d. Nhánh NAVIGATING khi _active_goal_handle is None nhưng còn unresolved attempt -> KHÔNG xác nhận sớm
+    h4 = EscortPauseHarness('test_ep_27d', enable_escort=True)
+    try:
+        h4.lock_passenger(dist=1.5)
+        h4.server.hold_acceptance = threading.Event()
+        h4.send_intent('navigate', target_id='gate_a3')
+        time.sleep(0.08)
+        sid = h4.nav_node._pending_speech_id
+        h4.nav_node.on_tts_ack(String(data=json.dumps({'speech_id': sid, 'status': 'COMPLETED'})))
+        deadline = time.time() + 2.0
+        while time.time() < deadline and h4.nav_node.state != MissionState.STARTING:
+            time.sleep(0.02)
+        # Giả lập trạng thái lệch: state=NAVIGATING nhưng _active_goal_handle vẫn là None trong khi attempt đang SENDING
+        h4.nav_node.state = MissionState.NAVIGATING
+        h4.nav_node._active_goal_handle = None
+        h4.nav_node.handle_pause_request('req_nav_no_handle')
+        assert h4.nav_node.state == MissionState.PAUSED
+        assert h4.nav_node._pause_confirmed is False
+        assert h4.nav_node.has_unresolved_goals() is True
+    finally:
+        if h4.server.hold_acceptance is not None:
+            h4.server.hold_acceptance.set()
+        h4.shutdown()
+
+
+def test_28_pause_confirmed_missing_null_or_wrong_type_fail_closed():
+    """28. Khi đang PAUSED, trường pause_confirmed bị thiếu, null (None) hoặc sai kiểu
+    ("true", "false", 1, 0, []) TUYỆT ĐỐI không được coi là đã xác nhận ở cả 3 tầng:
+    PassengerLockManager, NavCommandNode và VelocityGuard."""
+    h = EscortPauseHarness('test_ep_28', enable_escort=True)
+    try:
+        h.lock_passenger(dist=1.5)
+        h.start_navigating('gate_a3')
+        sess_id = h.lock_mgr.session_id
+        mis_id = h.nav_node._current_mission_id
+        att_id = h.nav_node._current_goal_attempt_id
+
+        # 1. Tầng PassengerLockManager: bản tin /voice/nav_status thiếu/null/sai kiểu pause_confirmed
+        malformed_payloads = [
+            # Publisher cũ: thiếu hẳn trường pause_confirmed
+            {'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+             'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False},
+            # null (None)
+            {'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+             'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': None},
+            # Chuỗi "true" / "false" (trước đây bool("false") bị đánh giá thành True!)
+            {'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+             'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': 'true'},
+            {'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+             'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': 'false'},
+            # Số nguyên 1 / 0 / danh sách
+            {'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+             'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': 1},
+            {'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+             'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': 0},
+            {'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+             'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': [True]},
+        ]
+        for bad_payload in malformed_payloads:
+            ok, reason = h.lock_mgr.on_voice_nav_status(bad_payload, current_time_sec=h._mono_t)
+            assert ok is True
+            assert reason in ('USER_PAUSED_MISSING_CONFIRMATION', 'USER_PAUSED_INVALID_CONFIRMATION')
+            assert h.lock_mgr.state == TrackingState.PAUSED
+            assert h.lock_mgr.user_paused is True
+            assert h.lock_mgr.pause_confirmed is False
+            # Goal cũ vẫn còn binding -> không được phép resume!
+            assert h.lock_mgr.bound_goal_attempt_id == att_id
+            ok_res, r_res = h.lock_mgr.on_destination_accepted(
+                session_id=sess_id, mission_id=mis_id, goal_attempt_id='att_new_try',
+                current_time_sec=h._mono_t,
+            )
+            assert ok_res is False and r_res == 'PAUSE_NOT_CONFIRMED'
+
+        # pause_confirmed=True nhưng thiếu goal_attempt_id trong khi đang gắn bound_goal_attempt_id -> từ chối
+        ok_no_gid, r_no_gid = h.lock_mgr.on_voice_nav_status({
+            'session_id': sess_id, 'mission_id': mis_id,
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': True,
+        }, current_time_sec=h._mono_t)
+        assert ok_no_gid is False and r_no_gid == 'MISSING_GOAL_ATTEMPT_ID'
+        assert h.lock_mgr.pause_confirmed is False
+
+        # Chỉ khi nhận đúng boolean True kèm đúng goal_attempt_id mới xác nhận pause_confirmed=True
+        ok_good, r_good = h.lock_mgr.on_voice_nav_status({
+            'session_id': sess_id, 'mission_id': mis_id, 'goal_attempt_id': att_id,
+            'status': 'PAUSED', 'nav_event': 'ESCORT_PAUSED', 'is_terminal': False, 'pause_confirmed': True,
+        }, current_time_sec=h._mono_t)
+        assert ok_good is True and r_good == 'USER_PAUSED'
+        assert h.lock_mgr.pause_confirmed is True
+        assert h.lock_mgr.bound_goal_attempt_id is None
+
+        # 2. Tầng NavCommandNode & VelocityGuard: /tracking/session_state ở PAUSED có pause_confirmed thiếu/null/sai kiểu
+        # Đưa NavCommandNode về PAUSED đã xác nhận sạch (sau terminal CANCELED thật) để cô lập trường pause_confirmed trên session_state
+        h.send_intent('pause')
+        deadline = time.time() + 2.5
+        while time.time() < deadline and not h.nav_node._pause_confirmed:
+            time.sleep(0.02)
+        assert h.nav_node.state == MissionState.PAUSED
+        assert h.nav_node._pause_confirmed is True
+        h.feed_observation(dt=0.05, dist=1.4, offset=0.0)
+        h.publish_guard_status()
+        h.publish_watchdog_status()
+
+        invalid_session_cases = [
+            ('missing', None, True),
+            ('null', None, False),
+            ('str_true', 'true', False),
+            ('str_false', 'false', False),
+            ('int_1', 1, False),
+            ('int_0', 0, False),
+            ('bool_false', False, False),
+        ]
+        for label, val, delete_key in invalid_session_cases:
+            now = h.nav_node.get_clock().now().to_msg()
+            h._seq += 1
+            payload = {
+                'schema_version': '1.0',
+                'stamp': {'sec': now.sec, 'nanosec': now.nanosec},
+                'last_observation_stamp': {'sec': now.sec, 'nanosec': now.nanosec},
+                'obs_fresh': True,
+                'sequence_num': h._seq,
+                'session_id': h.nav_node._current_session_id,
+                'state': 'PAUSED',
+                'locked': True,
+                'person_track_id': 7,
+                'person_distance_m': 1.4,
+                'depth_proven': True,
+                'position_valid': True,
+                'user_paused': True,
+                'pause_confirmed': val,
+                'auto_stop_active': False,
+                'auto_stop_reason': '',
+                'near_edge': False,
+                'camera_ready': True,
+                'confidence': 0.95,
+                'reason_code': 'USER_PAUSED',
+                'source_session_id': 'src-pause-01',
+            }
+            if delete_key:
+                payload.pop('pause_confirmed', None)
+            h.nav_node.on_session_state(String(data=json.dumps(payload)))
+            h.guard.update_session_state(payload, now_mono=h._mono_t)
+
+            # VelocityGuard.evaluate_resume_readiness PHẢI từ chối
+            g_ready, g_reason = h.guard.evaluate_resume_readiness(now_mono=h._mono_t)
+            assert g_ready is False, f'VelocityGuard unexpectedly allowed pause_confirmed={label}'
+            assert g_reason in ('PAUSE_CONFIRMED_MISSING', 'PAUSE_CONFIRMED_INVALID', 'PAUSE_NOT_CONFIRMED')
+
+            # NavCommandNode.check_escort_resume_gating PHẢI từ chối
+            n_ok, n_reason, _ = h.nav_node.check_escort_resume_gating()
+            assert n_ok is False, f'NavCommandNode unexpectedly allowed pause_confirmed={label}'
+            assert n_reason in ('PAUSE_CONFIRMED_MISSING', 'PAUSE_CONFIRMED_INVALID', 'PAUSE_NOT_CONFIRMED')
+
+            # NavCommandNode._check_session_validity_for_acceptance PHẢI trả False
+            assert h.nav_node._check_session_validity_for_acceptance(h.nav_node._current_session_id) is False, (
+                f'_check_session_validity_for_acceptance unexpectedly allowed pause_confirmed={label}'
+            )
+
+        # Khi pause_confirmed là boolean True chuẩn -> cả VelocityGuard lẫn NavCommandNode đều cho phép!
+        h.sync_lock_snapshot_to_nodes()
+        h.publish_guard_status()
+        h.publish_watchdog_status()
+        g_ready_ok, g_reason_ok = h.guard.evaluate_resume_readiness(now_mono=h._mono_t)
+        assert g_ready_ok is True and g_reason_ok == 'READY'
+        n_ok_good, n_reason_good, _ = h.nav_node.check_escort_resume_gating()
+        assert n_ok_good is True and n_reason_good == 'OK'
+    finally:
+        h.shutdown()
+
+
 
 

@@ -486,3 +486,59 @@ def test_publisher_freeze_and_heartbeat_staleness():
     # Heartbeat snapshot at t=2.05s
     snap_hb = manager._make_snapshot(stamp_sec=2, stamp_nanosec=50000000, current_time_sec=freeze_time)
     assert snap_hb.obs_fresh is False
+
+
+def test_pause_confirmed_missing_null_or_wrong_type_fail_closed():
+    """PAUSED nav_status with missing, null, or non-bool pause_confirmed MUST NEVER confirm pause."""
+    manager = PassengerLockManager(gesture_hold_time_sec=1.5)
+    cand_up = _create_mock_candidate(track_id=5, hand_raised=True, depth_m=1.8, depth_valid=True)
+
+    for i in range(16):
+        t_sec = round(i * 0.1, 2)
+        sec = int(t_sec)
+        nsec = int(round((t_sec - sec) * 1e9))
+        obs = {"source_session_id": "session-pc-test", "candidates": [cand_up], "stamp": {"sec": sec, "nanosec": nsec}}
+        manager.process_observation(obs, current_time_sec=t_sec)
+
+    sess_id = manager.session_id
+    ok_nav, _ = manager.on_destination_accepted(
+        session_id=sess_id, mission_id="mis_1", goal_attempt_id="att_1", current_time_sec=1.55
+    )
+    assert ok_nav is True
+    assert manager.state == TrackingState.NAVIGATING
+
+    for bad_payload in [
+        {"session_id": sess_id, "mission_id": "mis_1", "goal_attempt_id": "att_1", "status": "PAUSED", "nav_event": "ESCORT_PAUSED", "is_terminal": False},
+        {"session_id": sess_id, "mission_id": "mis_1", "goal_attempt_id": "att_1", "status": "PAUSED", "nav_event": "ESCORT_PAUSED", "is_terminal": False, "pause_confirmed": None},
+        {"session_id": sess_id, "mission_id": "mis_1", "goal_attempt_id": "att_1", "status": "PAUSED", "nav_event": "ESCORT_PAUSED", "is_terminal": False, "pause_confirmed": "true"},
+        {"session_id": sess_id, "mission_id": "mis_1", "goal_attempt_id": "att_1", "status": "PAUSED", "nav_event": "ESCORT_PAUSED", "is_terminal": False, "pause_confirmed": "false"},
+        {"session_id": sess_id, "mission_id": "mis_1", "goal_attempt_id": "att_1", "status": "PAUSED", "nav_event": "ESCORT_PAUSED", "is_terminal": False, "pause_confirmed": 1},
+    ]:
+        ok, reason = manager.on_voice_nav_status(bad_payload, current_time_sec=1.6)
+        assert ok is True
+        assert reason in ("USER_PAUSED_MISSING_CONFIRMATION", "USER_PAUSED_INVALID_CONFIRMATION")
+        assert manager.state == TrackingState.PAUSED
+        assert manager.pause_confirmed is False
+        assert manager.bound_goal_attempt_id == "att_1"
+        ok_res, r_res = manager.on_destination_accepted(
+            session_id=sess_id, mission_id="mis_1", goal_attempt_id="att_2", current_time_sec=1.6
+        )
+        assert ok_res is False and r_res == "PAUSE_NOT_CONFIRMED"
+
+    # Explicit boolean True without matching goal_attempt_id while bound -> rejected
+    ok_missing_att, r_missing_att = manager.on_voice_nav_status(
+        {"session_id": sess_id, "mission_id": "mis_1", "status": "PAUSED", "nav_event": "ESCORT_PAUSED", "is_terminal": False, "pause_confirmed": True},
+        current_time_sec=1.65,
+    )
+    assert ok_missing_att is False and r_missing_att == "MISSING_GOAL_ATTEMPT_ID"
+    assert manager.pause_confirmed is False
+
+    # Explicit boolean True with matching goal_attempt_id -> confirmed!
+    ok_conf, r_conf = manager.on_voice_nav_status(
+        {"session_id": sess_id, "mission_id": "mis_1", "goal_attempt_id": "att_1", "status": "PAUSED", "nav_event": "ESCORT_PAUSED", "is_terminal": False, "pause_confirmed": True},
+        current_time_sec=1.7,
+    )
+    assert ok_conf is True and r_conf == "USER_PAUSED"
+    assert manager.pause_confirmed is True
+    assert manager.bound_goal_attempt_id is None
+

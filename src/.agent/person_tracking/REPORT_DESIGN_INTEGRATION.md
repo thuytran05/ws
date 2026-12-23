@@ -791,3 +791,35 @@ Chạy cùng tập 76 câu kiểm thử trên cả 3 danh mục riêng biệt (`
 | **Tổng cộng 2 package (`airport_robot_voice` + `person_tracking`)** | **`367 PASS, 0 FAIL, 0 SKIP`** |
 | Mô phỏng Gazebo mới trong lượt này | **NOT RUN** (giữ nguyên bằng chứng các lượt Gazebo trước) |
 | Kiểm thử phần cứng robot thật (Astra S, LiDAR, ESP32-S3, micro/loa thật) | **NOT RUN** (`CHƯA THU THẬP`: WER thực địa, độ trễ pause/resume trên xe chạy thật, sai số depth Astra S theo cự ly thực tế) |
+
+---
+
+## 18. Gộp trạng thái `PAUSING`/`PAUSED` (cờ `pause_confirmed`) và đưa `src/sllidar_ros2` vào repo `ws` (`CONFIRMED`, nền `8dcfc80d`)
+
+### 18.1. Gộp `PAUSING` và `PAUSED` thành một trạng thái `PAUSED` kèm `pause_confirmed`
+- **Loại bỏ hoàn toàn `TrackingState.PAUSING` và `MissionState.PAUSING`:**
+  - Tạm dừng chủ động chỉ dùng một trạng thái `PAUSED` ở cả `NavCommandNode` và `PassengerLockManager`, phân biệt bằng cờ `pause_confirmed` (`bool`) công bố đồng bộ trên `/voice/nav_state`, `/voice/ui_status`, `/voice/nav_status` và `/tracking/session_state`:
+    - `state == "PAUSED"` & `pause_confirmed == False` (`USER_PAUSED_PENDING_STOP`): đã chặn chuyển động tức thời (`VelocityGuard` đóng gate `(0, 0, 0)`), đang chờ mục tiêu Nav2 cũ xác nhận kết thúc terminal; mọi lệnh `resume` bị từ chối (`PAUSE_NOT_CONFIRMED` / `UNCONFIRMED_TERMINAL_PENDING`) và không tự lưu chạy sau.
+    - `state == "PAUSED"` & `pause_confirmed == True` (`USER_PAUSED`): mục tiêu Nav2 cũ đã xác nhận kết thúc (hoặc tạm dừng khi chưa gửi goal); chỉ lúc này mới được xét điều kiện an toàn để `resume`.
+  - Luồng đổi đích khi đang `NAVIGATING`/`STARTING` (không phải tạm dừng chủ động) chuyển sang dùng `MissionState.CANCELING` kèm `_pending_replace_target`/`_pending_replace_category` (không gán nhầm vào `PAUSED`). Đổi đích khi đang `PAUSED` (kể cả lúc `pause_confirmed == False`) cập nhật đích mới và giữ nguyên trạng thái `PAUSED`.
+  - Khi hủy goal bị từ chối/lỗi/timeout trong Escort: giữ `PAUSED` với `pause_confirmed=False`, `_unconfirmed_terminal=True` và tiếp tục chặn vận tốc. Khi `SUCCEEDED`/`CANCELED`/`ABORTED` kết thúc phiên: xóa sạch `user_paused`, `pause_confirmed`, `paused_goal_attempt_ids`.
+
+### 18.2. Đưa mã nguồn `src/sllidar_ros2` thành thư mục thường trong `ws`
+- Nguồn gốc: `https://github.com/Slamtec/sllidar_ros2.git`, nhánh `main`, commit `34300099fadfc772965962dec837bf436706188f` (`bugfix:set the minimum distance to 5cm`), `0` thay đổi cục bộ trước khi chuyển đổi.
+- Backup metadata `.git` ngoài workspace: `/home/thuytran/backups/sllidar_ros2_git_20261223/dot_git` (kèm `ORIGIN_METADATA.txt`).
+- Đã xóa `src/sllidar_ros2/.git`, bổ sung mục `Upstream Provenance` vào `src/sllidar_ros2/README.md`, giữ nguyên `LICENSE` và toàn bộ `104/104` file nguồn (đối chiếu SHA-256 trước/sau trùng khớp 100%).
+
+### 18.3. Siết fail-closed trước commit (pause in-flight và xác thực kiểu `pause_confirmed`)
+- **Pause khi goal đã gửi nhưng chưa nhận goal response (`_active_goal_handle is None`):**
+  - Bổ sung `_mark_pending_goals_for_cancel()` và `_has_inflight_or_unresolved_goals()` trong `NavCommandNode`: bất biến trong `_transition_to_paused()`, `handle_pause_request()` (`NAVIGATING` / `STARTING`), `send_nav_goal()` và `on_goal_response()` tuyệt đối không đặt `_pause_confirmed = True` khi còn `_pending_goal_future`, `has_unresolved_goals()`, `_active_goal_handle` hoặc `_unconfirmed_terminal`.
+  - Xử lý đầy đủ `_on_acceptance_timeout()` khi đang `PAUSED` (`_pause_confirmed=False`): bật `_unconfirmed_terminal=True`, giữ `_current_goal_attempt_id` để nếu Nav2 chấp nhận muộn sau đó thì `on_goal_response()` gắn handle, khởi động `cancel_timer`, gửi hủy, `_on_delayed_cancel_confirmed()` khởi động `cancel_terminal_timer` (hoặc giữ fail-closed nếu cancel bị từ chối/lỗi), và chỉ đặt `_pause_confirmed=True` sau khi `_on_delayed_cancel_terminal_result()` nhận đúng `STATUS_CANCELED`.
+- **Fail-closed khi `pause_confirmed` bị thiếu, `null` hoặc sai kiểu trong trạng thái `PAUSED`:**
+  - `PassengerLockManager.on_voice_nav_status()` yêu cầu `isinstance(raw_pc, bool) and raw_pc is True` kèm `goal_attempt_id` khớp `bound_goal_attempt_id` mới xác nhận `pause_confirmed=True`. Thiếu trường (kể cả publisher cũ), `None` hay kiểu không phải `bool` (`"true"`, `"false"`, `1`, `0`, `[]`) vẫn đóng gate `PAUSED` tức thời nhưng giữ `pause_confirmed=False` và giữ nguyên binding `goal_attempt_id` (chặn resume).
+  - `NavCommandNode` (`check_escort_resume_gating`, `_check_session_validity_for_acceptance`) và `VelocityGuard` (`evaluate_resume_readiness`) kiểm tra nghiêm ngặt `isinstance(raw_pc, bool)` và `raw_pc is True` khi `state == "PAUSED"`, trả rõ `PAUSE_CONFIRMED_MISSING` / `PAUSE_CONFIRMED_INVALID` / `PAUSE_NOT_CONFIRMED`.
+
+### 18.4. Kết quả build và kiểm thử cuối cùng (`ROS_DOMAIN_ID=42`, `/home/ws/install`)
+- Build hợp nhất `colcon build --packages-select person_tracking airport_robot_voice --symlink-install`: **PASS** (`1.26s`, `0` thư mục `*_tracking`; `sllidar_ros2` đã xác minh build PASS `1.41s` ở lượt ngay trước).
+- `airport_robot_voice` (`pytest -q src/airport_robot_voice/test`): **`184 PASS, 0 FAIL, 0 SKIP`** (`145.99s`, gồm `test_24`..`test_28` trong `test_escort_pause_resume.py`).
+- `person_tracking` non-stress: **`187 PASS, 0 FAIL, 0 SKIP`** (`26.03s`, thêm 2 unit test fail-closed `pause_confirmed` trong `test_tracking_manager.py` và `test_velocity_guard.py`).
+- `person_tracking` runtime stress (`test_t25_ros_runtime_stress.py`): **`6 PASS, 0 FAIL, 0 SKIP`** (`33.79s`).
+- **Tổng cộng 2 package:** **`377 PASS, 0 FAIL, 0 SKIP`**. Phần cứng robot thật và giao diện web: **`NOT TESTED`**.
