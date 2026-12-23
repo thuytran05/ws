@@ -1,0 +1,84 @@
+{
+  "experiment_name": "predictive_fov_cost_eval",
+  "base_commit": "f311368c5d5b4572f9b071cd2c84734ada4f3aac",
+  "purpose": "Xay dung, khao sat va lua chon trong so ham chi phi chuan hoa cho thuat toan du bao truong nhin hanh khach (Chuong 4 Do an II)",
+  "fixed_algorithm_params": {
+    "camera_x_offset_m": 0.20,
+    "camera_facing": "rear (yaw=pi)",
+    "camera_hfov_deg": 60.0,
+    "control_rate_hz": 20.0,
+    "control_dt_sec": 0.05,
+    "predictive_horizon_sec": 0.80,
+    "prediction_steps_sec": [0.2, 0.4, 0.6, 0.8],
+    "predictive_fov_limit": 0.88,
+    "predictive_fov_recovery_limit": 0.95,
+    "predictive_fov_recovery_improve": 0.015,
+    "predictive_fov_soft_zone": 0.55,
+    "min_pred_depth_m": 0.40,
+    "safe_dist_min_m": 1.20,
+    "safe_dist_max_m": 2.00,
+    "stop_dist_m": 2.50,
+    "resume_dist_m": 2.20,
+    "deadband_offset": 0.08,
+    "trim_kp": 0.35,
+    "trim_angular_max": 0.20,
+    "near_edge_threshold": 0.70,
+    "candidate_vx_scales": [1.0, 0.65, 0.35, 0.15]
+  },
+  "profiles": {
+    "guard_default_primary": {
+      "source": "src/person_tracking/person_tracking/velocity_guard.py (GuardLimits default, allow_lateral_y=True for Mecanum Omni)",
+      "max_linear_x": 0.50,
+      "max_linear_y": 0.20,
+      "allow_lateral_y": true,
+      "max_angular_z": 0.40,
+      "old_equiv_weights": {
+        "a1": 2.0,
+        "a2": 4.0,
+        "a3": 0.6,
+        "w1": 0.30303030303030304,
+        "w2": 0.6060606060606061,
+        "w3": 0.09090909090909091
+      }
+    },
+    "escort_real_launch_crosscheck": {
+      "source": "src/person_tracking/launch/escort_navigation_real.launch.py (conservative hardware speed cap)",
+      "max_linear_x": 0.30,
+      "max_linear_y": 0.20,
+      "allow_lateral_y": true,
+      "max_angular_z": 0.20,
+      "old_equiv_weights": {
+        "a1": 2.0,
+        "a2": 2.0,
+        "a3": 0.6,
+        "w1": 0.43478260869565216,
+        "w2": 0.43478260869565216,
+        "w3": 0.13043478260869565
+      }
+    }
+  },
+  "survey_design": {
+    "stage1_simplex_step": 0.1,
+    "stage1_simplex_count": 66,
+    "stage2_refine_step": 0.05,
+    "offline_equivalence_samples": 2500,
+    "offline_survey_samples": 1000,
+    "offline_seed": 202601,
+    "dev_noise_seeds": [101, 102, 103],
+    "test_noise_seeds": [201, 202, 203, 204, 205],
+    "latency_iterations": 5000
+  },
+  "pre_registered_selection_criteria": {
+    "hard_safety_constraints": {
+      "velocity_limit_violations": 0,
+      "fov_constraint_violations": 0,
+      "collision_count": 0
+    },
+    "hard_task_filters_on_dev": {
+      "min_completion_rate": 0.90,
+      "min_in_fov_ratio": 0.95,
+      "max_out_of_fov_time_sec": 0.50
+    },
+    "pareto_ranking_rule": "Among safe configs passing hard filters and lying on/near the Pareto frontier of (in_fov_ratio, completion_rate, mean_completion_time_s, p95_abs_offset, mean_stop_time_s, mean_yaw_dev), select the balanced configuration minimizing normalized compromise distance to the DEV utopia point (highest in_fov_ratio, lowest p95_abs_offset, lowest completion_time, lowest stop_time, lowest yaw_dev) while verifying neighborhood stability (+-0.05) and cross-profile consistency."
+  }
+}

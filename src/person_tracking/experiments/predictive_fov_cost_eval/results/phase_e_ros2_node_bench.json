@@ -1,0 +1,10 @@
+{
+  "n_ticks": 25,
+  "measured_hz": 20.0,
+  "mean_dt_ms": 50.0,
+  "compute_ms_mean": 0.2343,
+  "compute_ms_median": 0.2601,
+  "compute_ms_p95": 0.2708,
+  "compute_ms_max": 0.2763,
+  "over_50ms_count": 0
+}

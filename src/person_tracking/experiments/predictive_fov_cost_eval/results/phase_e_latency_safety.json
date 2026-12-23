@@ -1,0 +1,39 @@
+{
+  "latency": {
+    "production_legacy": {
+      "n_iters": 5000,
+      "mean_ms": 0.0696,
+      "median_ms": 0.076,
+      "p95_ms": 0.0954,
+      "p99_ms": 0.1106,
+      "max_ms": 0.1826,
+      "over_50ms_count": 0
+    },
+    "normalized_old_equiv": {
+      "n_iters": 5000,
+      "mean_ms": 0.0761,
+      "median_ms": 0.0834,
+      "p95_ms": 0.1044,
+      "p99_ms": 0.1165,
+      "max_ms": 0.1658,
+      "over_50ms_count": 0
+    },
+    "normalized_proposed": {
+      "n_iters": 5000,
+      "mean_ms": 0.0763,
+      "median_ms": 0.0834,
+      "p95_ms": 0.1043,
+      "p99_ms": 0.1217,
+      "max_ms": 0.1909,
+      "over_50ms_count": 0
+    }
+  },
+  "safety": {
+    "camera_not_ready_zero": true,
+    "distance_255_stop_zero": true,
+    "distance_235_stays_latched": true,
+    "distance_215_resumes": true,
+    "obs_timeout_zero": true,
+    "infeasible_fov_wait_zero": true
+  }
+}
