@@ -1,0 +1,58 @@
+<?xml version="1.0" ?>
+<!-- Auto-generated from 22_10_c7.yaml / 22_10_c7.pgm by map_to_gazebo_world.py -->
+<!-- Coordinate frame matches ROS map_server exactly (origin=[0,0,0], res=0.050m). -->
+<!-- Assumed wall height: 2.20m (occupied), 0.14m containment curb (unknown boundary, below 0.275m LiDAR plane). -->
+<sdf version="1.8">
+  <world name="airport_22_10_c7">
+    <gravity>0 0 -9.8</gravity>
+    <physics default="0" name="default_physics" type="ode">
+      <max_step_size>0.01</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>100</real_time_update_rate>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+
+    <light name="sun" type="directional">
+      <cast_shadows>false</cast_shadows>
+      <pose>48.95 37.38 25 0 0 0</pose>
+      <diffuse>0.85 0.85 0.85 1</diffuse>
+      <specular>0.15 0.15 0.15 1</specular>
+      <direction>-0.35 0.15 -0.92</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <pose>48.950 37.375 0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>120.0 100.0</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>120.0 100.0</size></plane></geometry>
+          <material><ambient>0.90 0.90 0.88 1</ambient><diffuse>0.90 0.90 0.88 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Full-height occupied walls (2.20 m assumed height, detected by LiDAR at z=0.275 m) -->
+    <model name="map_22_10_c7_occupied_walls">
+      <static>true</static>
+      <link name="walls_link">
+        <collision name="occ_mesh_col"><geometry><mesh><uri>meshes/airport_22_10_c7_occupied_walls.stl</uri></mesh></geometry></collision>
+        <visual name="occ_mesh_vis"><geometry><mesh><uri>meshes/airport_22_10_c7_occupied_walls.stl</uri></mesh></geometry><material><ambient>0.48 0.54 0.62 1</ambient><diffuse>0.48 0.54 0.62 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Unknown-space containment curbs (0.14 m tall: blocks chassis/wheels, below 0.275 m LiDAR plane) -->
+    <model name="map_22_10_c7_unknown_boundary">
+      <static>true</static>
+      <link name="curbs_link">
+        <collision name="unk_mesh_col"><geometry><mesh><uri>meshes/airport_22_10_c7_unknown_curbs.stl</uri></mesh></geometry></collision>
+        <visual name="unk_mesh_vis"><geometry><mesh><uri>meshes/airport_22_10_c7_unknown_curbs.stl</uri></mesh></geometry><material><ambient>0.78 0.68 0.45 1</ambient><diffuse>0.78 0.68 0.45 1</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
+</sdf>

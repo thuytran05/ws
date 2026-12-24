@@ -1,0 +1,184 @@
+{
+  "map_yaml": "/home/ws/src/linorobot2/linorobot2_navigation/maps/22_10_c7.yaml",
+  "map_pgm": "/home/ws/src/linorobot2/linorobot2_navigation/maps/22_10_c7.pgm",
+  "sdf_output": "/home/ws/src/person_tracking/experiments/predictive_fov_gazebo_map_eval/worlds/airport_22_10_c7.sdf",
+  "world_name": "airport_22_10_c7",
+  "image_shape_hw": [
+    1495,
+    1958
+  ],
+  "resolution_m": 0.05,
+  "origin": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "negate": 0,
+  "occupied_thresh": 0.65,
+  "free_thresh": 0.196,
+  "world_extent_m": [
+    97.9,
+    74.75
+  ],
+  "assumed_wall_height_m": 2.2,
+  "unknown_curb_height_m": 0.14,
+  "robot_lidar_plane_z_m": 0.275,
+  "pixel_counts": {
+    "total": 2927210,
+    "occupied": 9545,
+    "free": 159937,
+    "unknown": 2757728,
+    "unknown_adjacent_to_free": 10520
+  },
+  "merged_box_counts": {
+    "occupied_wall_boxes": 2515,
+    "unknown_curb_boxes": 4265,
+    "total_boxes": 6780,
+    "occupied_compression_ratio": 3.8,
+    "unknown_compression_ratio": 2.47
+  },
+  "roundtrip_verification": {
+    "occupied": {
+      "target_pixels": 9545,
+      "reconstructed_pixels": 9545,
+      "missed_pixels": 0,
+      "extra_pixels": 0,
+      "overlap_pixels": 0,
+      "free_space_encroached_pixels": 0,
+      "exact_match": true
+    },
+    "unknown_border": {
+      "target_pixels": 10520,
+      "reconstructed_pixels": 10520,
+      "missed_pixels": 0,
+      "extra_pixels": 0,
+      "overlap_pixels": 0,
+      "free_space_encroached_pixels": 0,
+      "exact_match": true
+    }
+  },
+  "place_checks": {
+    "info_desk": {
+      "x": 48.075,
+      "y": 45.575,
+      "yaw": -1.570796,
+      "pixel_row_col": [
+        583,
+        961
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.498,
+      "clearance_to_nonfree_m": 1.464
+    },
+    "checkin": {
+      "x": 79.325,
+      "y": 31.425,
+      "yaw": 0.0,
+      "pixel_row_col": [
+        866,
+        1586
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.124,
+      "clearance_to_nonfree_m": 1.055
+    },
+    "gate_b1": {
+      "x": 68.175,
+      "y": 48.175,
+      "yaw": 0.0,
+      "pixel_row_col": [
+        531,
+        1363
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 2.051,
+      "clearance_to_nonfree_m": 2.051
+    },
+    "gate_b2": {
+      "x": 75.575,
+      "y": 45.575,
+      "yaw": 1.570796,
+      "pixel_row_col": [
+        583,
+        1511
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.4,
+      "clearance_to_nonfree_m": 1.4
+    },
+    "gate_b3": {
+      "x": 84.975,
+      "y": 45.525,
+      "yaw": 1.570796,
+      "pixel_row_col": [
+        584,
+        1699
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.4,
+      "clearance_to_nonfree_m": 1.4
+    },
+    "toilet_1": {
+      "x": 60.675,
+      "y": 45.675,
+      "yaw": 1.570796,
+      "pixel_row_col": [
+        581,
+        1213
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.498,
+      "clearance_to_nonfree_m": 1.498
+    },
+    "toilet_2": {
+      "x": 31.8,
+      "y": 45.8,
+      "yaw": 1.570796,
+      "pixel_row_col": [
+        579,
+        636
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.412,
+      "clearance_to_nonfree_m": 1.061
+    },
+    "food_court": {
+      "x": 23.7,
+      "y": 48.0,
+      "yaw": 3.141593,
+      "pixel_row_col": [
+        534,
+        473
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.365,
+      "clearance_to_nonfree_m": 1.365
+    },
+    "baggage": {
+      "x": 12.8,
+      "y": 44.7,
+      "yaw": -1.570796,
+      "pixel_row_col": [
+        600,
+        256
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 0.93,
+      "clearance_to_nonfree_m": 0.808
+    },
+    "security": {
+      "x": 89.65,
+      "y": 45.55,
+      "yaw": 0.0,
+      "pixel_row_col": [
+        584,
+        1793
+      ],
+      "is_free": true,
+      "clearance_to_occupied_m": 1.25,
+      "clearance_to_nonfree_m": 1.25
+    }
+  },
+  "sdf_size_bytes": 3266,
+  "elapsed_sec": 22.07
+}
