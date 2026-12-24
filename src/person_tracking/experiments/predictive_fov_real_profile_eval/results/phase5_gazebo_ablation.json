@@ -1,0 +1,141 @@
+{
+  "ros_domain_id": 42,
+  "scenario": "corridor_turns_left_90_real_limits_0.30_0.20_0.20",
+  "trials": [
+    {
+      "mode": "GZ_PRED_OFF",
+      "pred_enabled": false,
+      "weights": null,
+      "status": "SUCCEEDED",
+      "elapsed_sim_s": 36.13,
+      "corner_passed": true,
+      "time_to_corner_s": 22.29,
+      "cmd_vel_publishers": [
+        "collision_monitor"
+      ],
+      "samples": 722,
+      "p95_abs_offset_visible": 0.2435,
+      "max_abs_offset_visible": 0.2714,
+      "loss_geom_fov_s": 0,
+      "loss_depth_s": 0,
+      "loss_wall_occ_s": 0,
+      "total_unobs_s": 0,
+      "mean_dvx_step": 0.00264,
+      "mean_dwz_step": 0.00511,
+      "tv_vx_per_s": 0.0527,
+      "tv_wz_per_s": 0.1021,
+      "compute_ms_mean": 0.0144,
+      "compute_ms_max": 0.0305,
+      "guard_reasons": {
+        "GATE_CLOSED_LOCKED_WAIT_DESTINATION": 2,
+        "NO_CMD_VEL": 1,
+        "ESCORT_VELOCITY_PASS": 719,
+        "ZERO_NAV2_CMD": 1
+      },
+      "trace_len": 722
+    },
+    {
+      "mode": "GZ_PRED_LEGACY",
+      "pred_enabled": true,
+      "weights": null,
+      "status": "SUCCEEDED",
+      "elapsed_sim_s": 37.43,
+      "corner_passed": true,
+      "time_to_corner_s": 24.52,
+      "cmd_vel_publishers": [
+        "collision_monitor"
+      ],
+      "samples": 749,
+      "p95_abs_offset_visible": 0.8015,
+      "max_abs_offset_visible": 0.8216,
+      "loss_geom_fov_s": 0,
+      "loss_depth_s": 0,
+      "loss_wall_occ_s": 0,
+      "total_unobs_s": 0,
+      "mean_dvx_step": 0.00399,
+      "mean_dwz_step": 0.00897,
+      "tv_vx_per_s": 0.0797,
+      "tv_wz_per_s": 0.1791,
+      "compute_ms_mean": 0.0801,
+      "compute_ms_max": 0.2271,
+      "guard_reasons": {
+        "GATE_CLOSED_LOCKED_WAIT_DESTINATION": 2,
+        "NO_CMD_VEL": 1,
+        "ESCORT_VELOCITY_PASS": 234,
+        "ESCORT_PREDICTIVE_PASS": 512
+      },
+      "trace_len": 749
+    },
+    {
+      "mode": "GZ_NORM_15_50_35",
+      "pred_enabled": true,
+      "weights": [
+        0.15,
+        0.5,
+        0.35
+      ],
+      "status": "SUCCEEDED",
+      "elapsed_sim_s": 37.63,
+      "corner_passed": true,
+      "time_to_corner_s": 24.59,
+      "cmd_vel_publishers": [
+        "collision_monitor"
+      ],
+      "samples": 752,
+      "p95_abs_offset_visible": 0.7502,
+      "max_abs_offset_visible": 0.8027,
+      "loss_geom_fov_s": 0,
+      "loss_depth_s": 0,
+      "loss_wall_occ_s": 0,
+      "total_unobs_s": 0,
+      "mean_dvx_step": 0.00429,
+      "mean_dwz_step": 0.00882,
+      "tv_vx_per_s": 0.0857,
+      "tv_wz_per_s": 0.1761,
+      "compute_ms_mean": 0.1095,
+      "compute_ms_max": 0.2642,
+      "guard_reasons": {
+        "GATE_CLOSED_LOCKED_WAIT_DESTINATION": 2,
+        "NO_CMD_VEL": 1,
+        "ESCORT_VELOCITY_PASS": 113,
+        "ESCORT_PREDICTIVE_PASS": 637
+      },
+      "trace_len": 752
+    },
+    {
+      "mode": "GZ_NORM_25_40_35",
+      "pred_enabled": true,
+      "weights": [
+        0.25,
+        0.4,
+        0.35
+      ],
+      "status": "SUCCEEDED",
+      "elapsed_sim_s": 37.74,
+      "corner_passed": true,
+      "time_to_corner_s": 24.4,
+      "cmd_vel_publishers": [
+        "collision_monitor"
+      ],
+      "samples": 754,
+      "p95_abs_offset_visible": 0.6434,
+      "max_abs_offset_visible": 0.6679,
+      "loss_geom_fov_s": 0,
+      "loss_depth_s": 0,
+      "loss_wall_occ_s": 0,
+      "total_unobs_s": 0,
+      "mean_dvx_step": 0.00365,
+      "mean_dwz_step": 0.00929,
+      "tv_vx_per_s": 0.0729,
+      "tv_wz_per_s": 0.1856,
+      "compute_ms_mean": 0.1115,
+      "compute_ms_max": 0.7071,
+      "guard_reasons": {
+        "GATE_CLOSED_LOCKED_WAIT_DESTINATION": 2,
+        "ESCORT_VELOCITY_PASS": 222,
+        "ESCORT_PREDICTIVE_PASS": 530
+      },
+      "trace_len": 754
+    }
+  ]
+}

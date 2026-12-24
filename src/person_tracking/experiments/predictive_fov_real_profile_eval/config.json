@@ -1,0 +1,104 @@
+{
+  "experiment_name": "predictive_fov_real_profile_eval",
+  "base_commit": "148b27b979c024fd6706c6c172ed1ef16584d28f",
+  "previous_experiment_dir": "src/person_tracking/experiments/predictive_fov_cost_eval",
+  "purpose": "Khảo sát bổ sung hàm chi phí dự báo trường nhìn hành khách trên cấu hình vận tốc triển khai robot thật (0.30 m/s, 0.20 rad/s, 0.20 m/s), chẩn đoán khả năng phân biệt trọng số, tách nguyên nhân mất quan sát, định lượng dao động vận tốc và đối chứng tích hợp Gazebo MPPI Omni.",
+  "real_robot_profile": {
+    "source": "src/person_tracking/launch/escort_navigation_real.launch.py",
+    "max_linear_x": 0.30,
+    "max_linear_y": 0.20,
+    "allow_lateral_y": true,
+    "max_angular_z": 0.20,
+    "predictive_fov_enabled": true,
+    "camera_x_offset": 0.20,
+    "camera_facing": "rear (yaw=pi)",
+    "camera_hfov_deg": 60.0,
+    "control_rate_hz": 20.0,
+    "control_dt_sec": 0.05,
+    "predictive_horizon_sec": 0.80,
+    "prediction_steps_sec": [0.2, 0.4, 0.6, 0.8],
+    "predictive_fov_limit": 0.88,
+    "predictive_fov_recovery_limit": 0.95,
+    "predictive_fov_recovery_improve": 0.015,
+    "predictive_fov_soft_zone": 0.55,
+    "min_pred_depth_m": 0.40,
+    "safe_dist_min_m": 1.20,
+    "safe_dist_max_m": 2.00,
+    "stop_dist_m": 2.50,
+    "resume_dist_m": 2.20,
+    "deadband_offset": 0.08,
+    "trim_kp": 0.35,
+    "trim_angular_max": 0.20,
+    "near_edge_threshold": 0.70,
+    "candidate_vx_scales": [1.0, 0.65, 0.35, 0.15]
+  },
+  "reference_weight_sets": {
+    "OLD_EQUIV_REAL": [0.43478260869565216, 0.43478260869565216, 0.13043478260869565],
+    "CAND_05_65_30": [0.05, 0.65, 0.30],
+    "CAND_20_55_25": [0.20, 0.55, 0.25],
+    "CAND_35_45_20": [0.35, 0.45, 0.20]
+  },
+  "survey_design": {
+    "stage1_simplex_step": 0.1,
+    "stage1_simplex_count": 66,
+    "stage1_total_configs": 70,
+    "stage2_refine_step": 0.05,
+    "offline_samples": 1000,
+    "offline_seed": 202602,
+    "dev_noise_seeds": [111, 112, 113],
+    "test_noise_seeds": [301, 302, 303, 304, 305],
+    "ros_domain_id": 42
+  },
+  "evaluation_priority_profiles": {
+    "equal": {
+      "geom_fov_loss_time_s": 1.0,
+      "wall_occ_time_s": 1.0,
+      "p95_visible_mean_ep": 1.0,
+      "completion_time_s": 1.0,
+      "stop_time_s": 1.0,
+      "mean_yaw_dev_rads": 1.0,
+      "tv_wz_per_s": 1.0,
+      "cand_any_switches_per_min": 1.0
+    },
+    "fov_safety_first": {
+      "geom_fov_loss_time_s": 3.0,
+      "wall_occ_time_s": 3.0,
+      "p95_visible_mean_ep": 2.5,
+      "completion_time_s": 0.5,
+      "stop_time_s": 1.5,
+      "mean_yaw_dev_rads": 0.5,
+      "tv_wz_per_s": 0.75,
+      "cand_any_switches_per_min": 0.75
+    },
+    "smoothness_first": {
+      "geom_fov_loss_time_s": 1.0,
+      "wall_occ_time_s": 1.0,
+      "p95_visible_mean_ep": 1.0,
+      "completion_time_s": 0.75,
+      "stop_time_s": 1.0,
+      "mean_yaw_dev_rads": 1.5,
+      "tv_wz_per_s": 3.0,
+      "cand_any_switches_per_min": 3.0
+    },
+    "nav_tracking_first": {
+      "geom_fov_loss_time_s": 1.0,
+      "wall_occ_time_s": 1.0,
+      "p95_visible_mean_ep": 0.75,
+      "completion_time_s": 2.5,
+      "stop_time_s": 1.5,
+      "mean_yaw_dev_rads": 3.0,
+      "tv_wz_per_s": 1.0,
+      "cand_any_switches_per_min": 0.75
+    },
+    "balanced_practical": {
+      "geom_fov_loss_time_s": 2.0,
+      "wall_occ_time_s": 2.0,
+      "p95_visible_mean_ep": 1.5,
+      "completion_time_s": 1.0,
+      "stop_time_s": 1.25,
+      "mean_yaw_dev_rads": 1.25,
+      "tv_wz_per_s": 1.5,
+      "cand_any_switches_per_min": 1.5
+    }
+  }
+}
