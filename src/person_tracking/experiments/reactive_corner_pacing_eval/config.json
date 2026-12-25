@@ -1,0 +1,52 @@
+{
+  "experiment_name": "reactive_corner_pacing_eval",
+  "base_commit_sha": "7a4ddf77853810e998fe0a6cb5870cbdf7978e22",
+  "backup_branch": "backup/predictive-fov-20261224",
+  "backup_tag": "backup-predictive-fov-20261224",
+  "backup_bundle_path": "/home/thuytran/Backups/ws-predictive-fov-20261224.bundle",
+  "development_branch": "experiment/reactive-fov-deadband",
+  "ros_domain_id": 42,
+  "gazebo_world_reused": "../predictive_fov_gazebo_map_eval/worlds/airport_22_10_c7.sdf",
+  "frozen_reactive_base": {
+    "config_name": "RX_B40_KP050_TM15",
+    "predictive_fov_enabled": false,
+    "trim_law": "continuous",
+    "deadband_offset": 0.40,
+    "trim_kp": 0.50,
+    "trim_angular_max": 0.15,
+    "near_edge_threshold": 0.70,
+    "near_edge_linear_scale": 0.50,
+    "max_linear_x": 0.30,
+    "max_linear_y": 0.20,
+    "allow_lateral_y": true,
+    "max_angular_z": 0.20,
+    "camera_x_offset": 0.20,
+    "camera_hfov_deg": 60.0,
+    "control_rate_hz": 20.0
+  },
+  "corner_pacing_existing": {
+    "source": "velocity_guard.py:765-767",
+    "pacing_mode": "existing",
+    "d_start": 1.65,
+    "d_ramp_span": 0.60,
+    "w_thresh": 0.10,
+    "min_scale": 0.25
+  },
+  "corner_pacing_selected_frozen": {
+    "config_id": "cp_cont_d150_w05_m30",
+    "pacing_mode": "continuous",
+    "d_start": 1.50,
+    "d_ramp_span": 0.50,
+    "w_thresh": 0.05,
+    "w_ramp_span": 0.10,
+    "min_scale": 0.30,
+    "development_scenarios_used": ["C08_R3_right_slower", "C10_R5_multi_alcove_slower"],
+    "reference_only_scenarios": ["H03_HR3_checkin_b3_right_slower"],
+    "new_independent_holdout_scenarios": [
+      "S01_R2_left_slow_022",
+      "S02_HR2_b3_checkin_left_slow_021",
+      "S03_HR1_narrow_right_slow_021",
+      "S04_R6_narrow_left_slow_bias"
+    ]
+  }
+}

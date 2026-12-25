@@ -1,0 +1,71 @@
+{
+  "experiment_name": "reactive_fov_deadband_eval",
+  "base_commit_sha": "7a4ddf77853810e998fe0a6cb5870cbdf7978e22",
+  "backup_branch": "backup/predictive-fov-20261224",
+  "backup_tag": "backup-predictive-fov-20261224",
+  "backup_bundle_path": "/home/thuytran/Backups/ws-predictive-fov-20261224.bundle",
+  "development_branch": "experiment/reactive-fov-deadband",
+  "ros_domain_id": 42,
+  "gazebo_world_reused": "../predictive_fov_gazebo_map_eval/worlds/airport_22_10_c7.sdf",
+  "real_robot_profile": {
+    "max_linear_x": 0.30,
+    "max_linear_y": 0.20,
+    "allow_lateral_y": true,
+    "max_angular_z": 0.20,
+    "safe_dist_min": 1.20,
+    "safe_dist_max": 2.00,
+    "stop_dist": 2.50,
+    "resume_dist": 2.20,
+    "camera_x_offset": 0.20,
+    "camera_hfov_deg": 60.0,
+    "control_rate_hz": 20.0,
+    "predictive_fov_enabled": false
+  },
+  "screening_2d_dev_real": {
+    "stage1_b_values": [0.08, 0.20, 0.30, 0.40, 0.50, 0.60],
+    "stage1_kp_values": [0.20, 0.35, 0.50, 0.75, 1.00],
+    "stage1_step_controls": [
+      {"b": 0.30, "kp": 0.35},
+      {"b": 0.50, "kp": 0.35}
+    ],
+    "stage2_selected_from_stage1": ["CONT_b30_kp100", "CONT_b40_kp050", "CONT_b50_kp075"],
+    "stage2_trim_angular_max_values": [0.05, 0.10, 0.15, 0.20],
+    "stage3_selected_from_stage2": ["S2_b50_kp075_tm15", "S2_b40_kp050_tm15"],
+    "stage3_near_edge_threshold_values": [0.70, 0.75, 0.80],
+    "stage3_near_edge_linear_scale_values": [0.30, 0.50, 0.70]
+  },
+  "frozen_reactive_configs_for_gazebo": {
+    "rx_b30_kp100_tm15": {
+      "role": "diagnostic_eliminated_on_C03_C11",
+      "trim_law": "continuous",
+      "deadband_offset": 0.30,
+      "trim_kp": 1.00,
+      "trim_angular_max": 0.15,
+      "near_edge_threshold": 0.70,
+      "near_edge_linear_scale": 0.50
+    },
+    "rx_b40_kp050_tm15": {
+      "role": "primary_candidate_full_12_plus_holdout",
+      "trim_law": "continuous",
+      "deadband_offset": 0.40,
+      "trim_kp": 0.50,
+      "trim_angular_max": 0.15,
+      "near_edge_threshold": 0.70,
+      "near_edge_linear_scale": 0.50
+    },
+    "rx_b50_kp075_tm15": {
+      "role": "secondary_wide_deadband_full_12_plus_holdout",
+      "trim_law": "continuous",
+      "deadband_offset": 0.50,
+      "trim_kp": 0.75,
+      "trim_angular_max": 0.15,
+      "near_edge_threshold": 0.70,
+      "near_edge_linear_scale": 0.50
+    }
+  },
+  "baselines_compared": {
+    "pred_off": {"predictive_fov_enabled": false, "trim_law": "step", "b": 0.08, "kp": 0.35, "trim_max": 0.20},
+    "pred_legacy": {"predictive_fov_enabled": true, "cost": "J_old"},
+    "pred_new": {"predictive_fov_enabled": true, "cost": "normalized", "weights": [0.15, 0.50, 0.35]}
+  }
+}

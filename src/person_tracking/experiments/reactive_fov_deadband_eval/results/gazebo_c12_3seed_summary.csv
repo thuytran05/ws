@@ -1,0 +1,6 @@
+config_id,n_trials,n_succeeded,completion_rate_pct,failed,collisions,vel_violations,sum_loss_geom_s,sum_loss_wall_s,sum_loss_noise_drop_s,mean_stop_s,sum_stop_edge_s,mean_time_common_s,mean_yaw_dev_rads,mean_tv_vx_per_s,mean_tv_wz_per_s,sum_nav_cancel_ev,mean_nav_cancel_s,sum_nav_reverse_ev,mean_nav_reverse_s,mean_p95_e,max_e,mean_near_edge_s,mean_pct_le_050,mean_pct_gt_070,mean_pct_own_db,compute_ms_mean,compute_ms_max
+pred_off,3,3,100.0,None,0,0,0,0,5.25,2.05,0.0,43.44,0.03872,0.2798,0.41,112,5.483,65,2.717,0.2693,0.3379,0.0,100.0,0.0,31.78,0.0203,0.1018
+pred_legacy,3,3,100.0,None,0,0,0,0,5.35,2.483,0.0,44.71,0.02254,0.2944,0.4361,83,2.7,39,0.967,0.7984,0.9639,3.4,85.13,7.6,16.47,0.0993,0.3235
+pred_new,3,3,100.0,None,0,0,0,0,5.4,2.35,0.0,44.74,0.02385,0.2983,0.3751,87,2.667,28,0.75,0.7785,0.9447,3.667,80.99,8.2,14.6,0.1003,0.4284
+rx_b40_kp050_tm15,3,3,100.0,None,0,0,0,0,5.1,1.683,0.0,42.35,0.0106,0.2076,0.2242,67,2.42,32,0.853,0.4818,0.5839,0.0,97.18,0.0,78.28,0.0254,0.1098
+rx_b50_kp075_tm15,3,3,100.0,None,0,0,0,0,5.0,1.467,0.0,42.05,0.00778,0.2287,0.2329,72,2.133,26,0.617,0.5543,0.6322,0.0,85.81,0.0,85.81,0.023,0.0764
