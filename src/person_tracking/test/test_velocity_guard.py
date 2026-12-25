@@ -136,20 +136,20 @@ def test_t10_distance_speed_reduction_and_stop_hysteresis():
     guard = VelocityGuard()
     t = 100.0
 
-    # 1. Open gate
+    # 1. Open gate (straight motion angular_z=0.0 isolates distance scaling from corner pacing)
     guard.update_session_state(_make_navigating_session(dist_m=2.0), now_mono=t)
     guard.update_observation(_make_observation(depth_m=2.0, stamp_sec=1, stamp_nanosec=0), now_mono=t)
-    guard.update_cmd_vel(linear_x=0.40, linear_y=0.0, angular_z=0.10, now_mono=t + 0.01)
+    guard.update_cmd_vel(linear_x=0.40, linear_y=0.0, angular_z=0.0, now_mono=t + 0.01)
 
     # At 2.0m: full speed
     vx, _, wz, _ = guard.process_velocity(now_mono=t + 0.02)
     assert pytest.approx(vx, 0.01) == 0.40
-    assert pytest.approx(wz, 0.01) == 0.10
+    assert pytest.approx(wz, 0.01) == 0.0
 
     # At 2.25m: midway in [2.0m, 2.5m] -> scale = 1.0 - (2.25 - 2.0) / 0.5 = 0.50 -> vx = 0.20
     guard.update_session_state(_make_navigating_session(dist_m=2.25), now_mono=t + 0.05)
     guard.update_observation(_make_observation(depth_m=2.25, stamp_sec=1, stamp_nanosec=50_000_000), now_mono=t + 0.05)
-    guard.update_cmd_vel(linear_x=0.40, linear_y=0.0, angular_z=0.10, now_mono=t + 0.06)
+    guard.update_cmd_vel(linear_x=0.40, linear_y=0.0, angular_z=0.0, now_mono=t + 0.06)
     vx, _, _, reason = guard.process_velocity(now_mono=t + 0.07)
     assert reason == "ESCORT_VELOCITY_PASS"
     assert pytest.approx(vx, 0.01) == 0.20
@@ -204,41 +204,42 @@ def test_t11_close_passenger_no_acceleration_and_never_reverses():
 
 
 def test_t12_yaw_trimming_deadband_saturation_and_edge_slowdown():
-    """T12: Angular trimming per rear camera convention:
+    """T12: Angular trimming per rear camera convention (continuous deadband RX_B40_KP050_TM15):
     * offset > 0 (right in rear image) -> CW rotation (wz < 0).
     * offset < 0 (left in rear image) -> CCW rotation (wz > 0).
-    * Deadband: |offset| <= 0.08 -> Delta omega = 0.0.
-    * Saturation: |Delta omega| <= 0.20 rad/s.
+    * Continuous deadband: |offset| <= 0.40 -> Delta omega = 0.0;
+      else Delta omega = clip(-0.50 * sign(offset) * (|offset| - 0.40), -0.15, 0.15).
+    * Saturation: |Delta omega| <= 0.15 rad/s.
     * Near edge: 50% linear speed reduction.
     """
     guard = VelocityGuard()
     t = 100.0
 
-    # 1. Deadband: |offset| <= 0.08 -> Delta omega = 0.0
+    # 1. Deadband: |offset| <= 0.40 -> Delta omega = 0.0
     guard.update_session_state(_make_navigating_session(dist_m=1.6), now_mono=t)
-    guard.update_observation(_make_observation(offset_x_norm=0.05, stamp_sec=1, stamp_nanosec=0), now_mono=t)
+    guard.update_observation(_make_observation(offset_x_norm=0.40, stamp_sec=1, stamp_nanosec=0), now_mono=t)
     guard.update_cmd_vel(linear_x=0.30, linear_y=0.0, angular_z=0.10, now_mono=t + 0.01)
     _, _, wz, _ = guard.process_velocity(now_mono=t + 0.02)
-    assert pytest.approx(wz, 0.001) == 0.10  # No trim added
+    assert pytest.approx(wz, 0.001) == 0.10  # No trim added at deadband boundary
 
-    # 2. Target to the right in rear image (offset = +0.40): trim CW (delta_omega = -0.35 * 0.40 = -0.14)
-    guard.update_observation(_make_observation(offset_x_norm=0.40, stamp_sec=1, stamp_nanosec=50_000_000), now_mono=t + 0.05)
+    # 2. Target to the right in rear image (offset = +0.60): trim CW (delta_omega = -0.50 * (0.60 - 0.40) = -0.10)
+    guard.update_observation(_make_observation(offset_x_norm=0.60, stamp_sec=1, stamp_nanosec=50_000_000), now_mono=t + 0.05)
     guard.update_cmd_vel(linear_x=0.30, linear_y=0.0, angular_z=0.0, now_mono=t + 0.06)
     _, _, wz, _ = guard.process_velocity(now_mono=t + 0.07)
-    assert pytest.approx(wz, 0.01) == -0.14  # CW (negative)
+    assert pytest.approx(wz, 0.01) == -0.10  # CW (negative)
 
-    # 3. Target to the left in rear image (offset = -0.40): trim CCW (delta_omega = -0.35 * -0.40 = +0.14)
-    guard.update_observation(_make_observation(offset_x_norm=-0.40, stamp_sec=1, stamp_nanosec=100_000_000), now_mono=t + 0.10)
+    # 3. Target to the left in rear image (offset = -0.60): trim CCW (delta_omega = +0.50 * (0.60 - 0.40) = +0.10)
+    guard.update_observation(_make_observation(offset_x_norm=-0.60, stamp_sec=1, stamp_nanosec=100_000_000), now_mono=t + 0.10)
     guard.update_cmd_vel(linear_x=0.30, linear_y=0.0, angular_z=0.0, now_mono=t + 0.11)
     _, _, wz, _ = guard.process_velocity(now_mono=t + 0.12)
-    assert pytest.approx(wz, 0.01) == 0.14  # CCW (positive)
+    assert pytest.approx(wz, 0.01) == 0.10  # CCW (positive)
 
-    # 4. Saturation limit: extreme offset (+0.90) -> trim_kp*0.90 = 0.315 > 0.20 -> saturated to -0.20 rad/s (CW)
+    # 4. Saturation limit: extreme offset (+0.90) -> -0.50 * (0.90 - 0.40) = -0.25 -> saturated to -0.15 rad/s (CW)
     # Near edge (|offset| > 0.70) -> 50% linear speed reduction (0.30 -> 0.15)
     guard.update_observation(_make_observation(offset_x_norm=0.90, near_edge=True, stamp_sec=1, stamp_nanosec=150_000_000), now_mono=t + 0.15)
     guard.update_cmd_vel(linear_x=0.30, linear_y=0.0, angular_z=0.0, now_mono=t + 0.16)
     vx, _, wz, reason = guard.process_velocity(now_mono=t + 0.17)
-    assert pytest.approx(wz, 0.001) == -0.20  # Saturated at max trim CW
+    assert pytest.approx(wz, 0.001) == -0.15  # Saturated at max trim CW
     assert pytest.approx(vx, 0.001) == 0.15  # 50% near edge reduction
 
 
@@ -577,9 +578,9 @@ def test_closed_loop_rear_camera_yaw_geometry():
     dt = 0.10
 
     # --------------------------------------------------------------------------
-    # Case 1: Target fixed in world at X_w = -2.0m (behind), Y_w = +0.50m (robot's left flank)
+    # Case 1: Target fixed in world at X_w = -2.0m (behind), Y_w = +0.75m (outside 0.40 deadband)
     # --------------------------------------------------------------------------
-    p_world_right = np.array([-2.0, 0.50, 0.25])
+    p_world_right = np.array([-2.0, 0.75, 0.25])
     yaw_0 = 0.0
     e_x_0, depth_0 = project_world_target_to_rear_camera(p_world_right, yaw_0)
 
@@ -605,9 +606,9 @@ def test_closed_loop_rear_camera_yaw_geometry():
     assert abs(e_x_1) < abs(e_x_0), f"Expected |e_x_1| < |e_x_0| ({abs(e_x_1)} < {abs(e_x_0)})"
 
     # --------------------------------------------------------------------------
-    # Case 2: Target fixed in world at X_w = -2.0m (behind), Y_w = -0.50m (robot's right flank)
+    # Case 2: Target fixed in world at X_w = -2.0m (behind), Y_w = -0.75m (outside 0.40 deadband)
     # --------------------------------------------------------------------------
-    p_world_left = np.array([-2.0, -0.50, 0.25])
+    p_world_left = np.array([-2.0, -0.75, 0.25])
     e_x_left_0, depth_left_0 = project_world_target_to_rear_camera(p_world_left, yaw_0)
 
     # In rear camera optical frame, robot's right flank is to the LEFT of the image:

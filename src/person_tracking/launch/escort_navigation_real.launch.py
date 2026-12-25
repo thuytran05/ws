@@ -245,8 +245,8 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             name='predictive_fov_enabled',
-            default_value='true',
-            description='Enable predictive rear-camera FOV velocity regulation'
+            default_value='false',
+            description='Enable legacy predictive rear-camera FOV regulation (disabled by default; reactive continuous deadband + corner pacing active)'
         ),
         DeclareLaunchArgument(
             name='camera_hfov_deg',

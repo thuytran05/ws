@@ -1,0 +1,114 @@
+{
+  "combo_id": "C03_R2_left_pre_offset",
+  "paired_seeds": [
+    501,
+    502,
+    503,
+    504,
+    505
+  ],
+  "seed_control_analysis": {
+    "controlled_by_seed": [
+      "Synthetic passenger observation noise/drop RNG (np.random.default_rng(seed)) — NOTE: for C03, noise_depth_std=0.0, noise_offset_std=0.0, frame_drop_prob=0.0, invalid_obs_prob=0.0, so passenger motion & observation model is 100% deterministic across all seeds."
+    ],
+    "uncontrolled_stochastic_sources": [
+      "Nav2 AMCL particle filter resampling and pose estimation noise (internal C++ RNG, unseeded)",
+      "Nav2 MPPI Controller random trajectory sampling (internal C++ RNG, unseeded)",
+      "Asynchronous ROS 2 multi-process DDS delivery latency and Gazebo/timer phase jitter"
+    ]
+  },
+  "exp_wrapper": {
+    "n_trials": 5,
+    "succeeded": 5,
+    "success_rate_pct": 100.0,
+    "wall_occ_s_list": [
+      0,
+      0.55,
+      1.0,
+      0.2,
+      0
+    ],
+    "wall_occ_s_mean": 0.35,
+    "wall_occ_s_min": 0,
+    "wall_occ_s_max": 1.0,
+    "stop_time_s_mean": 6.97,
+    "p95_abs_offset_mean": 0.582,
+    "corner_y_at_x79_list": [
+      44.692,
+      44.586,
+      44.611,
+      44.595,
+      44.64
+    ],
+    "corner_y_at_x79_mean": 44.625,
+    "corner_y_at_x79_span_m": 0.106,
+    "collision_total": 0,
+    "vel_violations_total": 0
+  },
+  "prod_node": {
+    "n_trials": 5,
+    "succeeded": 4,
+    "success_rate_pct": 80.0,
+    "wall_occ_s_list": [
+      0,
+      0,
+      1.15,
+      1.0,
+      1.2
+    ],
+    "wall_occ_s_mean": 0.67,
+    "wall_occ_s_min": 0,
+    "wall_occ_s_max": 1.2,
+    "stop_time_s_mean": 13.18,
+    "p95_abs_offset_mean": 0.646,
+    "corner_y_at_x79_list": [
+      44.659,
+      44.638,
+      44.561,
+      44.59,
+      44.558
+    ],
+    "corner_y_at_x79_mean": 44.601,
+    "corner_y_at_x79_span_m": 0.101,
+    "collision_total": 0,
+    "vel_violations_total": 0
+  },
+  "combined_10_trials": {
+    "n_trials": 10,
+    "succeeded": 9,
+    "success_rate_pct": 90.0,
+    "wall_occ_s_list": [
+      0,
+      0,
+      0.55,
+      0,
+      1.0,
+      1.15,
+      0.2,
+      1.0,
+      0,
+      1.2
+    ],
+    "wall_occ_s_mean": 0.51,
+    "wall_occ_s_min": 0,
+    "wall_occ_s_max": 1.2,
+    "stop_time_s_mean": 10.075,
+    "p95_abs_offset_mean": 0.614,
+    "corner_y_at_x79_list": [
+      44.692,
+      44.659,
+      44.586,
+      44.638,
+      44.611,
+      44.561,
+      44.595,
+      44.59,
+      44.64,
+      44.558
+    ],
+    "corner_y_at_x79_mean": 44.613,
+    "corner_y_at_x79_span_m": 0.134,
+    "collision_total": 0,
+    "vel_violations_total": 0
+  }
+}

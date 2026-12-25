@@ -1,0 +1,82 @@
+[INFO] [launch]: All log files can be found below /home/thuytran/.ros/log/2026-12-25-05-20-53-424565-thuytran-ThinkPad-41214
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [component_container_isolated-1]: process started with pid [41233]
+[INFO] [tracking_manager-2]: process started with pid [41234]
+[INFO] [velocity_guard-3]: process started with pid [41235]
+[INFO] [velocity_watchdog-4]: process started with pid [41236]
+[velocity_watchdog-4] [INFO] [1798176054.499567047] [escort_velocity_watchdog]: VelocityWatchdogNode initialized (in: /tracking/cmd_vel_guarded, out: /tracking/cmd_vel_watchdog, timeout: 0.150s, rate: 20.0 Hz).
+[tracking_manager-2] [INFO] [1798176054.506898183] [escort_tracking_manager]: TrackingManagerNode initialized (gesture: 1.5s, stop: 0.4s, abort: 1.2s).
+[component_container_isolated-1] [INFO] [1798176054.551292885] [nav2_container]: Load Library: /opt/ros/jazzy/lib/libcontroller_server_core.so
+[component_container_isolated-1] [INFO] [1798176054.558657513] [nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_controller::ControllerServer>
+[component_container_isolated-1] [INFO] [1798176054.558691805] [nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_controller::ControllerServer>
+[component_container_isolated-1] [INFO] [1798176054.566289554] [controller_server]: 
+[component_container_isolated-1] 	controller_server lifecycle node launched. 
+[component_container_isolated-1] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-1] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-1] [INFO] [1798176054.569937039] [controller_server]: Creating controller server
+[component_container_isolated-1] [INFO] [1798176054.578742734] [local_costmap.local_costmap]: 
+[component_container_isolated-1] 	local_costmap lifecycle node launched. 
+[component_container_isolated-1] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-1] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-1] [INFO] [1798176054.579126408] [local_costmap.local_costmap]: Creating Costmap
+[velocity_guard-3] [INFO] [1798176054.579704041] [escort_velocity_guard]: VelocityGuardNode initialized (in: /cmd_vel_smoothed, out: /tracking/cmd_vel_guarded, rate: 20.0 Hz).
+[component_container_isolated-1] [WARN] [1798176054.679646603] [nav2_container.rclcpp]: failed to send response to /nav2_container/_container/load_node (timeout): client will not receive response, at ./src/rmw_response.cpp:153, at ./src/rcl/service.c:400
+[component_container_isolated-1] [INFO] [1798176054.679810740] [nav2_container]: Load Library: /opt/ros/jazzy/lib/libmap_server_core.so
+[component_container_isolated-1] [INFO] [1798176054.686524009] [nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::CostmapFilterInfoServer>
+[component_container_isolated-1] [INFO] [1798176054.686541705] [nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapSaver>
+[component_container_isolated-1] [INFO] [1798176054.686544458] [nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-1] [INFO] [1798176054.686546637] [nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_map_server::MapServer>
+[component_container_isolated-1] [INFO] [1798176055.019736609] [map_server]: 
+[component_container_isolated-1] 	map_server lifecycle node launched. 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/map_server' in container '/nav2_container'
+[component_container_isolated-1] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-1] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-1] [INFO] [1798176055.019779869] [map_server]: Creating
+[component_container_isolated-1] [INFO] [1798176055.020107180] [nav2_container]: Load Library: /opt/ros/jazzy/lib/libamcl_core.so
+[component_container_isolated-1] [INFO] [1798176055.021972685] [nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_amcl::AmclNode>
+[component_container_isolated-1] [INFO] [1798176055.021990729] [nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_amcl::AmclNode>
+[component_container_isolated-1] [INFO] [1798176055.029780476] [amcl]: 
+[component_container_isolated-1] 	amcl lifecycle node launched. 
+[component_container_isolated-1] 	Waiting on external lifecycle transitions to activate
+[component_container_isolated-1] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[component_container_isolated-1] [INFO] [1798176055.030107070] [amcl]: Creating
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/amcl' in container '/nav2_container'
+[component_container_isolated-1] [INFO] [1798176055.032137432] [nav2_container]: Load Library: /opt/ros/jazzy/lib/libnav2_lifecycle_manager_core.so
+[component_container_isolated-1] [INFO] [1798176055.032848410] [nav2_container]: Found class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-1] [INFO] [1798176055.032860314] [nav2_container]: Instantiate class: rclcpp_components::NodeFactoryTemplate<nav2_lifecycle_manager::LifecycleManager>
+[component_container_isolated-1] [INFO] [1798176055.039226613] [lifecycle_manager_localization]: Creating
+[component_container_isolated-1] [INFO] [1798176055.043125435] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/lifecycle_manager_localization' in container '/nav2_container'
+[component_container_isolated-1] [INFO] [1798176055.045695701] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[component_container_isolated-1] [INFO] [1798176055.045720616] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[component_container_isolated-1] [INFO] [1798176055.045842538] [map_server]: Configuring
+[component_container_isolated-1] [INFO] [1798176055.045890216] [map_io]: Loading yaml file: /home/ws/src/linorobot2/linorobot2_navigation/maps/22_10_c7.yaml
+[component_container_isolated-1] [INFO] [1798176055.046058189] [map_io]: resolution: 0.05
+[component_container_isolated-1] [INFO] [1798176055.046064878] [map_io]: origin[0]: 0
+[component_container_isolated-1] [INFO] [1798176055.046068386] [map_io]: origin[1]: 0
+[component_container_isolated-1] [INFO] [1798176055.046070211] [map_io]: origin[2]: 0
+[component_container_isolated-1] [INFO] [1798176055.046072340] [map_io]: free_thresh: 0.196
+[component_container_isolated-1] [INFO] [1798176055.046074405] [map_io]: occupied_thresh: 0.65
+[component_container_isolated-1] [INFO] [1798176055.046077416] [map_io]: mode: trinary
+[component_container_isolated-1] [INFO] [1798176055.046098571] [map_io]: negate: 0
+[component_container_isolated-1] [INFO] [1798176055.046207978] [map_io]: Loading image_file: /home/ws/src/linorobot2/linorobot2_navigation/maps/22_10_c7.pgm
+[component_container_isolated-1] [INFO] [1798176055.076253738] [map_io]: Read map /home/ws/src/linorobot2/linorobot2_navigation/maps/22_10_c7.pgm: 1958 X 1495 map @ 0.05 m/cell
+[component_container_isolated-1] [INFO] [1798176055.081141146] [lifecycle_manager_localization]: [34m[1mConfiguring amcl[0m[0m
+[component_container_isolated-1] [INFO] [1798176055.081269807] [amcl]: Configuring
+[component_container_isolated-1] [INFO] [1798176055.081335424] [amcl]: initTransforms
+[component_container_isolated-1] [INFO] [1798176055.085234029] [amcl]: initPubSub
+[component_container_isolated-1] [INFO] [1798176055.088564317] [amcl]: Subscribed to map topic.
+[component_container_isolated-1] [INFO] [1798176055.090748662] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[component_container_isolated-1] [INFO] [1798176055.090851499] [map_server]: Activating
+[component_container_isolated-1] [INFO] [1798176055.093210606] [map_server]: Creating bond (map_server) to lifecycle manager.
+[component_container_isolated-1] [INFO] [1798176055.094366667] [amcl]: Received a 1958 X 1495 map @ 0.050 m/pix
+[component_container_isolated-1] [INFO] [1798176055.196519366] [lifecycle_manager_localization]: Server map_server connected with bond.
+[component_container_isolated-1] [INFO] [1798176055.196549566] [lifecycle_manager_localization]: [34m[1mActivating amcl[0m[0m
+[component_container_isolated-1] [INFO] [1798176055.196697590] [amcl]: Activating
+[component_container_isolated-1] [INFO] [1798176055.196717034] [amcl]: initialPoseReceived
+[component_container_isolated-1] [INFO] [1798176055.196779106] [amcl]: Setting pose (2.080000): -1.000 -0.500 0.000
+[component_container_isolated-1] [INFO] [1798176055.197079337] [amcl]: Creating bond (amcl) to lifecycle manager.
+[component_container_isolated-1] [INFO] [1798176055.239598462] [amcl]: createLaserObject
+[component_container_isolated-1] [INFO] [1798176055.299252922] [lifecycle_manager_localization]: Server amcl connected with bond.
+[component_container_isolated-1] [INFO] [1798176055.299285695] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[component_container_isolated-1] [INFO] [1798176055.299310798] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m

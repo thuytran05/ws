@@ -57,11 +57,17 @@ class VelocityGuardNode(Node):
         self.declare_parameter('max_linear_y', 0.20)
         self.declare_parameter('allow_lateral_y', False)
         self.declare_parameter('max_angular_z', 0.40)
-        self.declare_parameter('trim_angular_max', 0.20)
-        self.declare_parameter('deadband_offset', 0.08)
-        self.declare_parameter('trim_kp', 0.35)
+        self.declare_parameter('trim_angular_max', 0.15)
+        self.declare_parameter('deadband_offset', 0.40)
+        self.declare_parameter('trim_kp', 0.50)
         self.declare_parameter('near_edge_threshold', 0.70)
         self.declare_parameter('near_edge_linear_scale', 0.50)
+        self.declare_parameter('corner_pacing_enabled', True)
+        self.declare_parameter('corner_pacing_dist_start', 1.50)
+        self.declare_parameter('corner_pacing_dist_span', 0.50)
+        self.declare_parameter('corner_pacing_omega_thresh', 0.05)
+        self.declare_parameter('corner_pacing_omega_span', 0.10)
+        self.declare_parameter('corner_pacing_min_scale', 0.30)
         self.declare_parameter('cmd_stale_timeout_sec', 0.20)
         self.declare_parameter('passenger_timeout_sec', 0.40)
         self.declare_parameter('heartbeat_timeout_sec', 1.0)
@@ -101,6 +107,12 @@ class VelocityGuardNode(Node):
             trim_kp=float(self.get_parameter('trim_kp').value),
             near_edge_threshold=float(self.get_parameter('near_edge_threshold').value),
             near_edge_linear_scale=float(self.get_parameter('near_edge_linear_scale').value),
+            corner_pacing_enabled=bool(self.get_parameter('corner_pacing_enabled').value),
+            corner_pacing_dist_start=float(self.get_parameter('corner_pacing_dist_start').value),
+            corner_pacing_dist_span=float(self.get_parameter('corner_pacing_dist_span').value),
+            corner_pacing_omega_thresh=float(self.get_parameter('corner_pacing_omega_thresh').value),
+            corner_pacing_omega_span=float(self.get_parameter('corner_pacing_omega_span').value),
+            corner_pacing_min_scale=float(self.get_parameter('corner_pacing_min_scale').value),
             cmd_stale_timeout_sec=float(self.get_parameter('cmd_stale_timeout_sec').value),
             passenger_timeout_sec=float(self.get_parameter('passenger_timeout_sec').value),
             heartbeat_timeout_sec=float(self.get_parameter('heartbeat_timeout_sec').value),
@@ -257,6 +269,9 @@ class VelocityGuardNode(Node):
             'resume_dist_m': float(self.guard.limits.resume_dist),
             'compute_ms': round(compute_ms, 4),
             'predicted_max_offset': round(self.guard.last_predicted_max_offset, 3),
+            'pace_scale': round(float(self.guard.last_corner_pace_scale), 4),
+            'cp_active': bool(self.guard.last_corner_pacing_active),
+            'delta_omega': round(float(self.guard.last_delta_omega), 4),
             'vx_out': round(float(vx), 3),
             'wz_out': round(float(wz), 3),
         })))

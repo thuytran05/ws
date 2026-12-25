@@ -32,17 +32,27 @@ Safety Principles & Specifications:
    - Below 1.2m: safe close range, maintain Nav2 speed, never accelerate, never reverse (v_x >= 0).
    - Keep linear.y = 0.0 strictly.
 
-5. Angular Trimming (Delta omega) & Conflict Resolution:
+5. Angular Trimming (Continuous Deadband Delta omega), Corner Pacing & Conflict Resolution:
    - Rear camera coordinate transform (faces backward):
      * center_offset_x_norm > 0 (target on right in rear image) -> CW rotation (delta_omega < 0).
      * center_offset_x_norm < 0 (target on left in rear image) -> CCW rotation (delta_omega > 0).
-   - Deadband: |offset| <= 0.08 -> Delta omega = 0.0.
-   - Saturated trimming: |Delta omega| <= 0.20 rad/s.
+   - Continuous deadband (Rule B, default b = 0.40, Kp = 0.50, |Delta omega| <= 0.15 rad/s):
+     * error = sign(offset) * max(0, |offset| - deadband_offset)
+     * delta_omega = clip(-trim_kp * error, -trim_angular_max, trim_angular_max)
+   - Decoupled continuous bilinear corner pacing (default d_start = 1.50 m, d_span = 0.50 m,
+     w_th = 0.05 rad/s, w_span = 0.10 rad/s, min_scale = 0.30):
+     * Caps ONLY forward linear.x; never alters linear.y or angular.z.
+     * w_fac = clip((|omega_in| - w_th) / w_span, 0, 1)
+     * d_fac = clip((d - d_start) / d_span, 0, 1)
+     * pace_scale = 1 - (1 - min_scale) * w_fac * d_fac
+     * v_x_allowed = min(v_x_before_cp, max_linear_x * pace_scale)
    - Near-edge speed reduction: |offset| > 0.70 -> reduce linear speed by 50%.
    - Zero Nav2 Command Invariance: if Nav2 cmd is 0 (v_x == 0 and omega == 0) -> output 0.
    - Conflict Resolution: if Nav2 turn opposes trimming at the edge, prioritize stop/wait.
      * offset > 0.70 (trim CW, delta_omega < -0.05) and Nav2 omega_in > 0.05 (CCW) -> stop/wait.
      * offset < -0.70 (trim CCW, delta_omega > 0.05) and Nav2 omega_in < -0.05 (CW) -> stop/wait.
+   - Predictive FOV mode is preserved intact in source but disabled by default
+     (predictive_fov_enabled = False).
 """
 
 from dataclasses import dataclass
@@ -62,11 +72,17 @@ class GuardLimits:
     allow_lateral_y: bool = False
     lateral_side_clearance_m: float = 0.45
     max_angular_z: float = 0.40
-    trim_angular_max: float = 0.20
-    deadband_offset: float = 0.08
-    trim_kp: float = 0.35
+    trim_angular_max: float = 0.15
+    deadband_offset: float = 0.40
+    trim_kp: float = 0.50
     near_edge_threshold: float = 0.70
     near_edge_linear_scale: float = 0.50
+    corner_pacing_enabled: bool = True
+    corner_pacing_dist_start: float = 1.50
+    corner_pacing_dist_span: float = 0.50
+    corner_pacing_omega_thresh: float = 0.05
+    corner_pacing_omega_span: float = 0.10
+    corner_pacing_min_scale: float = 0.30
     cmd_stale_timeout_sec: float = 0.20
     passenger_timeout_sec: float = 0.40
     heartbeat_timeout_sec: float = 1.0
@@ -147,6 +163,47 @@ class VelocityGuard:
 
         # Diagnostics
         self.last_reason_code: str = "INITIAL_ZERO"
+        self.last_corner_pace_scale: float = 1.0
+        self.last_corner_pacing_active: bool = False
+        self.last_delta_omega: float = 0.0
+
+    def compute_continuous_deadband_trim(self, offset: float) -> float:
+        """Compute continuous deadband angular trim delta_omega (Rule B).
+
+        Rear-camera sign convention:
+        - offset > 0 (target right in rear image) -> CW rotation (delta_omega < 0)
+        - offset < 0 (target left in rear image)  -> CCW rotation (delta_omega > 0)
+        """
+        e = float(offset)
+        b = max(0.0, float(self.limits.deadband_offset))
+        kp = max(0.0, float(self.limits.trim_kp))
+        w_max = max(0.0, float(self.limits.trim_angular_max))
+        if abs(e) <= b:
+            return 0.0
+        sign_e = 1.0 if e > 0.0 else -1.0
+        error = sign_e * max(0.0, abs(e) - b)
+        raw = -kp * error
+        return max(-w_max, min(w_max, raw))
+
+    def compute_corner_pace_scale(self, dist: float, angular_z_in: float) -> float:
+        """Compute C0-continuous bilinear forward speed ceiling multiplier in [min_scale, 1.0].
+
+        Applies ONLY to forward linear.x; never alters linear.y or angular.z.
+        """
+        if not self.limits.corner_pacing_enabled:
+            return 1.0
+        d = float(dist)
+        w = abs(float(angular_z_in))
+        w_th = float(self.limits.corner_pacing_omega_thresh)
+        d_start = float(self.limits.corner_pacing_dist_start)
+        if w <= w_th or d <= d_start:
+            return 1.0
+        w_span = max(1e-6, float(self.limits.corner_pacing_omega_span))
+        d_span = max(1e-6, float(self.limits.corner_pacing_dist_span))
+        min_scale = float(self.limits.corner_pacing_min_scale)
+        w_fac = min(1.0, max(0.0, (w - w_th) / w_span))
+        d_fac = min(1.0, max(0.0, (d - d_start) / d_span))
+        return 1.0 - (1.0 - min_scale) * w_fac * d_fac
 
     def update_session_state(self, session_payload: dict, now_mono: Optional[float] = None):
         if now_mono is None:
@@ -397,7 +454,8 @@ class VelocityGuard:
         self.valid_obs_count += 1
         self.latest_position_invalid = False
         self.latest_depth_invalid = False
-        self._update_passenger_kinematics(float(depth), float(offset), float(sec) + float(nanosec) * 1e-9, now_mono)
+        if self.limits.predictive_fov_enabled:
+            self._update_passenger_kinematics(float(depth), float(offset), float(sec) + float(nanosec) * 1e-9, now_mono)
 
         # Open gate only if session is NAVIGATING, locked, and session-level flags are valid
         if (
@@ -648,6 +706,10 @@ class VelocityGuard:
         if now_mono is None:
             now_mono = time.monotonic()
 
+        self.last_corner_pace_scale = 1.0
+        self.last_corner_pacing_active = False
+        self.last_delta_omega = 0.0
+
         gate_open, reason = self.evaluate_motion_gate(now_mono)
         if not gate_open:
             if self.latest_manual_cmd is not None:
@@ -745,14 +807,8 @@ class VelocityGuard:
 
         near_edge = bool(self.last_valid_observation.get("near_edge", False)) or abs(offset) > self.limits.near_edge_threshold
 
-        if abs(offset) <= self.limits.deadband_offset:
-            delta_omega = 0.0
-        else:
-            # Rear camera coordinate transform (faces backward):
-            # offset > 0 (right in rear image) -> CW rotation (delta_omega < 0)
-            # offset < 0 (left in rear image) -> CCW rotation (delta_omega > 0)
-            delta_omega = - self.limits.trim_kp * offset
-            delta_omega = max(-self.limits.trim_angular_max, min(self.limits.trim_angular_max, delta_omega))
+        delta_omega = self.compute_continuous_deadband_trim(offset)
+        self.last_delta_omega = delta_omega
 
         if self.limits.predictive_fov_enabled and (abs(angular_z_in) > 0.05 or abs(offset) > 0.35 or near_edge):
             # Corner pacing: when turning a corner, slow linear progress if passenger lags > 1.65m
@@ -786,7 +842,16 @@ class VelocityGuard:
             self.last_reason_code = pred_reason
             return vx_sel, vy_sel, wz_sel, pred_reason
 
-        # Near edge handling & conflict resolution (legacy non-predictive mode)
+        # Decoupled continuous bilinear corner pacing (non-predictive production mode):
+        # Caps ONLY forward linear.x; never modifies linear.y or angular.z.
+        v_x_before_cp = max(0.0, min(self.limits.max_linear_x, v_x_allowed))
+        pace_scale = self.compute_corner_pace_scale(dist=float(dist), angular_z_in=float(angular_z_in))
+        cp_cap = self.limits.max_linear_x * pace_scale
+        self.last_corner_pace_scale = pace_scale
+        self.last_corner_pacing_active = (pace_scale < 0.9999) and (cp_cap < v_x_before_cp - 1e-5)
+        v_x_allowed = min(v_x_before_cp, cp_cap)
+
+        # Near edge handling & conflict resolution
         if near_edge:
             v_x_allowed *= self.limits.near_edge_linear_scale
             if (delta_omega < -0.05 and angular_z_in > 0.05) or (delta_omega > 0.05 and angular_z_in < -0.05):

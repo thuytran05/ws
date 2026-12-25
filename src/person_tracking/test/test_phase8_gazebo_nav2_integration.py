@@ -376,16 +376,15 @@ def test_phase8_t10_distance_scaling_and_hysteresis_stop():
         "schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1",
         "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.0, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]
     }, now_mono=t)
-    guard.update_cmd_vel(0.40, 0.0, 0.10, now_mono=t + 0.01)
-
-    # 1. At 2.0m: full speed
+    # 1. At 2.0m straight motion (angular_z=0.0 isolates distance scaling from corner pacing): full speed
+    guard.update_cmd_vel(0.40, 0.0, 0.0, now_mono=t + 0.01)
     vx, _, wz, _ = guard.process_velocity(now_mono=t + 0.02)
     assert pytest.approx(vx, 0.01) == 0.40
 
     # 2. At 2.25m: linear scale 0.50 -> vx = 0.20
     guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 2.25, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t + 0.05)
     guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 50_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 2.25, "depth_valid": True, "center_offset_x_norm": 0.0, "position_valid": True}]}, now_mono=t + 0.05)
-    guard.update_cmd_vel(0.40, 0.0, 0.10, now_mono=t + 0.06)
+    guard.update_cmd_vel(0.40, 0.0, 0.0, now_mono=t + 0.06)
     vx, _, _, _ = guard.process_velocity(now_mono=t + 0.07)
     assert pytest.approx(vx, 0.01) == 0.20
 
@@ -424,14 +423,14 @@ def test_phase8_t12_rear_camera_yaw_trimming_and_conflict():
     t = 100.0
     guard.update_session_state({"session_id": "s1", "state": "NAVIGATING", "locked": True, "person_track_id": 1, "person_distance_m": 1.6, "depth_proven": True, "obs_fresh": True, "position_valid": True}, now_mono=t)
 
-    # 1. Target on right (offset = +0.40) -> CW trim (wz < 0)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.40, "position_valid": True}]}, now_mono=t)
+    # 1. Target on right outside continuous deadband (offset = +0.60 > 0.40) -> CW trim (wz < 0)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 0}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": 0.60, "position_valid": True}]}, now_mono=t)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=t + 0.01)
     _, _, wz, _ = guard.process_velocity(now_mono=t + 0.02)
     assert wz < 0.0  # CW
 
-    # 2. Target on left (offset = -0.40) -> CCW trim (wz > 0)
-    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 50_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": -0.40, "position_valid": True}]}, now_mono=t + 0.05)
+    # 2. Target on left outside continuous deadband (offset = -0.60 < -0.40) -> CCW trim (wz > 0)
+    guard.update_observation({"schema_version": "1.0", "stamp": {"sec": 1, "nanosec": 50_000_000}, "source_session_id": "src-1", "candidates": [{"track_id": 1, "is_confirmed": True, "is_ambiguous": False, "torso_depth_m": 1.6, "depth_valid": True, "center_offset_x_norm": -0.60, "position_valid": True}]}, now_mono=t + 0.05)
     guard.update_cmd_vel(0.30, 0.0, 0.0, now_mono=t + 0.06)
     _, _, wz_left, _ = guard.process_velocity(now_mono=t + 0.07)
     assert wz_left > 0.0  # CCW
